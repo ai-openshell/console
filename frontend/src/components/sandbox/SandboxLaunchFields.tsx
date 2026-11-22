@@ -9,6 +9,7 @@ import {
 
 import type { SandboxLaunchOptions } from '../../hooks/useSandboxLaunchOptions';
 import { isUnsplitCommand } from '../../utils/sandboxOptions';
+import FieldHelp from '../FieldHelp';
 import ApprovalModeField from './ApprovalModeField';
 import ServiceExposureEditor from './ServiceExposureEditor';
 
@@ -33,7 +34,16 @@ const SandboxLaunchFields: React.FC<SandboxLaunchFieldsProps> = ({
 
   return (
     <>
-      <FormGroup label="Command" fieldId={`${idPrefix}-command`}>
+      <FormGroup
+        label="Command"
+        labelHelp={
+          <FieldHelp label="Command">
+            The sandbox&apos;s main process. It isn&apos;t parsed by a shell:
+            for shell syntax, put sh, -c and your command on three lines.
+          </FieldHelp>
+        }
+        fieldId={`${idPrefix}-command`}
+      >
         <TextArea
           id={`${idPrefix}-command`}
           data-testid={`${idPrefix}-command-input`}
@@ -52,14 +62,13 @@ const SandboxLaunchFields: React.FC<SandboxLaunchFieldsProps> = ({
                 variant="warning"
                 data-testid={`${idPrefix}-command-unsplit`}
               >
-                This is one argument that contains spaces, and no shell splits
-                it. Put each argument on a line of its own.
+                This is one argument with spaces in it. Put each argument on its
+                own line.
               </HelperTextItem>
             ) : (
               <HelperTextItem>
-                The main process of the sandbox, one argument per line. No shell
-                parses it; name a shell to use shell syntax. Leave empty to run
-                the login shell of the image.
+                Optional. One argument per line; leave empty to run the
+                image&apos;s login shell.
               </HelperTextItem>
             )}
           </HelperText>
@@ -67,20 +76,27 @@ const SandboxLaunchFields: React.FC<SandboxLaunchFieldsProps> = ({
         <Checkbox
           id={`${idPrefix}-tty`}
           data-testid={`${idPrefix}-tty`}
-          label="Give the command a terminal (TTY)"
+          label="Allocate a terminal (TTY)"
           isChecked={hasCommand && options.tty}
           isDisabled={!hasCommand}
           onChange={(_event, checked) => options.setTty(checked)}
           description={
             hasCommand
               ? undefined
-              : 'Applies to a command. The default login shell always gets a terminal.'
+              : 'Only applies when you set a command. The login shell always gets one.'
           }
           className="pf-v6-u-mt-sm"
         />
       </FormGroup>
       <FormGroup
         label="Expose services"
+        labelHelp={
+          <FieldHelp label="Expose services">
+            Services are exposed when the sandbox is created. One of them can be
+            left unnamed. If a service can&apos;t be exposed, the sandbox
+            isn&apos;t created.
+          </FieldHelp>
+        }
         fieldId={`${idPrefix}-expose`}
         role="group"
       >
@@ -96,7 +112,7 @@ const SandboxLaunchFields: React.FC<SandboxLaunchFieldsProps> = ({
               data-testid={`${idPrefix}-expose-help`}
             >
               {options.exposureError ??
-                'HTTP or WebSocket ports the sandbox serves on its loopback interface, exposed as it is created. A service without a name is the unnamed service of the sandbox. If a service cannot be exposed, the sandbox is not created.'}
+                'Optional. HTTP or WebSocket ports the sandbox serves on localhost.'}
             </HelperTextItem>
           </HelperText>
         </FormHelperText>

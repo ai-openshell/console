@@ -12,6 +12,7 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 
+import FieldHelp from '../FieldHelp';
 import ListInput from '../ListInput';
 import { generatedRuleName } from '../PolicyRuleEditor/utils';
 import type { NetworkEndpoint, NetworkPolicyRule } from '../../types';
@@ -45,7 +46,7 @@ const accessOf = (endpoint?: NetworkEndpoint): Access =>
     : 'tcp';
 
 export const programInvalidReason = (path: string): string | undefined =>
-  path.startsWith('/') ? undefined : 'a program is a path from /';
+  path.startsWith('/') ? undefined : 'must be a full path, starting with /';
 
 // One host the sandbox may reach, asked the way a person thinks of it: where,
 // what it may do there, and which programs may do it. Everything else the
@@ -143,14 +144,14 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
           <HelperText>
             <HelperTextItem variant={hostInvalid ? 'error' : 'default'}>
               {hostInvalid
-                ? 'A host name, or *.example.com for its subdomains. A bare * is not accepted.'
-                : '*.example.com matches one level of subdomain, **.example.com any depth.'}
+                ? "Enter a host name. A bare * isn't allowed; use *.example.com."
+                : 'Use *.example.com for one subdomain level, or **.example.com for any depth.'}
             </HelperTextItem>
           </HelperText>
         </GridItem>
       </Grid>
       <FormGroup
-        label="What it may do"
+        label="Access"
         role="radiogroup"
         fieldId="add-host-access"
         isStack
@@ -159,8 +160,8 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
           id="add-host-read-only"
           name="add-host-access"
           data-testid="add-host-read-only"
-          label="Read: download, fetch, call GET APIs"
-          description="HTTP GET, HEAD and OPTIONS. The gateway inspects each request."
+          label="Read-only"
+          description="HTTP GET, HEAD and OPTIONS."
           isChecked={access === 'read-only'}
           onChange={() => setAccess('read-only')}
         />
@@ -168,8 +169,8 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
           id="add-host-read-write"
           name="add-host-access"
           data-testid="add-host-read-write"
-          label="Read and write: also POST, PUT, PATCH"
-          description="Uploads and API calls that change things. DELETE stays blocked."
+          label="Read-write"
+          description="Also POST, PUT and PATCH. DELETE stays blocked."
           isChecked={access === 'read-write'}
           onChange={() => setAccess('read-write')}
         />
@@ -177,20 +178,31 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
           id="add-host-tcp"
           name="add-host-access"
           data-testid="add-host-tcp"
-          label="Any traffic, not inspected"
-          description="For a database, SSH or anything else that is not HTTP. The gateway sees only the host and port."
+          label="Any TCP traffic"
+          description="For non-HTTP services such as a database or SSH. Not inspected."
           isChecked={access === 'tcp'}
           onChange={() => setAccess('tcp')}
         />
       </FormGroup>
-      <FormGroup label="From programs" fieldId="add-host-programs">
+      <FormGroup
+        label="Binaries"
+        labelHelp={
+          <FieldHelp label="Binaries" data-testid="add-host-programs-more">
+            The gateway matches the file that actually runs, not a symlink to
+            it. To find it, run <code>readlink -f $(command -v python3)</code>{' '}
+            in the sandbox. A blocked binary shows up under Proposals with its
+            exact path.
+          </FieldHelp>
+        }
+        fieldId="add-host-programs"
+      >
         <ListInput
           id="add-host-programs"
           data-testid="add-host-programs"
-          aria-label="Programs"
+          aria-label="Binaries"
           values={programs}
           onChange={setPrograms}
-          placeholder="/usr/bin/curl, then Enter"
+          placeholder="Type a path and press Enter"
           invalidReason={programInvalidReason}
         />
         <FormHelperText>
@@ -206,10 +218,10 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
               data-testid="add-host-programs-help"
             >
               {programsInvalid
-                ? 'Each program is a full path, starting with /.'
+                ? 'Enter a full path, starting with /.'
                 : programs.length === 0
-                  ? 'With no program named, nothing in the sandbox can reach this host.'
-                  : 'The file that runs, not a link to it (readlink -f $(command -v python3) in the sandbox prints it). Unsure? Keep curl: a program that is blocked shows up under Proposals with its exact path, to allow there.'}
+                  ? 'With no binaries, nothing in the sandbox can connect.'
+                  : 'The programs allowed to connect, by full path. Not sure? Keep curl and approve the rest from Proposals.'}
             </HelperTextItem>
           </HelperText>
         </FormHelperText>

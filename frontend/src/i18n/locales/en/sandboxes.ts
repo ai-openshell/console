@@ -54,21 +54,25 @@ export default {
     // resources. Only the name is generated when it is left empty.
     optionalSection: 'Name, labels and resources',
     optionalSectionFromTemplate: 'Name and labels',
-    nameHelper: 'A name is generated when this is left empty.',
+    nameHelper: 'Optional. Leave it empty to get a generated name.',
     // What a sandbox starts from, on Create sandbox: the default image, one
     // of the workspace's templates, or an image the person names.
     startFrom: {
       label: 'Start from',
+      // Behind the help icon: what the three kinds of choice are.
+      help: 'The default image is the one your gateway is set up with. A template is a saved image, environment and resources that a workspace admin created. A custom image is any image the gateway can pull.',
       default: {
         title: 'The default image',
         // In the list, when the operator stated no default image.
-        optionUnknown: 'The gateway chooses the image',
+        optionUnknown: 'Set on the gateway',
         // Shown when the operator stated no default image to the dashboard.
-        // The image named is the default compiled into OpenShell 0.1.x
-        // (crates/openshell-core/src/image.rs); check it when the gateway
-        // release line moves.
         unknown:
-          'The gateway chooses it, and has no way to tell the dashboard which it is. Unless your administrator set another, OpenShell starts from nvcr.io/nvidia/base/ubuntu:24.04: plain Ubuntu, with no agent installed. The sandbox names its image once it is created.',
+          "Set on the gateway. You'll see the image on the sandbox's page once it's created.",
+        // Behind the help icon. The image named is the default compiled into
+        // OpenShell 0.1.x (crates/openshell-core/src/image.rs); check it
+        // when the gateway release line moves.
+        unknownHelp:
+          "The dashboard can't read the gateway's default image. Unless your administrator changed it, OpenShell uses nvcr.io/nvidia/base/ubuntu:24.04: plain Ubuntu with no agent installed.",
       },
       template: {
         group: 'Templates',
@@ -83,22 +87,22 @@ export default {
         memory: 'memory {{value}}',
         gpu: '{{count}} GPU',
         selected:
-          "The image, environment and resources are the template's. The rest of the form adds what a template does not hold: providers, the policy and what to run.",
-        unavailable: "This workspace's templates could not be read.",
+          'The template sets the image, environment and resources. You add providers, a policy and a command.',
+        unavailable: "Couldn't load this workspace's templates.",
       },
       image: {
-        title: 'An image of my own',
-        body: "Any image the gateway can pull, or the name of one of OpenShell's community images.",
+        title: 'A custom image',
+        body: 'Any image the gateway can pull.',
         fieldLabel: 'Image',
         placeholder: 'registry.example.com/team/sandbox:1.2',
-        help: 'A fully-qualified OCI image reference, or a community sandbox name (base, python, ollama, …).',
+        help: 'An OCI image reference, or a community image name such as base or python.',
         // {{image}} is the reference a community name stands for.
-        resolved: 'Community image: resolves to {{image}}',
+        resolved: 'Resolves to {{image}}',
       },
     },
     review: {
       startsFrom: 'Starts from',
-      defaultImage: "The gateway's default image",
+      defaultImage: 'Gateway default image',
       // {{name}} is the template's name.
       template: 'Template {{name}}',
     },

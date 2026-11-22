@@ -397,7 +397,7 @@ describe('CreateSandboxPage policy: the form and the file are one policy', () =>
     goTo('Files');
     addToList('sandbox-fs-ro', 'opt');
     expect(screen.getByTestId('sandbox-fs-help')).toHaveTextContent(
-      'Each path starts with /.',
+      'Enter a full path, starting with /.',
     );
   });
 });
@@ -414,10 +414,10 @@ describe('CreateSandboxPage network access: what the sandbox can reach', () => {
     renderPage();
     goTo('Network access');
     expect(screen.getByTestId('sandbox-network-intro')).toHaveTextContent(
-      'Nothing is required on this step.',
+      'Optional. The sandbox can reach only the endpoints below.',
     );
     expect(screen.getByTestId('sandbox-allowed-empty')).toHaveTextContent(
-      'The sandbox starts with no network access.',
+      'None. The sandbox starts with no network access.',
     );
     expect(
       screen.queryByTestId('sandbox-allowed-table'),
@@ -506,7 +506,7 @@ describe('CreateSandboxPage run and resources', () => {
       'Every value needs a name',
     );
     goTo('Review');
-    expect(screen.getByText('Run has a field to correct')).toBeInTheDocument();
+    expect(screen.getByText('Fix a field on the Run step')).toBeInTheDocument();
     expect(screen.getByTestId('create-sandbox-submit')).toBeDisabled();
   });
 
@@ -652,12 +652,18 @@ describe('CreateSandboxPage: start from', () => {
       'The default image',
     );
     expect(screen.getByTestId('start-from-default-unknown')).toHaveTextContent(
-      'has no way to tell the dashboard',
+      'Set on the gateway.',
     );
     expect(
       screen.queryByTestId('start-from-default-image'),
     ).not.toBeInTheDocument();
-    // No image field until an image of one's own is asked for.
+    // What OpenShell's own default is, is behind the help icon.
+    expect(screen.queryByText(/nvcr\.io/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('start-from-help'));
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'OpenShell uses nvcr.io/nvidia/base/ubuntu:24.04',
+    );
+    // No image field until a custom image is asked for.
     expect(screen.queryByTestId('sandbox-image-input')).not.toBeInTheDocument();
     reviewAndCreate();
     expect(sentRequest().image).toBeUndefined();
@@ -713,12 +719,12 @@ describe('CreateSandboxPage: start from', () => {
       .getAllByRole('option')
       .map((option) => option.textContent);
     expect(entries).toEqual([
-      'The default imageThe gateway chooses the image',
+      'The default imageSet on the gateway',
       'gpu-notebookJupyter with CUDA, for the ML team.',
       // A template without a description is known by its image, and one
       // without an image is one of the default image.
       'smallThe default image',
-      expect.stringMatching(/^An image of my own/),
+      expect.stringMatching(/^A custom image/),
     ]);
   });
 
@@ -787,7 +793,7 @@ describe('CreateSandboxPage: start from', () => {
 
   it('takes an image of one’s own, and resolves a community name', () => {
     renderPage();
-    startFrom('An image of my own');
+    startFrom('A custom image');
     type('sandbox-image-input', 'python');
     expect(screen.getByTestId('sandbox-image-help')).toHaveTextContent(
       'ghcr.io/nvidia/openshell-community/sandboxes/python:latest',
@@ -800,11 +806,11 @@ describe('CreateSandboxPage: start from', () => {
 
   it('does not create from an image of one’s own that is not named', () => {
     renderPage();
-    startFrom('An image of my own');
+    startFrom('A custom image');
     type('sandbox-image-input', '   ');
     goTo('Review');
     expect(screen.getByTestId('review-image-error')).toHaveTextContent(
-      'Name the image',
+      'Enter an image',
     );
     expect(screen.getByTestId('create-sandbox-submit')).toBeDisabled();
     // Going back to the default is the way out, and what was typed is not sent.
@@ -825,7 +831,7 @@ describe('CreateSandboxPage: start from', () => {
       screen.getAllByRole('option').map((option) => option.textContent),
     ).toEqual([
       expect.stringMatching(/^The default image/),
-      expect.stringMatching(/^An image of my own/),
+      expect.stringMatching(/^A custom image/),
     ]);
   });
 

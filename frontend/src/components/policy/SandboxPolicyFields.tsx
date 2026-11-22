@@ -21,6 +21,7 @@ import { Link } from 'react-router-dom';
 import { useProviderProfiles, useProviders } from '../../api/providers';
 import type { CreateSandboxForm } from '../../hooks/useCreateSandboxForm';
 import { profileForProvider } from '../../utils/providerProfiles';
+import FieldHelp from '../FieldHelp';
 import ListInput from '../ListInput';
 import { isSimpleRule } from '../SandboxDraftsTab/proposalWords';
 import ProviderSelect from '../sandbox/ProviderSelect';
@@ -66,14 +67,24 @@ export const ProvidersField: React.FC<FieldProps> = ({ workspace, form }) => {
   const providerList = providers.data ?? [];
 
   return (
-    <FormGroup label="Providers" fieldId="sandbox-providers">
+    <FormGroup
+      label="Providers"
+      labelHelp={
+        <FieldHelp label="Providers" data-testid="sandbox-providers-more">
+          A provider holds a credential, such as an API key, and the endpoints
+          it&apos;s used with. The sandbox never sees the credential: it gets a
+          placeholder, and the gateway swaps in the real value on outgoing
+          requests.
+        </FieldHelp>
+      }
+      fieldId="sandbox-providers"
+    >
       {providerList.length === 0 ? (
         <FormHelperText>
           <HelperText>
             <HelperTextItem data-testid="sandbox-providers-empty">
-              No providers in this workspace yet. A provider gives a sandbox an
-              API key and the access to use it; a workspace admin adds one on
-              the{' '}
+              No providers in this workspace yet. A workspace admin can add one
+              on the{' '}
               <Link
                 to={`/workspaces/${workspace}/providers`}
                 data-testid="sandbox-providers-link"
@@ -96,17 +107,15 @@ export const ProvidersField: React.FC<FieldProps> = ({ workspace, form }) => {
                 profileForProvider(profiles.data ?? [], provider)?.endpoints ??
                 [];
               return hosts.length > 0
-                ? `Adds ${hosts.join(', ')} and its key`
+                ? `Allows ${hosts.join(', ')}`
                 : undefined;
             }}
           />
           <FormHelperText>
             <HelperText>
               <HelperTextItem data-testid="sandbox-providers-help">
-                Each provider gives the sandbox an API key and the hosts to use
-                it with. The key never enters the sandbox: it holds a
-                placeholder that the gateway&apos;s proxy fills in on the way
-                out.
+                Optional. Each provider adds a credential and the endpoints
+                it&apos;s for.
               </HelperTextItem>
             </HelperText>
           </FormHelperText>
@@ -132,8 +141,7 @@ export const PolicyFileBroken: React.FC<{ onShowFile: () => void }> = ({
       </Button>
     }
   >
-    These fields show the policy as it last read, and can be changed again once
-    the file is fixed.
+    Fix the file to edit these fields. They show the last valid policy.
   </Alert>
 );
 
@@ -153,7 +161,7 @@ const Programs: React.FC<{ paths: string[]; testId: string }> = ({
   ) : (
     <HelperText>
       <HelperTextItem variant="warning" data-testid={testId}>
-        None named, so no program can use it
+        No binaries, so nothing can connect
       </HelperTextItem>
     </HelperText>
   );
@@ -178,25 +186,31 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
 
   return (
     <FormGroup
-      label="What this sandbox can reach"
+      label="Allowed endpoints"
+      labelHelp={
+        <FieldHelp label="Allowed endpoints" data-testid="sandbox-allowed-more">
+          An endpoint is a host and port. Binaries are the programs allowed to
+          connect to it, by full path. A provider&apos;s endpoints come from its
+          profile and aren&apos;t part of the policy file.
+        </FieldHelp>
+      }
       fieldId="sandbox-rules"
       role="group"
     >
       {isEmpty ? (
         <Content component="p" data-testid="sandbox-allowed-empty">
-          Nothing yet: no providers are attached and no hosts are added. The
-          sandbox starts with no network access.
+          None. The sandbox starts with no network access.
         </Content>
       ) : (
         <Table
           variant="compact"
-          aria-label="What this sandbox can reach"
+          aria-label="Allowed endpoints"
           data-testid="sandbox-allowed-table"
         >
           <Thead>
             <Tr>
-              <Th width={35}>Host</Th>
-              <Th>From programs</Th>
+              <Th width={35}>Endpoint</Th>
+              <Th>Binaries</Th>
               <Th modifier="nowrap">Allowed by</Th>
               <Th screenReaderText="Actions" />
             </Tr>
@@ -207,8 +221,8 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
                 key={`${provider}-${host}`}
                 data-testid={`sandbox-allowed-provider-${provider}`}
               >
-                <Td dataLabel="Host">{host}</Td>
-                <Td dataLabel="From programs">
+                <Td dataLabel="Endpoint">{host}</Td>
+                <Td dataLabel="Binaries">
                   <Programs
                     paths={programs}
                     testId={`sandbox-provider-no-binaries-${provider}`}
@@ -227,12 +241,12 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
               const editable = isSimpleRule(rule);
               return (
                 <Tr key={name} data-testid={`sandbox-rule-${name}`}>
-                  <Td dataLabel="Host">
+                  <Td dataLabel="Endpoint">
                     {(rule.endpoints ?? []).map((endpoint, index) => (
                       <div key={index}>{describeEndpoint(endpoint)}</div>
                     ))}
                   </Td>
-                  <Td dataLabel="From programs">
+                  <Td dataLabel="Binaries">
                     <Programs
                       paths={binaries}
                       testId={`sandbox-rule-no-binaries-${name}`}
@@ -253,7 +267,7 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
                         Edit
                       </Button>
                     ) : (
-                      <Tooltip content="This rule says more than the form can show. Change it in the policy file.">
+                      <Tooltip content="This rule has settings the form can't show. Edit it in the policy file.">
                         <Button
                           variant="link"
                           isInline
@@ -284,8 +298,8 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
         <FormHelperText>
           <HelperText>
             <HelperTextItem data-testid="sandbox-allowed-provider-help">
-              A provider&apos;s hosts come with its key and follow its profile.
-              To drop them, remove the provider on Basics.
+              To remove a provider&apos;s endpoints, remove the provider on
+              Basics.
             </HelperTextItem>
           </HelperText>
         </FormHelperText>
@@ -293,7 +307,7 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
       {editing ? (
         <Card isCompact className="pf-v6-u-mt-md" data-testid="add-host-card">
           <CardTitle>
-            {editing === 'new' ? 'Add a host' : 'Change what is allowed'}
+            {editing === 'new' ? 'Add endpoint' : 'Edit endpoint'}
           </CardTitle>
           <CardBody>
             <HostRuleForm
@@ -318,7 +332,7 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
             isDisabled={isDisabled}
             data-testid="sandbox-add-host"
           >
-            Add a host
+            Add endpoint
           </Button>
         </div>
       )}
@@ -327,7 +341,7 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
 };
 
 const pathInvalidReason = (path: string): string | undefined =>
-  path.startsWith('/') ? undefined : 'a path from /';
+  path.startsWith('/') ? undefined : 'must start with /';
 
 export const FilesField: React.FC<Pick<FieldProps, 'form'>> = ({ form }) => {
   const invalid = [...form.readWrite, ...form.readOnly].some((path) =>
@@ -335,27 +349,27 @@ export const FilesField: React.FC<Pick<FieldProps, 'form'>> = ({ form }) => {
   );
   return (
     <>
-      <FormGroup label="Read and write" fieldId="sandbox-fs-rw">
+      <FormGroup label="Read-write paths" fieldId="sandbox-fs-rw">
         <ListInput
           id="sandbox-fs-rw"
           data-testid="sandbox-fs-rw"
           aria-label="Paths to read and write"
           values={form.readWrite}
           onChange={(paths) => form.setPaths('readWrite', paths)}
-          placeholder="/sandbox, then Enter"
+          placeholder="Type a path and press Enter"
           invalidReason={pathInvalidReason}
           isDisabled={!form.canEditPolicy}
           isClearable={false}
         />
       </FormGroup>
-      <FormGroup label="Read only" fieldId="sandbox-fs-ro">
+      <FormGroup label="Read-only paths" fieldId="sandbox-fs-ro">
         <ListInput
           id="sandbox-fs-ro"
           data-testid="sandbox-fs-ro"
           aria-label="Paths to read"
           values={form.readOnly}
           onChange={(paths) => form.setPaths('readOnly', paths)}
-          placeholder="/usr, then Enter"
+          placeholder="Type a path and press Enter"
           invalidReason={pathInvalidReason}
           isDisabled={!form.canEditPolicy}
           isClearable={false}
@@ -367,8 +381,8 @@ export const FilesField: React.FC<Pick<FieldProps, 'form'>> = ({ form }) => {
               data-testid="sandbox-fs-help"
             >
               {invalid
-                ? 'Each path starts with /.'
-                : `Type a path and press Enter, or paste several. Click a path to change it. Anything not listed cannot be read.${form.policy.filesystem?.includeWorkdir ? ' The working directory is writable too.' : ''} None of this can change once the sandbox is created.`}
+                ? 'Enter a full path, starting with /.'
+                : `Paths not listed can't be read.${form.policy.filesystem?.includeWorkdir ? ' The working directory is also writable.' : ''} You can't change these after the sandbox is created.`}
             </HelperTextItem>
           </HelperText>
         </FormHelperText>
@@ -396,6 +410,6 @@ export const PolicyExtras: React.FC<{
         </Button>
       }
     >
-      The form has no field for these, and keeps them as the file has them.
+      The form doesn&apos;t show these. They&apos;re kept as written.
     </Alert>
   );

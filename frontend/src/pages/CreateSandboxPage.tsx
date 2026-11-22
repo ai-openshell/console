@@ -150,7 +150,7 @@ const PolicyFilePanel: React.FC<{
           Policy file
         </Title>
         <Content component="small">
-          The same policy as the form: a change to either shows in the other.
+          Edits here and in the form stay in sync.
         </Content>
         <DrawerActions>
           <DrawerCloseButton onClick={onClose} />
@@ -169,7 +169,7 @@ const PolicyFilePanel: React.FC<{
             variant="danger"
             isInline
             className="pf-v6-u-mt-sm"
-            title="This is not a policy yet"
+            title="This isn't a valid policy yet"
             data-testid="sandbox-policy-error"
           >
             {reasons.map((reason) => (
@@ -184,7 +184,7 @@ const PolicyFilePanel: React.FC<{
           onClick={form.resetPolicy}
           data-testid="sandbox-policy-reset"
         >
-          Start over from the default policy
+          Reset to the default policy
         </Button>
       </DrawerPanelBody>
     </DrawerPanelContent>
@@ -244,14 +244,11 @@ const ReviewSummary: React.FC<{
         <DescriptionListTerm>Network</DescriptionListTerm>
         <DescriptionListDescription data-testid="review-network">
           {rules.length === 0 && providerHosts.length === 0 ? (
-            <>
-              Nothing yet. Every connection the sandbox tries becomes a proposal
-              to approve.
-            </>
+            <>No endpoints. Blocked connections show up under Proposals.</>
           ) : (
             <>
               {providerHosts.length > 0 && (
-                <div>{`From the providers: ${providerHosts.join(', ')}`}</div>
+                <div>{`From providers: ${providerHosts.join(', ')}`}</div>
               )}
               {rules.flatMap((rule) =>
                 (rule.endpoints ?? []).map((endpoint, index) => (
@@ -260,7 +257,9 @@ const ReviewSummary: React.FC<{
                   </div>
                 )),
               )}
-              <div>Anything else becomes a proposal to approve.</div>
+              <div>
+                Everything else is blocked and shows up under Proposals.
+              </div>
             </>
           )}
         </DescriptionListDescription>
@@ -281,7 +280,7 @@ const ReviewSummary: React.FC<{
       )}
       {form.launch.command.length > 0 && (
         <DescriptionListGroup>
-          <DescriptionListTerm>Main command</DescriptionListTerm>
+          <DescriptionListTerm>Command</DescriptionListTerm>
           <DescriptionListDescription>
             {form.launch.command.join(' ')}
           </DescriptionListDescription>
@@ -291,10 +290,10 @@ const ReviewSummary: React.FC<{
         <DescriptionListTerm>Resources</DescriptionListTerm>
         <DescriptionListDescription>
           {form.isFromTemplate
-            ? "The template's"
+            ? 'Set by the template'
             : resources.length > 0
               ? resources.join(', ')
-              : "The compute driver's defaults"}
+              : 'Compute driver defaults'}
         </DescriptionListDescription>
       </DescriptionListGroup>
     </DescriptionList>
@@ -362,8 +361,8 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
         <FlexItem>
           <Title headingLevel="h1">Create sandbox</Title>
           <Content component="p">
-            A secure environment for an agent in {workspace}. It can be stopped
-            and started, and runs until deleted.
+            An isolated environment for an agent, in {workspace}. It runs until
+            you delete it.
           </Content>
         </FlexItem>
         <FlexItem>
@@ -441,7 +440,6 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                         data-testid="sandbox-name-input"
                         value={form.name}
                         onChange={(_event, value) => form.setName(value)}
-                        placeholder="Leave empty for a generated name"
                       />
                       <FormHelperText>
                         <HelperText>
@@ -463,11 +461,9 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                 >
                   <Form onSubmit={(event) => event.preventDefault()}>
                     <Content component="p" data-testid="sandbox-network-intro">
-                      Nothing is required on this step. The table is everything
-                      the sandbox can reach when it starts. Whatever else it
-                      tries is blocked and listed on its Proposals tab, where
-                      you can allow it, so add a host here only if you already
-                      know the sandbox needs it.
+                      Optional. The sandbox can reach only the endpoints below.
+                      Anything else is blocked and shows up under Proposals for
+                      you to approve.
                     </Content>
                     {policyNotice}
                     <AccessField workspace={workspace} form={form} />
@@ -477,9 +473,8 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                 <WizardStep name="Files" id="files" footer={<StepFooter />}>
                   <Form onSubmit={(event) => event.preventDefault()}>
                     <Content component="p">
-                      The paths the sandbox may read and write, as the user
-                      sandbox. The defaults are OpenShell&apos;s own: it writes
-                      /sandbox and /tmp, and reads the system.
+                      Optional. The defaults let the sandbox write /sandbox and
+                      /tmp and read system paths.
                     </Content>
                     {policyNotice}
                     <FilesField form={form} />
@@ -503,7 +498,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                         component="p"
                         data-testid="sandbox-env-from-template"
                       >
-                        The environment variables are the template&apos;s.
+                        Environment variables are set by the template.
                       </Content>
                     ) : (
                       <FormGroup
@@ -527,7 +522,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                               data-testid="sandbox-env-help"
                             >
                               {form.envError ??
-                                'Set in the sandbox and shown on its page. Not for API keys or tokens: attach a provider for those.'}
+                                'Visible on the sandbox page. For API keys and tokens, attach a provider instead.'}
                             </HelperTextItem>
                           </HelperText>
                         </FormHelperText>
@@ -548,14 +543,14 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                         component="p"
                         data-testid="sandbox-resources-from-template"
                       >
-                        The CPU, memory, GPUs and platform options are the
-                        template&apos;s. Labels and annotations are the
-                        sandbox&apos;s own.
+                        Resources and platform options are set by the template.
+                        You can still add labels and annotations.
                       </Content>
                     ) : (
                       <>
                         <Content component="p">
-                          Left empty, each is the compute driver&apos;s default.
+                          Optional. Empty fields use the compute driver&apos;s
+                          defaults.
                         </Content>
                         <Grid hasGutter>
                           <GridItem md={4}>
@@ -605,7 +600,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                           >
                             {form.gpuInvalid
                               ? 'GPUs must be a whole number.'
-                              : 'CPU and memory use Kubernetes quantities and apply as limits.'}
+                              : 'CPU and memory are limits, in Kubernetes quantities such as 500m or 4Gi.'}
                           </HelperTextItem>
                         </HelperText>
                       </>
@@ -671,7 +666,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                                 data-testid="sandbox-annotations-help"
                               >
                                 {form.annotationsError ??
-                                  'Metadata kept with the sandbox. Unlike labels, annotations cannot be filtered on.'}
+                                  "Free-form metadata. Unlike labels, you can't filter by annotations."}
                               </HelperTextItem>
                             </HelperText>
                           </FormHelperText>
@@ -719,9 +714,8 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                               <FormHelperText>
                                 <HelperText>
                                   <HelperTextItem>
-                                    A Kubernetes RuntimeClass, for example kata.
-                                    The Docker and VM compute drivers refuse a
-                                    sandbox that names one.
+                                    A Kubernetes RuntimeClass, such as kata. The
+                                    Docker and VM drivers reject it.
                                   </HelperTextItem>
                                 </HelperText>
                               </FormHelperText>
@@ -756,7 +750,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                                     data-testid="sandbox-driver-config-help"
                                   >
                                     {form.driverConfigError ??
-                                      'A JSON object keyed by compute driver name. The gateway refuses it unless its administrator has enabled allow_driver_config.'}
+                                      'A JSON object keyed by compute driver name. Requires allow_driver_config on the gateway.'}
                                   </HelperTextItem>
                                 </HelperText>
                               </FormHelperText>
@@ -811,7 +805,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       variant="danger"
                       isInline
                       className="pf-v6-u-mt-md"
-                      title="Run has a field to correct"
+                      title="Fix a field on the Run step"
                     />
                   )}
                   {form.hasResourcesError && (
@@ -819,7 +813,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       variant="danger"
                       isInline
                       className="pf-v6-u-mt-md"
-                      title="Resources has a field to correct"
+                      title="Fix a field on the Resources step"
                     />
                   )}
                   {create.isError && (
@@ -827,7 +821,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       variant="danger"
                       isInline
                       className="pf-v6-u-mt-md"
-                      title="Create failed"
+                      title="Couldn't create the sandbox"
                       data-testid="create-sandbox-error"
                     >
                       {(create.error as Error).message}

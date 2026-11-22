@@ -65,8 +65,7 @@ export type StartFrom =
   { kind: 'default' } | { kind: 'template'; name: string } | { kind: 'image' };
 
 // Why "An image of my own" without an image cannot be sent.
-export const IMAGE_REQUIRED =
-  'Name the image, or start from the default instead.';
+export const IMAGE_REQUIRED = 'Enter an image, or start from the default.';
 
 // The policy as the file shows it to start with: the YAML a person would
 // pass to `openshell sandbox create --policy`.

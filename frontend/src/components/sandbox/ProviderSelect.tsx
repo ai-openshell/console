@@ -79,9 +79,7 @@ const ProviderSelect: React.FC<ProviderSelectProps> = ({
                 setFilter(value);
                 setOpen(true);
               }}
-              placeholder={
-                selected.length === 0 ? 'Choose providers to attach' : ''
-              }
+              placeholder={selected.length === 0 ? 'Select providers' : ''}
               innerRef={inputRef}
               role="combobox"
               isExpanded={isOpen}

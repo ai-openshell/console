@@ -311,6 +311,35 @@ endpoint form opened from Add provider.
   The programs of a provider's row are its profile's, which the old view
   never showed.
 
+### The wording, rewritten (2026-11-22)
+
+The text of Create sandbox was accurate and hard to scan: of 101 helper
+texts in the app, 23 ran past 120 characters; it explained how a thing works
+before saying what to do; and it had its own words for upstream's (programs
+for binaries, hosts for endpoints). The wizard now follows three rules:
+
+1. **One sentence under a field, what to do first.** "Optional." leads where
+   a field or a step can be skipped.
+2. **How it works goes behind the help icon** beside the label
+   (`frontend/src/components/FieldHelp.tsx`), on Start from, Providers,
+   Allowed endpoints, Binaries, Command, Expose services and Proposal
+   approval.
+3. **Upstream's words**, with a plain gloss where they first appear:
+   endpoint (a host and port), binaries (the programs allowed to connect),
+   read-only and read-write, template, profile.
+
+It also drops the constructions that read like commentary ("an image of
+one's own", "are the template's") for the usual ones ("A custom image",
+"set by the template").
+
+Not covered: the rest of the app still says programs and hosts (the
+sandbox's Policy and Proposals tabs, the custom endpoint form, the provider
+pages), so the two vocabularies now meet at the wizard's edge. The fields
+the wizard shares with other screens changed with it: the endpoint form in
+the Add endpoint dialog, and the command, services and approval fields in
+Create sandbox from template. The strings are still inline in the
+components, not in the text catalog.
+
 Different from the recommendation, or not done:
 
 - **The sentence about OpenShell's own default names an image**

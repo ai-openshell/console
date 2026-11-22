@@ -19,6 +19,7 @@ import type {
   StartFrom,
 } from '../../hooks/useCreateSandboxForm';
 import { useI18n } from '../../i18n';
+import FieldHelp from '../FieldHelp';
 import type { SandboxTemplate } from '../../types';
 
 // The annotation of a template that says what it is for, in a sentence. A
@@ -140,6 +141,15 @@ const StartFromField: React.FC<StartFromFieldProps> = ({ workspace, form }) => {
     <>
       <FormGroup
         label={t('create.startFrom.label')}
+        labelHelp={
+          <FieldHelp
+            label={t('create.startFrom.label')}
+            data-testid="start-from-help"
+          >
+            {t('create.startFrom.help')}
+            {!defaultImage && <> {t('create.startFrom.default.unknownHelp')}</>}
+          </FieldHelp>
+        }
         fieldId="sandbox-start-from"
         data-testid="sandbox-start-from"
       >

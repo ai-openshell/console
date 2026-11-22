@@ -22,7 +22,7 @@ const AddHostModal: React.FC<AddHostModalProps> = ({
   onClose,
   onAdd,
   initialRule,
-  title = 'Add a host',
+  title = 'Add endpoint',
   submitLabel = 'Add',
 }) => (
   <Modal variant="small" isOpen={isOpen} onClose={onClose} aria-label={title}>
