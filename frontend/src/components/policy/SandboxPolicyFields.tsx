@@ -6,15 +6,12 @@ import {
   CardBody,
   CardTitle,
   Content,
-  ExpandableSection,
   FormGroup,
   FormHelperText,
   HelperText,
   HelperTextItem,
   Label,
   LabelGroup,
-  List,
-  ListItem,
   Tooltip,
 } from '@patternfly/react-core';
 import { PlusCircleIcon } from '@patternfly/react-icons';
@@ -41,19 +38,26 @@ type FieldProps = {
   form: CreateSandboxForm;
 };
 
-// The hosts attaching each chosen provider adds: those of its type's profile.
-const useProviderHosts = (workspace: string, names: string[]) => {
+// What attaching each chosen provider lets the sandbox reach: the hosts of
+// its type's profile, from the programs that profile names.
+const useProviderAccess = (workspace: string, names: string[]) => {
   const providers = useProviders(workspace);
   const profiles = useProviderProfiles(workspace);
-  const hostsOf = (name: string): string[] => {
+  return names.map((name) => {
     const provider = (providers.data ?? []).find(
       (candidate) => candidate.metadata.name === name,
     );
-    return provider
-      ? (profileForProvider(profiles.data ?? [], provider)?.endpoints ?? [])
-      : [];
-  };
-  return names.map((name) => ({ name, hosts: hostsOf(name) }));
+    const profile = provider
+      ? profileForProvider(profiles.data ?? [], provider)
+      : undefined;
+    return {
+      name,
+      hosts: profile?.endpoints ?? [],
+      programs: (profile?.binaries ?? [])
+        .map((binary) => binary.path)
+        .filter(Boolean),
+    };
+  });
 };
 
 export const ProvidersField: React.FC<FieldProps> = ({ workspace, form }) => {
@@ -133,178 +137,192 @@ export const PolicyFileBroken: React.FC<{ onShowFile: () => void }> = ({
   </Alert>
 );
 
-const ProvidersHosts: React.FC<FieldProps> = ({ workspace, form }) => {
-  const [isExpanded, setExpanded] = useState(false);
-  const provided = useProviderHosts(workspace, form.selectedProviders);
-  if (provided.length === 0) {
-    return (
-      <Content component="small" data-testid="sandbox-provider-hosts-none">
-        No providers attached. Providers you choose on Basics add their hosts
-        and keys here.
-      </Content>
-    );
-  }
-  const count = provided.reduce((sum, { hosts }) => sum + hosts.length, 0);
-  return (
-    <ExpandableSection
-      toggleText={`Your providers add ${count} host${count === 1 ? '' : 's'}`}
-      isExpanded={isExpanded}
-      onToggle={(_event, expanded) => setExpanded(expanded)}
-      data-testid="sandbox-provider-hosts"
-    >
-      <List isPlain>
-        {provided.map(({ name, hosts }) => (
-          <ListItem key={name}>
-            <strong>{name}</strong>:{' '}
-            {hosts.length > 0 ? hosts.join(', ') : 'no hosts of its own'}
-          </ListItem>
-        ))}
-      </List>
-      <Content component="small">
-        They come with each provider&apos;s key and change with its profile, so
-        they are not part of the policy file.
-      </Content>
-    </ExpandableSection>
+// The programs a host may be reached from, or that none is named.
+const Programs: React.FC<{ paths: string[]; testId: string }> = ({
+  paths,
+  testId,
+}) =>
+  paths.length > 0 ? (
+    <LabelGroup numLabels={2}>
+      {paths.map((path) => (
+        <Label key={path} isCompact variant="outline">
+          {path}
+        </Label>
+      ))}
+    </LabelGroup>
+  ) : (
+    <HelperText>
+      <HelperTextItem variant="warning" data-testid={testId}>
+        None named, so no program can use it
+      </HelperTextItem>
+    </HelperText>
   );
-};
 
+// Everything the sandbox can reach when it starts, in one table: the hosts
+// its providers bring, and the hosts added here. It answers what is allowed
+// before it asks for anything, and the one thing to do is add a host. The
+// providers' rows are read from their profiles and are not part of the
+// policy file; the rows added here are the file's network rules.
 export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
   // The rule being added ('new') or changed (its name), shown in place.
   const [editing, setEditing] = useState<string | null>(null);
+  const provided = useProviderAccess(workspace, form.selectedProviders);
+  const providerRows = provided.flatMap(({ name, hosts, programs }) =>
+    hosts.map((host) => ({ provider: name, host, programs })),
+  );
   const ruleEntries = Object.entries(form.rules);
   const editingRule =
     editing && editing !== 'new' ? form.rules[editing] : undefined;
   const isDisabled = !form.canEditPolicy;
+  const isEmpty = providerRows.length === 0 && ruleEntries.length === 0;
 
   return (
-    <>
-      <ProvidersHosts workspace={workspace} form={form} />
-      <FormGroup label="Other hosts" fieldId="sandbox-rules" role="group">
-        {ruleEntries.length === 0 ? (
-          <Content component="small" data-testid="sandbox-rules-empty">
-            None. Add a host the sandbox may reach besides its providers&apos;:
-            a package index, a repository, an internal service.
-          </Content>
-        ) : (
-          <Table
-            variant="compact"
-            aria-label="Other hosts"
-            data-testid="sandbox-rules-table"
-          >
-            <Thead>
-              <Tr>
-                <Th width={50}>Allows</Th>
-                <Th>From programs</Th>
-                <Th screenReaderText="Actions" />
+    <FormGroup
+      label="What this sandbox can reach"
+      fieldId="sandbox-rules"
+      role="group"
+    >
+      {isEmpty ? (
+        <Content component="p" data-testid="sandbox-allowed-empty">
+          Nothing yet: no providers are attached and no hosts are added. The
+          sandbox starts with no network access.
+        </Content>
+      ) : (
+        <Table
+          variant="compact"
+          aria-label="What this sandbox can reach"
+          data-testid="sandbox-allowed-table"
+        >
+          <Thead>
+            <Tr>
+              <Th width={35}>Host</Th>
+              <Th>From programs</Th>
+              <Th modifier="nowrap">Allowed by</Th>
+              <Th screenReaderText="Actions" />
+            </Tr>
+          </Thead>
+          <Tbody>
+            {providerRows.map(({ provider, host, programs }) => (
+              <Tr
+                key={`${provider}-${host}`}
+                data-testid={`sandbox-allowed-provider-${provider}`}
+              >
+                <Td dataLabel="Host">{host}</Td>
+                <Td dataLabel="From programs">
+                  <Programs
+                    paths={programs}
+                    testId={`sandbox-provider-no-binaries-${provider}`}
+                  />
+                </Td>
+                <Td dataLabel="Allowed by" modifier="nowrap">
+                  Provider {provider}
+                </Td>
+                <Td />
               </Tr>
-            </Thead>
-            <Tbody>
-              {ruleEntries.map(([name, rule]) => {
-                const binaries = (rule.binaries ?? [])
-                  .map((b) => b.path ?? '')
-                  .filter(Boolean);
-                const editable = isSimpleRule(rule);
-                return (
-                  <Tr key={name} data-testid={`sandbox-rule-${name}`}>
-                    <Td dataLabel="Allows">
-                      {(rule.endpoints ?? []).map((endpoint, index) => (
-                        <div key={index}>{describeEndpoint(endpoint)}</div>
-                      ))}
-                    </Td>
-                    <Td dataLabel="From programs">
-                      {binaries.length > 0 ? (
-                        <LabelGroup numLabels={2}>
-                          {binaries.map((path) => (
-                            <Label key={path} isCompact variant="outline">
-                              {path}
-                            </Label>
-                          ))}
-                        </LabelGroup>
-                      ) : (
-                        <HelperText>
-                          <HelperTextItem
-                            variant="warning"
-                            data-testid={`sandbox-rule-no-binaries-${name}`}
-                          >
-                            None named, so no program can use it
-                          </HelperTextItem>
-                        </HelperText>
-                      )}
-                    </Td>
-                    <Td isActionCell modifier="nowrap">
-                      {editable ? (
+            ))}
+            {ruleEntries.map(([name, rule]) => {
+              const binaries = (rule.binaries ?? [])
+                .map((b) => b.path ?? '')
+                .filter(Boolean);
+              const editable = isSimpleRule(rule);
+              return (
+                <Tr key={name} data-testid={`sandbox-rule-${name}`}>
+                  <Td dataLabel="Host">
+                    {(rule.endpoints ?? []).map((endpoint, index) => (
+                      <div key={index}>{describeEndpoint(endpoint)}</div>
+                    ))}
+                  </Td>
+                  <Td dataLabel="From programs">
+                    <Programs
+                      paths={binaries}
+                      testId={`sandbox-rule-no-binaries-${name}`}
+                    />
+                  </Td>
+                  <Td dataLabel="Allowed by" modifier="nowrap">
+                    Added here
+                  </Td>
+                  <Td isActionCell modifier="nowrap">
+                    {editable ? (
+                      <Button
+                        variant="link"
+                        isInline
+                        onClick={() => setEditing(name)}
+                        isDisabled={isDisabled || editing !== null}
+                        data-testid={`sandbox-rule-edit-${name}`}
+                      >
+                        Edit
+                      </Button>
+                    ) : (
+                      <Tooltip content="This rule says more than the form can show. Change it in the policy file.">
                         <Button
                           variant="link"
                           isInline
-                          onClick={() => setEditing(name)}
-                          isDisabled={isDisabled || editing !== null}
+                          isAriaDisabled
                           data-testid={`sandbox-rule-edit-${name}`}
                         >
                           Edit
                         </Button>
-                      ) : (
-                        <Tooltip content="This rule says more than the form can show. Change it in the policy file.">
-                          <Button
-                            variant="link"
-                            isInline
-                            isAriaDisabled
-                            data-testid={`sandbox-rule-edit-${name}`}
-                          >
-                            Edit
-                          </Button>
-                        </Tooltip>
-                      )}{' '}
-                      <Button
-                        variant="link"
-                        isInline
-                        onClick={() => form.removeRule(name)}
-                        isDisabled={isDisabled}
-                        data-testid={`sandbox-rule-remove-${name}`}
-                      >
-                        Remove
-                      </Button>
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </Tbody>
-          </Table>
-        )}
-        {editing ? (
-          <Card isCompact className="pf-v6-u-mt-sm" data-testid="add-host-card">
-            <CardTitle>
-              {editing === 'new' ? 'Add a host' : 'Change what is allowed'}
-            </CardTitle>
-            <CardBody>
-              <HostRuleForm
-                key={editing}
-                initialRule={editingRule}
-                submitLabel={editing === 'new' ? 'Add' : 'Save'}
-                onSubmit={(name, rule) => {
-                  if (editing === 'new') form.addRule(name, rule);
-                  else form.replaceRule(editing, rule);
-                  setEditing(null);
-                }}
-                onCancel={() => setEditing(null)}
-              />
-            </CardBody>
-          </Card>
-        ) : (
-          <div className="pf-v6-u-mt-sm">
-            <Button
-              variant="link"
-              isInline
-              icon={<PlusCircleIcon />}
-              onClick={() => setEditing('new')}
-              isDisabled={isDisabled}
-              data-testid="sandbox-add-host"
-            >
-              Add a host
-            </Button>
-          </div>
-        )}
-      </FormGroup>
-    </>
+                      </Tooltip>
+                    )}{' '}
+                    <Button
+                      variant="link"
+                      isInline
+                      onClick={() => form.removeRule(name)}
+                      isDisabled={isDisabled}
+                      data-testid={`sandbox-rule-remove-${name}`}
+                    >
+                      Remove
+                    </Button>
+                  </Td>
+                </Tr>
+              );
+            })}
+          </Tbody>
+        </Table>
+      )}
+      {providerRows.length > 0 && (
+        <FormHelperText>
+          <HelperText>
+            <HelperTextItem data-testid="sandbox-allowed-provider-help">
+              A provider&apos;s hosts come with its key and follow its profile.
+              To drop them, remove the provider on Basics.
+            </HelperTextItem>
+          </HelperText>
+        </FormHelperText>
+      )}
+      {editing ? (
+        <Card isCompact className="pf-v6-u-mt-md" data-testid="add-host-card">
+          <CardTitle>
+            {editing === 'new' ? 'Add a host' : 'Change what is allowed'}
+          </CardTitle>
+          <CardBody>
+            <HostRuleForm
+              key={editing}
+              initialRule={editingRule}
+              submitLabel={editing === 'new' ? 'Add' : 'Save'}
+              onSubmit={(name, rule) => {
+                if (editing === 'new') form.addRule(name, rule);
+                else form.replaceRule(editing, rule);
+                setEditing(null);
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          </CardBody>
+        </Card>
+      ) : (
+        <div className="pf-v6-u-mt-md">
+          <Button
+            variant="secondary"
+            icon={<PlusCircleIcon />}
+            onClick={() => setEditing('new')}
+            isDisabled={isDisabled}
+            data-testid="sandbox-add-host"
+          >
+            Add a host
+          </Button>
+        </div>
+      )}
+    </FormGroup>
   );
 };
 

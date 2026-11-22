@@ -231,9 +231,16 @@ const reviewAndCreate = () => {
   fireEvent.click(screen.getByTestId('create-sandbox-submit'));
 };
 
-// Chooses what the sandbox starts from, by its card.
-const startFrom = (card: string) =>
-  fireEvent.click(screen.getByTestId(`start-from-${card}-input`));
+// Opens the "Start from" field, and chooses from it by the start of an
+// entry's name.
+const openStartFrom = () =>
+  fireEvent.click(screen.getByTestId('sandbox-start-from-toggle'));
+const startFrom = (entry: string) => {
+  openStartFrom();
+  fireEvent.click(
+    screen.getByRole('option', { name: new RegExp(`^${entry}`) }),
+  );
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -295,7 +302,7 @@ describe('CreateSandboxPage policy: the form and the file are one policy', () =>
     addToList('add-host-programs', '/usr/bin/pip');
     fireEvent.click(screen.getByTestId('add-host-submit'));
 
-    expect(screen.getByTestId('sandbox-rules-table')).toHaveTextContent(
+    expect(screen.getByTestId('sandbox-allowed-table')).toHaveTextContent(
       'pypi.org:443, read-only',
     );
     expect(openFile().value).toContain('host: pypi.org');
@@ -392,6 +399,62 @@ describe('CreateSandboxPage policy: the form and the file are one policy', () =>
     expect(screen.getByTestId('sandbox-fs-help')).toHaveTextContent(
       'Each path starts with /.',
     );
+  });
+});
+
+// The network step says what is allowed before it asks for anything: one
+// table of the providers' hosts and the hosts added here.
+describe('CreateSandboxPage network access: what the sandbox can reach', () => {
+  const pickProvider = (label: string) => {
+    fireEvent.click(screen.getByTestId('sandbox-providers-input'));
+    fireEvent.click(screen.getByText(label));
+  };
+
+  it('says nothing is allowed, and that nothing is required, to start with', () => {
+    renderPage();
+    goTo('Network access');
+    expect(screen.getByTestId('sandbox-network-intro')).toHaveTextContent(
+      'Nothing is required on this step.',
+    );
+    expect(screen.getByTestId('sandbox-allowed-empty')).toHaveTextContent(
+      'The sandbox starts with no network access.',
+    );
+    expect(
+      screen.queryByTestId('sandbox-allowed-table'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('sandbox-add-host')).toBeEnabled();
+  });
+
+  it('lists the hosts of the chosen providers with their programs, and who allows them', () => {
+    renderPage();
+    pickProvider('claude (claude-code)');
+    pickProvider('gh (github)');
+    goTo('Network access');
+    const rows = within(screen.getByTestId('sandbox-allowed-table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .slice(0, 3)
+          .map((cell) => cell.textContent),
+      );
+    expect(rows).toEqual([
+      ['api.anthropic.com:443', '/usr/local/bin/claude', 'Provider claude'],
+      ['api.github.com:443', '/usr/bin/gh', 'Provider gh'],
+    ]);
+    // They are the profiles', not the policy file's: nothing to edit here.
+    expect(
+      within(screen.getByTestId('sandbox-allowed-provider-claude')).queryByRole(
+        'button',
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId('sandbox-allowed-provider-help'),
+    ).toHaveTextContent('remove the provider on Basics');
+    // And they are not sent as policy.
+    reviewAndCreate();
+    expect(sentRequest().policy.networkPolicies).toBeUndefined();
   });
 });
 
@@ -585,7 +648,9 @@ describe('CreateSandboxPage: start from', () => {
 
   it('starts from the default, and says what is known when the operator stated none', () => {
     renderPage();
-    expect(screen.getByTestId('start-from-default-input')).toBeChecked();
+    expect(screen.getByTestId('sandbox-start-from-toggle')).toHaveTextContent(
+      'The default image',
+    );
     expect(screen.getByTestId('start-from-default-unknown')).toHaveTextContent(
       'has no way to tell the dashboard',
     );
@@ -640,16 +705,37 @@ describe('CreateSandboxPage: start from', () => {
     );
   });
 
-  it('offers each template of the workspace, with its image and what it is for', () => {
+  it('is one field: the choices are listed when it is opened, each with what it is', () => {
     renderPage();
-    const card = screen.getByTestId('start-from-template-gpu-notebook');
-    expect(card).toHaveTextContent('Jupyter with CUDA, for the ML team.');
-    expect(card).toHaveTextContent('registry.example.com/ml/notebook:2');
-    expect(card).toHaveTextContent('CPU 4, memory 16Gi, 1 GPU');
-    expect(card).toHaveTextContent('Sets HF_HOME');
-    // A template without an image is one of the default image.
-    expect(screen.getByTestId('start-from-template-small')).toHaveTextContent(
-      'The default image',
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    openStartFrom();
+    const entries = screen
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(entries).toEqual([
+      'The default imageThe gateway chooses the image',
+      'gpu-notebookJupyter with CUDA, for the ML team.',
+      // A template without a description is known by its image, and one
+      // without an image is one of the default image.
+      'smallThe default image',
+      expect.stringMatching(/^An image of my own/),
+    ]);
+  });
+
+  it('says under the field what the chosen template is and sets', () => {
+    renderPage();
+    startFrom('gpu-notebook');
+    expect(screen.getByTestId('sandbox-start-from-toggle')).toHaveTextContent(
+      'gpu-notebook (template)',
+    );
+    const details = screen.getByTestId('start-from-template-details');
+    expect(details).toHaveTextContent('Jupyter with CUDA, for the ML team.');
+    expect(details).toHaveTextContent(
+      'Image registry.example.com/ml/notebook:2 · CPU 4, memory 16Gi, 1 GPU, sets HF_HOME',
+    );
+    startFrom('small');
+    expect(screen.getByTestId('start-from-template-details')).toHaveTextContent(
+      'Image the default image · CPU 500m',
     );
   });
 
@@ -659,7 +745,7 @@ describe('CreateSandboxPage: start from', () => {
     );
     renderPage();
     type('sandbox-name-input', 'nb-1');
-    startFrom('template-gpu-notebook');
+    startFrom('gpu-notebook');
     expect(screen.getByTestId('start-from-template-help')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('sandbox-providers-input'));
     fireEvent.click(screen.getByText('claude (claude-code)'));
@@ -701,7 +787,7 @@ describe('CreateSandboxPage: start from', () => {
 
   it('takes an image of one’s own, and resolves a community name', () => {
     renderPage();
-    startFrom('image');
+    startFrom('An image of my own');
     type('sandbox-image-input', 'python');
     expect(screen.getByTestId('sandbox-image-help')).toHaveTextContent(
       'ghcr.io/nvidia/openshell-community/sandboxes/python:latest',
@@ -714,7 +800,7 @@ describe('CreateSandboxPage: start from', () => {
 
   it('does not create from an image of one’s own that is not named', () => {
     renderPage();
-    startFrom('image');
+    startFrom('An image of my own');
     type('sandbox-image-input', '   ');
     goTo('Review');
     expect(screen.getByTestId('review-image-error')).toHaveTextContent(
@@ -723,7 +809,7 @@ describe('CreateSandboxPage: start from', () => {
     expect(screen.getByTestId('create-sandbox-submit')).toBeDisabled();
     // Going back to the default is the way out, and what was typed is not sent.
     goTo('Basics');
-    startFrom('default');
+    startFrom('The default image');
     reviewAndCreate();
     expect(sentRequest().image).toBeUndefined();
   });
@@ -734,8 +820,13 @@ describe('CreateSandboxPage: start from', () => {
     expect(
       screen.getByTestId('start-from-templates-unavailable'),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('start-from-default-input')).toBeChecked();
-    expect(screen.getByTestId('start-from-image')).toBeInTheDocument();
+    openStartFrom();
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual([
+      expect.stringMatching(/^The default image/),
+      expect.stringMatching(/^An image of my own/),
+    ]);
   });
 
   it('has no list of agents, and nothing follows the create but the sandbox', async () => {

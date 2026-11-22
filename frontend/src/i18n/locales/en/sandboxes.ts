@@ -61,6 +61,8 @@ export default {
       label: 'Start from',
       default: {
         title: 'The default image',
+        // In the list, when the operator stated no default image.
+        optionUnknown: 'The gateway chooses the image',
         // Shown when the operator stated no default image to the dashboard.
         // The image named is the default compiled into OpenShell 0.1.x
         // (crates/openshell-core/src/image.rs); check it when the gateway
@@ -69,13 +71,14 @@ export default {
           'The gateway chooses it, and has no way to tell the dashboard which it is. Unless your administrator set another, OpenShell starts from nvcr.io/nvidia/base/ubuntu:24.04: plain Ubuntu, with no agent installed. The sandbox names its image once it is created.',
       },
       template: {
-        badge: 'Template',
-        defaultImage: 'The default image',
-        image: 'Image',
-        resources: 'Resources',
-        environment: 'Environment',
+        group: 'Templates',
+        // The chosen template, in the field. {{name}} is its name.
+        toggle: '{{name}} (template)',
+        defaultImage: 'the default image',
+        // {{image}} is an image reference, or the words above.
+        image: 'Image {{image}}',
         // {{names}} is the variables' names, comma-separated.
-        environmentValue: 'Sets {{names}}',
+        environment: 'sets {{names}}',
         cpu: 'CPU {{value}}',
         memory: 'memory {{value}}',
         gpu: '{{count}} GPU',

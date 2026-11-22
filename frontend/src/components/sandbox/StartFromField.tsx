@@ -1,19 +1,14 @@
+import { useState } from 'react';
 import {
-  Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
-  Content,
-  DescriptionList,
-  DescriptionListDescription,
-  DescriptionListGroup,
-  DescriptionListTerm,
   FormGroup,
   FormHelperText,
-  Gallery,
   HelperText,
   HelperTextItem,
-  Label,
+  MenuToggle,
+  Select,
+  SelectGroup,
+  SelectList,
+  SelectOption,
   TextInput,
 } from '@patternfly/react-core';
 
@@ -35,47 +30,7 @@ type StartFromFieldProps = {
   form: CreateSandboxForm;
 };
 
-type OptionCardProps = {
-  id: string;
-  title: React.ReactNode;
-  isSelected: boolean;
-  onSelect: () => void;
-  children: React.ReactNode;
-};
-
-// One thing to start from. The whole card is the radio button.
-const OptionCard: React.FC<OptionCardProps> = ({
-  id,
-  title,
-  isSelected,
-  onSelect,
-  children,
-}) => (
-  <Card
-    id={id}
-    isSelectable
-    isSelected={isSelected}
-    isCompact
-    isFullHeight
-    data-testid={id}
-  >
-    <CardHeader
-      selectableActions={{
-        variant: 'single',
-        name: 'sandbox-start-from',
-        selectableActionId: `${id}-input`,
-        selectableActionAriaLabelledby: `${id}-title`,
-        onChange: onSelect,
-        selectableActionProps: { 'data-testid': `${id}-input` },
-      }}
-    >
-      <CardTitle id={`${id}-title`}>{title}</CardTitle>
-    </CardHeader>
-    <CardBody>{children}</CardBody>
-  </Card>
-);
-
-// A digest is 64 hexadecimal characters. A card shows its first twelve, as
+// A digest is 64 hexadecimal characters. The field shows its first twelve, as
 // `docker images` does; the whole reference is what is sent, and what the
 // review step and the sandbox's page show.
 export const shortImage = (image: string): string =>
@@ -86,25 +41,42 @@ const ImageRef: React.FC<{ image: string; testId?: string }> = ({
   image,
   testId,
 }) => (
-  <Content
-    component="small"
+  <span
     className="pf-v6-u-font-family-monospace"
     style={{ overflowWrap: 'anywhere' }}
     title={image}
     data-testid={testId}
   >
     {shortImage(image)}
-  </Content>
+  </span>
 );
 
-const TemplateBody: React.FC<{ template: SandboxTemplate }> = ({
+// The choices as the select knows them: one string to a choice.
+const DEFAULT = 'default';
+const OWN_IMAGE = 'image';
+const templateValue = (name: string) => `template:${name}`;
+const valueOf = (startFrom: StartFrom): string =>
+  startFrom.kind === 'template'
+    ? templateValue(startFrom.name)
+    : startFrom.kind;
+const startFromOf = (value: string): StartFrom =>
+  value === DEFAULT
+    ? { kind: 'default' }
+    : value === OWN_IMAGE
+      ? { kind: 'image' }
+      : { kind: 'template', name: value.slice('template:'.length) };
+
+const descriptionOf = (template: SandboxTemplate): string | undefined =>
+  template.metadata.annotations?.[TEMPLATE_DESCRIPTION_ANNOTATION];
+
+// What a template sets, in one line: its image, resources and the names of
+// its environment variables.
+const TemplateFacts: React.FC<{ template: SandboxTemplate }> = ({
   template,
 }) => {
   const { t } = useI18n('sandboxes');
   const workload = template.spec.workload;
-  const description =
-    template.metadata.annotations?.[TEMPLATE_DESCRIPTION_ANNOTATION];
-  const resources = [
+  const facts = [
     workload?.resources?.cpu &&
       t('create.startFrom.template.cpu', { value: workload.resources.cpu }),
     workload?.resources?.memory &&
@@ -115,158 +87,174 @@ const TemplateBody: React.FC<{ template: SandboxTemplate }> = ({
       t('create.startFrom.template.gpu', {
         count: workload.resources.gpu.count,
       }),
+    Object.keys(workload?.environment ?? {}).length > 0 &&
+      t('create.startFrom.template.environment', {
+        names: Object.keys(workload?.environment ?? {}).join(', '),
+      }),
   ].filter(Boolean);
-  const variables = Object.keys(workload?.environment ?? {});
-
+  // "Image <reference>", with the reference in its own type.
+  const [before, after] = t('create.startFrom.template.image', {
+    image: '\u0000',
+  }).split('\u0000');
   return (
     <>
-      {description && <Content component="p">{description}</Content>}
-      <DescriptionList isCompact>
-        <DescriptionListGroup>
-          <DescriptionListTerm>
-            {t('create.startFrom.template.image')}
-          </DescriptionListTerm>
-          <DescriptionListDescription>
-            {workload?.image ? (
-              <ImageRef image={workload.image} />
-            ) : (
-              t('create.startFrom.template.defaultImage')
-            )}
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-        {resources.length > 0 && (
-          <DescriptionListGroup>
-            <DescriptionListTerm>
-              {t('create.startFrom.template.resources')}
-            </DescriptionListTerm>
-            <DescriptionListDescription>
-              {resources.join(', ')}
-            </DescriptionListDescription>
-          </DescriptionListGroup>
-        )}
-        {variables.length > 0 && (
-          <DescriptionListGroup>
-            <DescriptionListTerm>
-              {t('create.startFrom.template.environment')}
-            </DescriptionListTerm>
-            <DescriptionListDescription>
-              {t('create.startFrom.template.environmentValue', {
-                names: variables.join(', '),
-              })}
-            </DescriptionListDescription>
-          </DescriptionListGroup>
-        )}
-      </DescriptionList>
+      {before}
+      {workload?.image ? (
+        <ImageRef image={workload.image} />
+      ) : (
+        t('create.startFrom.template.defaultImage')
+      )}
+      {after}
+      {facts.length > 0 && ` · ${facts.join(', ')}`}
     </>
   );
 };
 
-// What the sandbox starts from, as the first choice of Create sandbox: the
-// default image, one of the workspace's templates, or an image the person
-// names. Every card is something the gateway or the workspace holds; the
-// dashboard keeps no catalog of its own (there is no list-images API, and
-// what an image holds is its maintainer's to say).
+// What the sandbox starts from, as one field of Create sandbox: the default
+// image, one of the workspace's templates, or an image the person names.
+// Every choice is something the gateway or the workspace holds; the dashboard
+// keeps no catalog of its own (there is no list-images API, and what an image
+// holds is its maintainer's to say). Under the field is what the choice is.
 const StartFromField: React.FC<StartFromFieldProps> = ({ workspace, form }) => {
   const { t } = useI18n('sandboxes');
   const defaultImage = useDefaultSandboxImage();
   const templates = useTemplates(workspace);
+  const [isOpen, setOpen] = useState(false);
   const { startFrom, setStartFrom } = form;
-  const isSelected = (candidate: StartFrom): boolean =>
-    candidate.kind === startFrom.kind &&
-    (candidate.kind !== 'template' ||
-      (startFrom.kind === 'template' && startFrom.name === candidate.name));
+  const templateList = templates.data ?? [];
+  const chosenTemplate =
+    startFrom.kind === 'template'
+      ? templateList.find(
+          (template) => template.metadata.name === startFrom.name,
+        )
+      : undefined;
+
+  const toggleText =
+    startFrom.kind === 'template'
+      ? t('create.startFrom.template.toggle', { name: startFrom.name })
+      : startFrom.kind === 'image'
+        ? t('create.startFrom.image.title')
+        : t('create.startFrom.default.title');
 
   return (
     <>
       <FormGroup
         label={t('create.startFrom.label')}
-        role="radiogroup"
         fieldId="sandbox-start-from"
         data-testid="sandbox-start-from"
       >
-        <Gallery
-          hasGutter
-          minWidths={{ default: '260px' }}
-          maxWidths={{ default: '1fr' }}
+        <Select
+          id="sandbox-start-from-select"
+          isOpen={isOpen}
+          selected={valueOf(startFrom)}
+          onSelect={(_event, value) => {
+            setStartFrom(startFromOf(String(value)));
+            setOpen(false);
+          }}
+          onOpenChange={setOpen}
+          // Over the page, not inside the wizard's scrolling body, which
+          // clips it.
+          popperProps={{ appendTo: () => document.body }}
+          isScrollable
+          toggle={(ref) => (
+            <MenuToggle
+              ref={ref}
+              id="sandbox-start-from"
+              onClick={() => setOpen((open) => !open)}
+              isExpanded={isOpen}
+              isFullWidth
+              data-testid="sandbox-start-from-toggle"
+            >
+              {toggleText}
+            </MenuToggle>
+          )}
         >
-          <OptionCard
-            id="start-from-default"
-            title={t('create.startFrom.default.title')}
-            isSelected={isSelected({ kind: 'default' })}
-            onSelect={() => setStartFrom({ kind: 'default' })}
-          >
-            {defaultImage ? (
-              <>
-                {defaultImage.description && (
-                  <Content
-                    component="p"
-                    data-testid="start-from-default-description"
+          <SelectList>
+            <SelectOption
+              value={DEFAULT}
+              description={
+                defaultImage
+                  ? (defaultImage.description ?? shortImage(defaultImage.image))
+                  : t('create.startFrom.default.optionUnknown')
+              }
+            >
+              {t('create.startFrom.default.title')}
+            </SelectOption>
+          </SelectList>
+          {templateList.length > 0 && (
+            <SelectGroup label={t('create.startFrom.template.group')}>
+              <SelectList>
+                {templateList.map((template) => (
+                  <SelectOption
+                    key={template.metadata.name}
+                    value={templateValue(template.metadata.name)}
+                    description={
+                      descriptionOf(template) ??
+                      (template.spec.workload?.image
+                        ? shortImage(template.spec.workload.image)
+                        : t('create.startFrom.default.title'))
+                    }
                   >
-                    {defaultImage.description}
-                  </Content>
+                    {template.metadata.name}
+                  </SelectOption>
+                ))}
+              </SelectList>
+            </SelectGroup>
+          )}
+          <SelectList>
+            <SelectOption
+              value={OWN_IMAGE}
+              description={t('create.startFrom.image.body')}
+            >
+              {t('create.startFrom.image.title')}
+            </SelectOption>
+          </SelectList>
+        </Select>
+        <FormHelperText>
+          <HelperText>
+            {startFrom.kind === 'default' &&
+              (defaultImage ? (
+                <HelperTextItem>
+                  {defaultImage.description && (
+                    <span data-testid="start-from-default-description">
+                      {defaultImage.description}{' '}
+                    </span>
+                  )}
+                  <ImageRef
+                    image={defaultImage.image}
+                    testId="start-from-default-image"
+                  />
+                </HelperTextItem>
+              ) : (
+                <HelperTextItem data-testid="start-from-default-unknown">
+                  {t('create.startFrom.default.unknown')}
+                </HelperTextItem>
+              ))}
+            {startFrom.kind === 'template' && (
+              <>
+                {chosenTemplate && (
+                  <HelperTextItem data-testid="start-from-template-details">
+                    {descriptionOf(chosenTemplate) && (
+                      <>{descriptionOf(chosenTemplate)} </>
+                    )}
+                    <TemplateFacts template={chosenTemplate} />
+                  </HelperTextItem>
                 )}
-                <ImageRef
-                  image={defaultImage.image}
-                  testId="start-from-default-image"
-                />
+                <HelperTextItem data-testid="start-from-template-help">
+                  {t('create.startFrom.template.selected')}
+                </HelperTextItem>
               </>
-            ) : (
-              <Content component="p" data-testid="start-from-default-unknown">
-                {t('create.startFrom.default.unknown')}
-              </Content>
             )}
-          </OptionCard>
-          {(templates.data ?? []).map((template) => {
-            const name = template.metadata.name;
-            return (
-              <OptionCard
-                key={name}
-                id={`start-from-template-${name}`}
-                title={
-                  <>
-                    {name}{' '}
-                    <Label isCompact color="blue">
-                      {t('create.startFrom.template.badge')}
-                    </Label>
-                  </>
-                }
-                isSelected={isSelected({ kind: 'template', name })}
-                onSelect={() => setStartFrom({ kind: 'template', name })}
-              >
-                <TemplateBody template={template} />
-              </OptionCard>
-            );
-          })}
-          <OptionCard
-            id="start-from-image"
-            title={t('create.startFrom.image.title')}
-            isSelected={isSelected({ kind: 'image' })}
-            onSelect={() => setStartFrom({ kind: 'image' })}
-          >
-            <Content component="p">{t('create.startFrom.image.body')}</Content>
-          </OptionCard>
-        </Gallery>
-        {templates.isError && (
-          <FormHelperText>
-            <HelperText>
+            {templates.isError && (
               <HelperTextItem
                 variant="warning"
                 data-testid="start-from-templates-unavailable"
               >
                 {t('create.startFrom.template.unavailable')}
               </HelperTextItem>
-            </HelperText>
-          </FormHelperText>
-        )}
-        {startFrom.kind === 'template' && (
-          <FormHelperText>
-            <HelperText>
-              <HelperTextItem data-testid="start-from-template-help">
-                {t('create.startFrom.template.selected')}
-              </HelperTextItem>
-            </HelperText>
-          </FormHelperText>
-        )}
+            )}
+          </HelperText>
+        </FormHelperText>
       </FormGroup>
       {startFrom.kind === 'image' && (
         <FormGroup

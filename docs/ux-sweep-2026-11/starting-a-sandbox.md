@@ -270,10 +270,10 @@ against the local stack (gateway 0.1.6, sign-in off, one platform admin):
 a sandbox from the default image, one from a template, and the custom
 endpoint form opened from Add provider.
 
-- **Start from** is the second field of Create sandbox, as cards: the default
-  image, each template of the workspace, and "An image of my own", which
-  shows the image field. A card with a digest shows its first twelve
-  characters; the whole reference is sent.
+- **Start from** is the second field of Create sandbox: the default image,
+  each template of the workspace, and "An image of my own", which shows the
+  image field. (Built as cards first; see below.) A digest is shown by its
+  first twelve characters; the whole reference is sent.
 - **The default image is a dashboard setting**, `DEFAULT_SANDBOX_IMAGE` with
   `DEFAULT_SANDBOX_IMAGE_DESCRIPTION` (`dashboard.defaultSandboxImage` in the
   chart). When set, the card names the image, says what is in it, and the
@@ -281,7 +281,7 @@ endpoint form opened from Add provider.
   When not set, no image is sent and the card says what is known: the
   gateway chooses, and OpenShell's own default is plain Ubuntu with no agent.
   `make dev` sets it to the image the local gateway is configured with.
-- **A template card** shows the template's `description` annotation, its
+- **A template** shows the template's `description` annotation, its
   image, resources and the names of its environment variables. Create
   template has a Description field that writes the annotation. A sandbox
   started from a template is created with the gateway's create-from-template
@@ -295,6 +295,21 @@ endpoint form opened from Add provider.
   It opens the URL-and-key form, whose program list starts with curl and has
   no agent buttons. Create sandbox no longer adds providers; with none in the
   workspace it links to the Providers page.
+
+### Changed the same day, after a look at it
+
+- **"Start from" is one field, not cards.** The cards took most of the page
+  for three choices. It is now a dropdown whose entries each carry a line
+  about what they are, with templates as a group; under the field is what
+  the chosen one is (the image, and for a template what it sets).
+- **Network access says what is allowed before it asks for anything.** The
+  step had a paragraph, a folded "Your providers add 4 hosts" and a separate
+  "Other hosts", and left a person asking what to do and what was allowed.
+  It is now one table, "What this sandbox can reach": host, the programs it
+  may be reached from, and who allows it (a provider, or "Added here"). The
+  first sentence says nothing is required, and the one action is Add a host.
+  The programs of a provider's row are its profile's, which the old view
+  never showed.
 
 Different from the recommendation, or not done:
 
@@ -313,7 +328,7 @@ Different from the recommendation, or not done:
   warning that covered this case is gone, so until it is measured a person
   who attaches a provider whose profile does not name their program finds
   out from a refused connection.
-- **Not looked at:** the card when no default image is set (covered by a
+- **Not looked at:** the field when no default image is set (covered by a
   test, not seen in the browser), a gateway at 0.1.9, a standard user, and a
   workspace with many templates.
 - The chart README rows were written by hand in helm-docs' format, because

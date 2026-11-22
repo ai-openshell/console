@@ -463,11 +463,11 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                 >
                   <Form onSubmit={(event) => event.preventDefault()}>
                     <Content component="p" data-testid="sandbox-network-intro">
-                      A sandbox starts with no network access. It reaches its
-                      providers&apos; hosts and the hosts you add here, and only
-                      from the programs you name. Anything else it tries is
-                      blocked and shows up as a proposal on its Policy tab, to
-                      approve there, so it is safe to start small.
+                      Nothing is required on this step. The table is everything
+                      the sandbox can reach when it starts. Whatever else it
+                      tries is blocked and listed on its Proposals tab, where
+                      you can allow it, so add a host here only if you already
+                      know the sandbox needs it.
                     </Content>
                     {policyNotice}
                     <AccessField workspace={workspace} form={form} />
