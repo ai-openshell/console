@@ -117,6 +117,12 @@ Around it, in order of pain removed:
 
 ## Prototyped (2026-11-20): what runs in a sandbox
 
+**Superseded on 2026-11-22.** What this section describes was removed, except
+the provider for a URL and a key, which is now "A custom endpoint" in Add
+provider: see [starting-a-sandbox.md](starting-a-sandbox.md). The console
+kept a list of agents and where each is installed, which restated upstream's
+provider profiles and held only for one image.
+
 The first version was a page of its own, "Run an agent". It was folded into
 Create sandbox the same day: a top-level agent flow made the console read as
 the agent product, which it is not (see

@@ -32,8 +32,6 @@ import {
   HelperText,
   HelperTextItem,
   PageSection,
-  ProgressStep,
-  ProgressStepper,
   TextArea,
   TextInput,
   Title,
@@ -44,10 +42,11 @@ import {
 } from '@patternfly/react-core';
 import { CodeIcon } from '@patternfly/react-icons';
 
+import { useDefaultSandboxImage } from '../api/auth';
 import { useProviderProfiles, useProviders } from '../api/providers';
-import { runInSandbox } from '../api/sandboxRun';
 import { useApplyApprovalMode } from '../api/sandboxSettings';
-import { getSandbox, uploadFile, useCreateSandbox } from '../api/sandboxes';
+import { useCreateSandbox } from '../api/sandboxes';
+import { useCreateSandboxFromTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
 import KeyValueEditor from '../components/KeyValueEditor';
 import PolicyDocumentInput from '../components/policy/PolicyDocumentInput';
@@ -61,35 +60,22 @@ import {
 import { describeEndpoint } from '../components/policy/policyBuilder';
 import ApprovalModeFailureAlert from '../components/sandbox/ApprovalModeFailureAlert';
 import SandboxLaunchFields from '../components/sandbox/SandboxLaunchFields';
+import StartFromField from '../components/sandbox/StartFromField';
 import {
   useCreateSandboxForm,
   type CreateSandboxForm,
 } from '../hooks/useCreateSandboxForm';
 import { useI18n } from '../i18n';
-import { RUN_PRESETS, modelProvidersOf } from '../sandboxPresets/presets';
-import {
-  EMPTY_SETUP,
-  SETUP_TITLES,
-  SetupError,
-  runSetup,
-  setupStepsFor,
-  type SetupApi,
-  type SetupState,
-  type SetupStep,
-} from '../sandboxPresets/setup';
+import type { Sandbox } from '../types';
 import { profileForProvider } from '../utils/providerProfiles';
 
 type CreateSandboxPageProps = {
   workspace: string;
   // Where to go once the sandbox exists, and when the page is left without
   // creating one.
-  // terminalCommand is what the sandbox was made to run, for the terminal to
-  // start with; absent for a shell.
-  onCreated: (name: string, terminalCommand?: string[]) => void;
+  onCreated: (name: string) => void;
   onCancel: () => void;
 };
-
-const setupApi: SetupApi = { getSandbox, runInSandbox, uploadFile };
 
 // The levels the sandbox supervisor logs at. Empty leaves the choice to the
 // gateway.
@@ -210,6 +196,7 @@ const ReviewSummary: React.FC<{
   workspace: string;
   form: CreateSandboxForm;
 }> = ({ workspace, form }) => {
+  const { t } = useI18n('sandboxes');
   const profiles = useProviderProfiles(workspace);
   const providers = useProviders(workspace);
   const providerHosts = form.selectedProviders.flatMap((name) => {
@@ -236,15 +223,13 @@ const ReviewSummary: React.FC<{
         </DescriptionListDescription>
       </DescriptionListGroup>
       <DescriptionListGroup>
-        <DescriptionListTerm>Image</DescriptionListTerm>
-        <DescriptionListDescription>
-          {form.resolvedImage || "The gateway's default image"}
-        </DescriptionListDescription>
-      </DescriptionListGroup>
-      <DescriptionListGroup>
-        <DescriptionListTerm>Runs</DescriptionListTerm>
-        <DescriptionListDescription data-testid="review-runs">
-          {form.preset.name}
+        <DescriptionListTerm>
+          {t('create.review.startsFrom')}
+        </DescriptionListTerm>
+        <DescriptionListDescription data-testid="review-starts-from">
+          {form.startFrom.kind === 'template'
+            ? t('create.review.template', { name: form.startFrom.name })
+            : form.sentImage || t('create.review.defaultImage')}
         </DescriptionListDescription>
       </DescriptionListGroup>
       <DescriptionListGroup>
@@ -305,9 +290,11 @@ const ReviewSummary: React.FC<{
       <DescriptionListGroup>
         <DescriptionListTerm>Resources</DescriptionListTerm>
         <DescriptionListDescription>
-          {resources.length > 0
-            ? resources.join(', ')
-            : "The compute driver's defaults"}
+          {form.isFromTemplate
+            ? "The template's"
+            : resources.length > 0
+              ? resources.join(', ')
+              : "The compute driver's defaults"}
         </DescriptionListDescription>
       </DescriptionListGroup>
     </DescriptionList>
@@ -320,87 +307,49 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
   onCancel,
 }) => {
   const { t } = useI18n('sandboxes');
-  const form = useCreateSandboxForm();
+  const defaultImage = useDefaultSandboxImage();
+  const form = useCreateSandboxForm({ defaultImage: defaultImage?.image });
   const createSandbox = useCreateSandbox(workspace);
+  const createFromTemplate = useCreateSandboxFromTemplate(workspace);
   const approvalMode = useApplyApprovalMode(workspace);
   const { addSuccess } = useAlerts();
   const [isFileOpen, setFileOpen] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   const showFile = () => setFileOpen(true);
 
-  // What follows the create for a sandbox made to run an agent: waiting for
-  // it to be ready and, for OpenCode with a model API of one's own, pointing
-  // it at that API (sandboxPresets/setup.ts).
-  const providers = useProviders(workspace);
-  const profiles = useProviderProfiles(workspace);
-  const modelProviders = modelProvidersOf(
-    (providers.data ?? []).filter((provider) =>
-      form.selectedProviders.includes(provider.metadata.name),
-    ),
-    (provider) => profileForProvider(profiles.data ?? [], provider),
-  );
-  const [setup, setSetup] = useState<SetupState | null>(null);
-  const [setupStep, setSetupStep] = useState<SetupStep | undefined>();
-  const [setupFailure, setSetupFailure] = useState<{
-    step: SetupStep;
-    message: string;
-  } | null>(null);
-
-  const runSetupFrom = async (sandboxName: string, from: SetupState) => {
-    setSetupFailure(null);
-    setSetup(from);
-    try {
-      await runSetup(
-        workspace,
-        sandboxName,
-        form.preset,
-        modelProviders,
-        setupApi,
-        from,
-        (state, step) => {
-          setSetup(state);
-          setSetupStep(step);
-        },
-      );
-      addSuccess('Sandbox created');
-      onCreated(sandboxName, form.preset.command);
-    } catch (error) {
-      setSetupFailure(
-        error instanceof SetupError
-          ? { step: error.step, message: error.message }
-          : { step: 'ready', message: (error as Error).message },
-      );
-    } finally {
-      setSetupStep(undefined);
-    }
-  };
-
   const submit = () => {
-    const payload = form.buildPayload();
-    if (!payload) return;
     const mode = form.launch.approvalMode;
-    createSandbox.mutate(payload, {
-      onSuccess: async (sandbox) => {
+    const afterCreate = {
+      onSuccess: async (sandbox: Sandbox) => {
         setCreated(sandbox.metadata.name);
         // The approval mode is a setting of the sandbox, written once the
         // sandbox exists. If that fails the sandbox stays and the page says
         // so instead of moving on.
         if (await approvalMode.apply(sandbox, mode)) {
-          if (form.preset.id === 'shell') {
-            addSuccess('Sandbox created');
-            onCreated(sandbox.metadata.name);
-          } else {
-            void runSetupFrom(sandbox.metadata.name, EMPTY_SETUP);
-          }
+          addSuccess('Sandbox created');
+          onCreated(sandbox.metadata.name);
         }
       },
-    });
+    };
+    // A template holds the whole workload, so a sandbox made from one is a
+    // request of its own: the gateway takes a template or an image, not both.
+    if (form.isFromTemplate) {
+      const payload = form.buildTemplatePayload();
+      if (payload) createFromTemplate.mutate(payload, afterCreate);
+      return;
+    }
+    const payload = form.buildPayload();
+    if (payload) createSandbox.mutate(payload, afterCreate);
   };
+  const create = form.isFromTemplate ? createFromTemplate : createSandbox;
 
   // While the create is in flight the page cannot be left from the wizard:
   // what follows a create that succeeds (the approval mode, written once the
   // sandbox exists) would otherwise never run.
-  const isBusy = createSandbox.isPending || approvalMode.isApplying;
+  const isBusy =
+    createSandbox.isPending ||
+    createFromTemplate.isPending ||
+    approvalMode.isApplying;
   const cancel = isBusy ? () => undefined : onCancel;
 
   const header = (
@@ -445,99 +394,6 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
           >
             Go to the sandbox
           </Button>
-        </PageSection>
-      </>
-    );
-  }
-
-  if (setup && created) {
-    const steps = setupStepsFor(form.preset, modelProviders);
-    return (
-      <>
-        {header}
-        <PageSection>
-          <Title headingLevel="h2" size="lg" className="pf-v6-u-mb-md">
-            Setting up {created} for {form.preset.name}
-          </Title>
-          <ProgressStepper
-            isVertical
-            aria-label="Setting up the sandbox"
-            data-testid="sandbox-setup-progress"
-          >
-            {steps.map((id) => {
-              const isDone = setup.done.includes(id);
-              const isFailed = setupFailure?.step === id;
-              const isRunning = setupStep === id;
-              return (
-                <ProgressStep
-                  key={id}
-                  id={`sandbox-setup-${id}`}
-                  titleId={`sandbox-setup-${id}-title`}
-                  variant={
-                    isDone
-                      ? 'success'
-                      : isFailed
-                        ? 'danger'
-                        : isRunning
-                          ? 'info'
-                          : 'pending'
-                  }
-                  isCurrent={isRunning || isFailed}
-                  description={
-                    id === 'models' && setup.found
-                      ? setup.found
-                          .map(
-                            ({ provider, models }) =>
-                              `${provider.name}: ${models.join(', ')}`,
-                          )
-                          .join('; ')
-                      : undefined
-                  }
-                  data-testid={`sandbox-setup-${id}`}
-                >
-                  {SETUP_TITLES[id]}
-                </ProgressStep>
-              );
-            })}
-          </ProgressStepper>
-          {setupFailure && (
-            <Alert
-              variant="danger"
-              isInline
-              className="pf-v6-u-mt-md"
-              title={`${SETUP_TITLES[setupFailure.step]} failed`}
-              data-testid="sandbox-setup-failure"
-              actionLinks={
-                <>
-                  <Button
-                    variant="link"
-                    isInline
-                    onClick={() => void runSetupFrom(created, setup)}
-                    data-testid="sandbox-setup-retry"
-                  >
-                    Try again
-                  </Button>
-                  <Button
-                    variant="link"
-                    isInline
-                    className="pf-v6-u-ml-md"
-                    onClick={() => onCreated(created)}
-                    data-testid="sandbox-setup-skip"
-                  >
-                    Go to the sandbox as it is
-                  </Button>
-                </>
-              }
-            >
-              <Content component="p">{setupFailure.message}</Content>
-              <Content component="small">
-                The sandbox exists. The check runs curl inside it, so the
-                provider&apos;s profile has to name /usr/bin/curl; what the
-                sandbox blocked is on its Proposals tab, and why a connection
-                failed is in its logs.
-              </Content>
-            </Alert>
-          )}
         </PageSection>
       </>
     );
@@ -595,51 +451,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                         </HelperText>
                       </FormHelperText>
                     </FormGroup>
-                    <FormGroup label="Image" fieldId="sandbox-image">
-                      <TextInput
-                        id="sandbox-image"
-                        data-testid="sandbox-image-input"
-                        value={form.image}
-                        onChange={(_event, value) => form.setImage(value)}
-                        placeholder="Leave empty for the gateway's default image"
-                      />
-                      <FormHelperText>
-                        <HelperText>
-                          <HelperTextItem data-testid="sandbox-image-help">
-                            {form.isResolved
-                              ? `Community image — resolves to ${form.resolvedImage}`
-                              : 'A community sandbox name (base, python, ollama, …) or a fully-qualified OCI image reference.'}
-                          </HelperTextItem>
-                        </HelperText>
-                      </FormHelperText>
-                    </FormGroup>
-                    <FormGroup label="What runs in it" fieldId="sandbox-preset">
-                      <FormSelect
-                        id="sandbox-preset"
-                        data-testid="sandbox-preset"
-                        value={form.preset.id}
-                        onChange={(_event, value) =>
-                          form.setPresetId(value as typeof form.preset.id)
-                        }
-                      >
-                        {RUN_PRESETS.map((preset) => (
-                          <FormSelectOption
-                            key={preset.id}
-                            value={preset.id}
-                            label={preset.name}
-                          />
-                        ))}
-                      </FormSelect>
-                      <FormHelperText>
-                        <HelperText>
-                          <HelperTextItem data-testid="sandbox-preset-help">
-                            {form.preset.description}
-                            {form.preset.id !== 'shell' &&
-                              ` The community base image has it installed. The terminal opens on it once the sandbox is ready${form.preset.alsoTries.length > 0 ? `; it also tries ${form.preset.alsoTries.join(', ')}, which stay blocked until you allow them` : ''}.`}
-                          </HelperTextItem>
-                        </HelperText>
-                      </FormHelperText>
-                    </FormGroup>
+                    <StartFromField workspace={workspace} form={form} />
                     <ProvidersField workspace={workspace} form={form} />
                   </Form>
                 </WizardStep>
@@ -686,32 +498,41 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       options={form.launch}
                       idPrefix="sandbox"
                     />
-                    <FormGroup
-                      label="Environment variables"
-                      fieldId="sandbox-env"
-                      role="group"
-                    >
-                      <KeyValueEditor
-                        rows={form.envRows}
-                        onChange={form.setEnvRows}
-                        keyPlaceholder="NAME"
-                        valuePlaceholder="value"
-                        testIdPrefix="sandbox-env"
-                        itemLabel="Environment variable"
-                        addLabel="Add variable"
-                      />
-                      <FormHelperText>
-                        <HelperText>
-                          <HelperTextItem
-                            variant={form.envError ? 'error' : 'default'}
-                            data-testid="sandbox-env-help"
-                          >
-                            {form.envError ??
-                              'Set in the sandbox and shown on its page. Not for API keys or tokens: attach a provider for those.'}
-                          </HelperTextItem>
-                        </HelperText>
-                      </FormHelperText>
-                    </FormGroup>
+                    {form.isFromTemplate ? (
+                      <Content
+                        component="p"
+                        data-testid="sandbox-env-from-template"
+                      >
+                        The environment variables are the template&apos;s.
+                      </Content>
+                    ) : (
+                      <FormGroup
+                        label="Environment variables"
+                        fieldId="sandbox-env"
+                        role="group"
+                      >
+                        <KeyValueEditor
+                          rows={form.envRows}
+                          onChange={form.setEnvRows}
+                          keyPlaceholder="NAME"
+                          valuePlaceholder="value"
+                          testIdPrefix="sandbox-env"
+                          itemLabel="Environment variable"
+                          addLabel="Add variable"
+                        />
+                        <FormHelperText>
+                          <HelperText>
+                            <HelperTextItem
+                              variant={form.envError ? 'error' : 'default'}
+                              data-testid="sandbox-env-help"
+                            >
+                              {form.envError ??
+                                'Set in the sandbox and shown on its page. Not for API keys or tokens: attach a provider for those.'}
+                            </HelperTextItem>
+                          </HelperText>
+                        </FormHelperText>
+                      </FormGroup>
+                    )}
                   </Form>
                 </WizardStep>
 
@@ -722,58 +543,79 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                   footer={<StepFooter />}
                 >
                   <Form onSubmit={(event) => event.preventDefault()}>
-                    <Content component="p">
-                      Left empty, each is the compute driver&apos;s default.
-                    </Content>
-                    <Grid hasGutter>
-                      <GridItem md={4}>
-                        <FormGroup label="CPU" fieldId="sandbox-cpu">
-                          <TextInput
-                            id="sandbox-cpu"
-                            data-testid="sandbox-cpu-input"
-                            value={form.cpu}
-                            onChange={(_event, value) => form.setCpu(value)}
-                            placeholder="2 or 500m"
-                          />
-                        </FormGroup>
-                      </GridItem>
-                      <GridItem md={4}>
-                        <FormGroup label="Memory" fieldId="sandbox-memory">
-                          <TextInput
-                            id="sandbox-memory"
-                            data-testid="sandbox-memory-input"
-                            value={form.memory}
-                            onChange={(_event, value) => form.setMemory(value)}
-                            placeholder="4Gi"
-                          />
-                        </FormGroup>
-                      </GridItem>
-                      <GridItem md={4}>
-                        <FormGroup label="GPUs" fieldId="sandbox-gpu">
-                          <TextInput
-                            id="sandbox-gpu"
-                            data-testid="sandbox-gpu-input"
-                            value={form.gpuCount}
-                            onChange={(_event, value) =>
-                              form.setGpuCount(value)
-                            }
-                            placeholder="1"
-                            validated={form.gpuInvalid ? 'error' : 'default'}
-                          />
-                        </FormGroup>
-                      </GridItem>
-                    </Grid>
-                    <HelperText>
-                      <HelperTextItem
-                        variant={form.gpuInvalid ? 'error' : 'default'}
+                    {form.isFromTemplate ? (
+                      <Content
+                        component="p"
+                        data-testid="sandbox-resources-from-template"
                       >
-                        {form.gpuInvalid
-                          ? 'GPUs must be a whole number.'
-                          : 'CPU and memory use Kubernetes quantities and apply as limits.'}
-                      </HelperTextItem>
-                    </HelperText>
+                        The CPU, memory, GPUs and platform options are the
+                        template&apos;s. Labels and annotations are the
+                        sandbox&apos;s own.
+                      </Content>
+                    ) : (
+                      <>
+                        <Content component="p">
+                          Left empty, each is the compute driver&apos;s default.
+                        </Content>
+                        <Grid hasGutter>
+                          <GridItem md={4}>
+                            <FormGroup label="CPU" fieldId="sandbox-cpu">
+                              <TextInput
+                                id="sandbox-cpu"
+                                data-testid="sandbox-cpu-input"
+                                value={form.cpu}
+                                onChange={(_event, value) => form.setCpu(value)}
+                                placeholder="2 or 500m"
+                              />
+                            </FormGroup>
+                          </GridItem>
+                          <GridItem md={4}>
+                            <FormGroup label="Memory" fieldId="sandbox-memory">
+                              <TextInput
+                                id="sandbox-memory"
+                                data-testid="sandbox-memory-input"
+                                value={form.memory}
+                                onChange={(_event, value) =>
+                                  form.setMemory(value)
+                                }
+                                placeholder="4Gi"
+                              />
+                            </FormGroup>
+                          </GridItem>
+                          <GridItem md={4}>
+                            <FormGroup label="GPUs" fieldId="sandbox-gpu">
+                              <TextInput
+                                id="sandbox-gpu"
+                                data-testid="sandbox-gpu-input"
+                                value={form.gpuCount}
+                                onChange={(_event, value) =>
+                                  form.setGpuCount(value)
+                                }
+                                placeholder="1"
+                                validated={
+                                  form.gpuInvalid ? 'error' : 'default'
+                                }
+                              />
+                            </FormGroup>
+                          </GridItem>
+                        </Grid>
+                        <HelperText>
+                          <HelperTextItem
+                            variant={form.gpuInvalid ? 'error' : 'default'}
+                          >
+                            {form.gpuInvalid
+                              ? 'GPUs must be a whole number.'
+                              : 'CPU and memory use Kubernetes quantities and apply as limits.'}
+                          </HelperTextItem>
+                        </HelperText>
+                      </>
+                    )}
                     <ExpandableSection
-                      toggleText="Labels, annotations and platform options"
+                      toggleText={
+                        form.isFromTemplate
+                          ? 'Labels and annotations'
+                          : 'Labels, annotations and platform options'
+                      }
                       isExpanded={
                         form.isAdvancedExpanded || form.hasAdvancedError
                       }
@@ -834,87 +676,93 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                             </HelperText>
                           </FormHelperText>
                         </FormGroup>
-                        <FormGroup
-                          label="Log level"
-                          fieldId="sandbox-log-level"
-                        >
-                          <FormSelect
-                            id="sandbox-log-level"
-                            data-testid="sandbox-log-level-select"
-                            value={form.logLevel}
-                            onChange={(_event, value) =>
-                              form.setLogLevel(value)
-                            }
-                          >
-                            <FormSelectOption
-                              value=""
-                              label="Gateway default"
-                            />
-                            {LOG_LEVELS.map((level) => (
-                              <FormSelectOption
-                                key={level}
-                                value={level}
-                                label={level}
+                        {!form.isFromTemplate && (
+                          <>
+                            <FormGroup
+                              label="Log level"
+                              fieldId="sandbox-log-level"
+                            >
+                              <FormSelect
+                                id="sandbox-log-level"
+                                data-testid="sandbox-log-level-select"
+                                value={form.logLevel}
+                                onChange={(_event, value) =>
+                                  form.setLogLevel(value)
+                                }
+                              >
+                                <FormSelectOption
+                                  value=""
+                                  label="Gateway default"
+                                />
+                                {LOG_LEVELS.map((level) => (
+                                  <FormSelectOption
+                                    key={level}
+                                    value={level}
+                                    label={level}
+                                  />
+                                ))}
+                              </FormSelect>
+                            </FormGroup>
+                            <FormGroup
+                              label="Runtime class"
+                              fieldId="sandbox-runtime-class"
+                            >
+                              <TextInput
+                                id="sandbox-runtime-class"
+                                data-testid="sandbox-runtime-class-input"
+                                value={form.runtimeClassName}
+                                onChange={(_event, value) =>
+                                  form.setRuntimeClassName(value)
+                                }
+                                placeholder="Leave empty for the platform default"
                               />
-                            ))}
-                          </FormSelect>
-                        </FormGroup>
-                        <FormGroup
-                          label="Runtime class"
-                          fieldId="sandbox-runtime-class"
-                        >
-                          <TextInput
-                            id="sandbox-runtime-class"
-                            data-testid="sandbox-runtime-class-input"
-                            value={form.runtimeClassName}
-                            onChange={(_event, value) =>
-                              form.setRuntimeClassName(value)
-                            }
-                            placeholder="Leave empty for the platform default"
-                          />
-                          <FormHelperText>
-                            <HelperText>
-                              <HelperTextItem>
-                                A Kubernetes RuntimeClass, for example kata. The
-                                Docker and VM compute drivers refuse a sandbox
-                                that names one.
-                              </HelperTextItem>
-                            </HelperText>
-                          </FormHelperText>
-                        </FormGroup>
-                        <FormGroup
-                          label="Driver config"
-                          fieldId="sandbox-driver-config"
-                        >
-                          <TextArea
-                            id="sandbox-driver-config"
-                            data-testid="sandbox-driver-config-input"
-                            value={form.driverConfigText}
-                            onChange={(_event, value) =>
-                              form.setDriverConfigText(value)
-                            }
-                            rows={3}
-                            resizeOrientation="vertical"
-                            className="pf-v6-u-font-family-monospace"
-                            placeholder='{"kubernetes": {"pod": {"node_selector": {"pool": "gpu"}}}}'
-                            validated={
-                              form.driverConfigError ? 'error' : 'default'
-                            }
-                          />
-                          <FormHelperText>
-                            <HelperText>
-                              <HelperTextItem
-                                variant={
+                              <FormHelperText>
+                                <HelperText>
+                                  <HelperTextItem>
+                                    A Kubernetes RuntimeClass, for example kata.
+                                    The Docker and VM compute drivers refuse a
+                                    sandbox that names one.
+                                  </HelperTextItem>
+                                </HelperText>
+                              </FormHelperText>
+                            </FormGroup>
+                            <FormGroup
+                              label="Driver config"
+                              fieldId="sandbox-driver-config"
+                            >
+                              <TextArea
+                                id="sandbox-driver-config"
+                                data-testid="sandbox-driver-config-input"
+                                value={form.driverConfigText}
+                                onChange={(_event, value) =>
+                                  form.setDriverConfigText(value)
+                                }
+                                rows={3}
+                                resizeOrientation="vertical"
+                                className="pf-v6-u-font-family-monospace"
+                                placeholder='{"kubernetes": {"pod": {"node_selector": {"pool": "gpu"}}}}'
+                                validated={
                                   form.driverConfigError ? 'error' : 'default'
                                 }
-                                data-testid="sandbox-driver-config-help"
-                              >
-                                {form.driverConfigError ??
-                                  'A JSON object keyed by compute driver name. The gateway refuses it unless its administrator has enabled allow_driver_config.'}
-                              </HelperTextItem>
-                            </HelperText>
-                          </FormHelperText>
-                        </FormGroup>
+                              />
+                              <FormHelperText>
+                                <HelperText>
+                                  <HelperTextItem
+                                    variant={
+                                      form.driverConfigError
+                                        ? 'error'
+                                        : 'default'
+                                    }
+                                    data-testid="sandbox-driver-config-help"
+                                  >
+                                    {form.driverConfigError ??
+                                      'A JSON object keyed by compute driver name. The gateway refuses it unless its administrator has enabled allow_driver_config.'}
+                                  </HelperTextItem>
+                                </HelperText>
+                              </FormHelperText>
+                            </FormGroup>
+                          </>
+                        )}
                       </FormSection>
                     </ExpandableSection>
                   </Form>
@@ -949,6 +797,15 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       }
                     />
                   )}
+                  {form.imageError && (
+                    <Alert
+                      variant="danger"
+                      isInline
+                      className="pf-v6-u-mt-md"
+                      title={`Basics: ${form.imageError}`}
+                      data-testid="review-image-error"
+                    />
+                  )}
                   {form.hasRunError && (
                     <Alert
                       variant="danger"
@@ -965,14 +822,15 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       title="Resources has a field to correct"
                     />
                   )}
-                  {createSandbox.isError && (
+                  {create.isError && (
                     <Alert
                       variant="danger"
                       isInline
                       className="pf-v6-u-mt-md"
                       title="Create failed"
+                      data-testid="create-sandbox-error"
                     >
-                      {(createSandbox.error as Error).message}
+                      {(create.error as Error).message}
                     </Alert>
                   )}
                 </WizardStep>

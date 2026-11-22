@@ -68,6 +68,10 @@ type ProviderFormModalProps = {
   // those credentials. Leave it out where the refresh status is not known:
   // every credential is then offered and the gateway has the last word.
   refreshManagedKeys?: string[];
+  // Adding a provider for an endpoint no profile describes, from its URL and
+  // a key (CustomEndpointProviderModal). When given, the type list ends with
+  // that choice, and choosing it closes this form and calls this.
+  onCustomEndpoint?: () => void;
 } & (
   | { mode: 'create'; provider?: undefined }
   | { mode: 'edit'; provider: Provider }
@@ -76,6 +80,9 @@ type ProviderFormModalProps = {
 // One credential the form takes a value for. For a provider whose type
 // resolves to a profile it is a credential the profile declares, known by its
 // name. For one that resolves to none it is a key the provider already holds.
+// The entry of the type list that is not a profile.
+const CUSTOM_ENDPOINT = '\u0000custom-endpoint';
+
 type CredentialField = {
   id: string;
   credential?: ProfileCredential;
@@ -90,6 +97,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
   onSuccess,
   renderCredentialInput,
   refreshManagedKeys,
+  onCustomEndpoint,
   ...modeProps
 }) => {
   const isEdit = modeProps.mode === 'edit';
@@ -320,6 +328,11 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
   // TUI does, unless a name was typed: "openai", then "openai-1". The gateway
   // has the last word on whether it is free.
   const selectProfile = (key: string) => {
+    if (key === CUSTOM_ENDPOINT) {
+      close();
+      onCustomEndpoint?.();
+      return;
+    }
     setSelectedKey(key);
     setCredentialValues({});
     setCredentialKeys({});
@@ -413,6 +426,8 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                 {isPlatformAdmin || isWorkspaceAdmin
                   ? ' Import one, and it will be offered here as a type.'
                   : ' Ask a workspace admin or a platform admin to import one.'}
+                {onCustomEndpoint &&
+                  ' For a service of your own, choose a custom endpoint as the type.'}
               </Alert>
             )}
             {!isEdit && (
@@ -457,12 +472,19 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                         }
                       />
                     ))}
+                    {onCustomEndpoint && (
+                      <FormSelectOption
+                        value={CUSTOM_ENDPOINT}
+                        label="A custom endpoint (URL and key)…"
+                      />
+                    )}
                   </FormSelect>
-                  {selectedProfile?.description && (
+                  {(selectedProfile?.description || onCustomEndpoint) && (
                     <FormHelperText>
                       <HelperText>
-                        <HelperTextItem>
-                          {selectedProfile.description}
+                        <HelperTextItem data-testid="provider-type-help">
+                          {selectedProfile?.description ??
+                            'Each type is a provider profile. For a service that has none, such as a model API you host, choose a custom endpoint: its profile is written for you from the URL.'}
                         </HelperTextItem>
                       </HelperText>
                     </FormHelperText>

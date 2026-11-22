@@ -23,6 +23,7 @@ import { useCreateTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
 import { parseLabels, resolveImage } from '../hooks/useCreateSandboxForm';
 import KeyValueEditor from './KeyValueEditor';
+import { TEMPLATE_DESCRIPTION_ANNOTATION } from './sandbox/StartFromField';
 import {
   parseDriverConfig,
   parseDurationMs,
@@ -45,6 +46,10 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
   const createTemplate = useCreateTemplate(workspace);
   const { addSuccess } = useAlerts();
   const [name, setName] = useState('');
+  // What the template is for, in a sentence. A template has no description
+  // of its own, so it is kept as an annotation, which Create sandbox shows on
+  // the template's card.
+  const [description, setDescription] = useState('');
   const [image, setImage] = useState('');
   const [envText, setEnvText] = useState('');
   const [gpuCount, setGpuCount] = useState('');
@@ -87,6 +92,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
 
   const reset = () => {
     setName('');
+    setDescription('');
     setImage('');
     setEnvText('');
     setGpuCount('');
@@ -129,11 +135,19 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             ...(maxBurst ? { maxBurst: Number(maxBurst) } : {}),
           }
         : undefined;
+    // The description field is the annotation of that name: where both are
+    // given, the field is what was typed for it.
+    const allAnnotations = description.trim()
+      ? {
+          ...annotations,
+          [TEMPLATE_DESCRIPTION_ANNOTATION]: description.trim(),
+        }
+      : annotations;
     const body: CreateSandboxTemplateRequest = {
       name,
       labels: Object.keys(labels).length > 0 ? labels : undefined,
       annotations:
-        Object.keys(annotations).length > 0 ? annotations : undefined,
+        Object.keys(allAnnotations).length > 0 ? allAnnotations : undefined,
       spec: {
         // Always sent, as the CLI's `sandbox template create` sends it: the
         // gateway refuses a template without a workload, and takes a
@@ -186,6 +200,23 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
               <HelperText>
                 <HelperTextItem>
                   A DNS-1123 label (lowercase letters, digits, and hyphens).
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
+          </FormGroup>
+          <FormGroup label="Description" fieldId="template-description">
+            <TextInput
+              id="template-description"
+              data-testid="template-description-input"
+              value={description}
+              onChange={(_event, value) => setDescription(value)}
+              placeholder="Python and CUDA, for the ML team"
+            />
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem>
+                  What the image holds and who it is for. Create sandbox shows
+                  it where people choose what to start from.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>

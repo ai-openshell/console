@@ -13,11 +13,6 @@ import {
   withRules,
   type PathAccess,
 } from '../components/policy/policyBuilder';
-import {
-  PRESET_LABEL,
-  presetFor,
-  type PresetId,
-} from '../sandboxPresets/presets';
 import { policyToText } from '../utils/policyFile';
 import {
   parseDriverConfig,
@@ -25,6 +20,7 @@ import {
   type KeyValueRow,
 } from '../utils/sandboxOptions';
 import type {
+  CreateSandboxFromTemplateRequest,
   CreateSandboxRequest,
   NetworkPolicyRule,
   SandboxPolicy,
@@ -61,24 +57,42 @@ export const parseLabels = (raw: string): Record<string, string> | null => {
   return labels;
 };
 
+// What a sandbox starts from: where its image comes from, and with a template
+// its environment and resources too. It is one choice because the gateway
+// takes one or the other: a create names an image (or none, for the gateway's
+// default), or it names a template, which then holds the whole workload.
+export type StartFrom =
+  { kind: 'default' } | { kind: 'template'; name: string } | { kind: 'image' };
+
+// Why "An image of my own" without an image cannot be sent.
+export const IMAGE_REQUIRED =
+  'Name the image, or start from the default instead.';
+
 // The policy as the file shows it to start with: the YAML a person would
 // pass to `openshell sandbox create --policy`.
 const initialPolicyText = (): string =>
   policyToText(initialPolicy(), 'yaml').text ?? '';
 
-export const useCreateSandboxForm = () => {
+type CreateSandboxFormOptions = {
+  // The image the operator stated as the default (DEFAULT_SANDBOX_IMAGE). It
+  // is sent as the sandbox's image, so that what the form shows is what the
+  // sandbox runs. Without one, no image is sent and the gateway decides.
+  defaultImage?: string;
+};
+
+export const useCreateSandboxForm = ({
+  defaultImage = '',
+}: CreateSandboxFormOptions = {}) => {
   const [name, setName] = useState('');
+  const [startFrom, setStartFrom] = useState<StartFrom>({ kind: 'default' });
+  const isFromTemplate = startFrom.kind === 'template';
+  // The image typed for "An image of my own". It is kept while another start
+  // is chosen, so that coming back finds it.
   const [image, setImage] = useState('');
   const [gpuCount, setGpuCount] = useState('');
   const [cpu, setCpu] = useState('');
   const [memory, setMemory] = useState('');
   const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
-  // What the sandbox is for: a shell, or one of the agents its image holds.
-  // It does not change the sandbox's main process, which stays the image's
-  // login shell so that the sandbox outlives a session: it is what the
-  // terminal starts, and a label on the sandbox says so.
-  const [presetId, setPresetId] = useState<PresetId>('shell');
-  const preset = presetFor(presetId);
 
   // The policy is held once, as the text of its file. The form's fields are
   // views of parts of it: each reads its part from the policy the text reads
@@ -170,6 +184,16 @@ export const useCreateSandboxForm = () => {
   const gpuInvalid = gpuCount !== '' && !/^[0-9]+$/.test(gpuCount);
   const resolvedImage = image ? resolveImage(image) : '';
   const isResolved = image && resolvedImage !== image.trim();
+  // The image the create names: none for the gateway's own default, and none
+  // with a template, which holds its own.
+  const sentImage =
+    startFrom.kind === 'image'
+      ? resolvedImage
+      : startFrom.kind === 'default'
+        ? defaultImage.trim()
+        : '';
+  const imageError =
+    startFrom.kind === 'image' && !resolvedImage ? IMAGE_REQUIRED : undefined;
 
   const { record: environment, error: envError } = useMemo(
     () => rowsToRecord(envRows),
@@ -189,16 +213,22 @@ export const useCreateSandboxForm = () => {
   );
 
   // Which step holds a field to correct, so the wizard can mark it and the
-  // review can say where to go.
-  const hasRunError = Boolean(envError) || !launch.isValid;
+  // review can say where to go. With a template the environment, the
+  // resources and the platform options are the template's: the form does not
+  // show its own, so what they hold is neither sent nor in the way.
+  const hasBasicsError = Boolean(imageError);
+  const hasRunError = (!isFromTemplate && Boolean(envError)) || !launch.isValid;
   const hasAdvancedError = Boolean(
-    labelsError || annotationsError || driverConfigError,
+    labelsError || annotationsError || (!isFromTemplate && driverConfigError),
   );
-  const hasResourcesError = gpuInvalid || hasAdvancedError;
+  const hasResourcesError = (!isFromTemplate && gpuInvalid) || hasAdvancedError;
 
-  // The image is not required: without one the gateway runs its default.
   const isValid =
-    !policyError && canEditPolicy && !hasRunError && !hasResourcesError;
+    !policyError &&
+    canEditPolicy &&
+    !hasBasicsError &&
+    !hasRunError &&
+    !hasResourcesError;
 
   const toggleProvider = useCallback(
     (providerName: string, checked: boolean) => {
@@ -216,12 +246,12 @@ export const useCreateSandboxForm = () => {
   const resetLaunch = launch.reset;
   const reset = useCallback(() => {
     setName('');
+    setStartFrom({ kind: 'default' });
     setImage('');
     setGpuCount('');
     setCpu('');
     setMemory('');
     setSelectedProviders([]);
-    setPresetId('shell');
     setEnvRows([]);
     setLabelRows([]);
     setAnnotationRows([]);
@@ -233,25 +263,19 @@ export const useCreateSandboxForm = () => {
     resetPolicy();
   }, [resetPolicy, resetLaunch]);
 
-  // A label a person gave is theirs: the preset's is added only beside it.
-  const sandboxLabels = useMemo(
-    () =>
-      presetId === 'shell' || PRESET_LABEL in labels
-        ? labels
-        : { ...labels, [PRESET_LABEL]: presetId },
-    [labels, presetId],
-  );
   const launchPayload = launch.payload;
   const parsedPolicy = reading.parsed;
+  // The create that names an image, or none. Null with a template chosen:
+  // that is buildTemplatePayload's.
   const buildPayload = useCallback((): CreateSandboxRequest | null => {
-    if (!isValid || !parsedPolicy) {
+    if (!isValid || !parsedPolicy || isFromTemplate) {
       return null;
     }
     return {
       name: name || undefined,
-      image: resolveImage(image) || undefined,
+      image: sentImage || undefined,
       policy: parsedPolicy,
-      labels: Object.keys(sandboxLabels).length > 0 ? sandboxLabels : undefined,
+      labels: Object.keys(labels).length > 0 ? labels : undefined,
       providers: selectedProviders.length > 0 ? selectedProviders : undefined,
       gpuCount: gpuCount ? Number(gpuCount) : undefined,
       cpu: cpu || undefined,
@@ -268,9 +292,10 @@ export const useCreateSandboxForm = () => {
   }, [
     isValid,
     parsedPolicy,
-    sandboxLabels,
+    isFromTemplate,
+    labels,
     name,
-    image,
+    sentImage,
     selectedProviders,
     gpuCount,
     cpu,
@@ -283,18 +308,51 @@ export const useCreateSandboxForm = () => {
     launchPayload,
   ]);
 
+  // The create from a template: the template holds the image, the environment
+  // and the resources, and the request only what a template has no place for.
+  const templateName = startFrom.kind === 'template' ? startFrom.name : '';
+  const buildTemplatePayload =
+    useCallback((): CreateSandboxFromTemplateRequest | null => {
+      if (!isValid || !parsedPolicy || !templateName) {
+        return null;
+      }
+      return {
+        name: name || undefined,
+        templateName,
+        policy: parsedPolicy,
+        labels: Object.keys(labels).length > 0 ? labels : undefined,
+        annotations:
+          Object.keys(annotations).length > 0 ? annotations : undefined,
+        providers: selectedProviders.length > 0 ? selectedProviders : undefined,
+        ...launchPayload,
+      };
+    }, [
+      isValid,
+      parsedPolicy,
+      templateName,
+      name,
+      labels,
+      annotations,
+      selectedProviders,
+      launchPayload,
+    ]);
+
   return {
     name,
     setName,
+    startFrom,
+    setStartFrom,
+    isFromTemplate,
     image,
     setImage,
     resolvedImage,
     isResolved,
+    sentImage,
+    imageError,
+    hasBasicsError,
     selectedProviders,
     setSelectedProviders,
     toggleProvider,
-    preset,
-    setPresetId,
     // The policy, its file and the views of it.
     policy,
     policyText,
@@ -345,6 +403,7 @@ export const useCreateSandboxForm = () => {
     isValid,
     reset,
     buildPayload,
+    buildTemplatePayload,
   };
 };
 

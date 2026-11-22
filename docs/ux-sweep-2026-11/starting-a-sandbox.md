@@ -262,3 +262,59 @@ start on its own.
 | "A provider does not let this program through" warning | Gone; the proposals page reports what was refused |
 | "Add a provider by URL and key" link in Create sandbox | "A custom endpoint" in Add provider only, without the agent buttons |
 | `type=<agent>` label and the "Start OpenCode" button | Only if a template says what to start |
+
+## Built (2026-11-22)
+
+Everything in the table, on the prototype branch. Checked in the browser
+against the local stack (gateway 0.1.6, sign-in off, one platform admin):
+a sandbox from the default image, one from a template, and the custom
+endpoint form opened from Add provider.
+
+- **Start from** is the second field of Create sandbox, as cards: the default
+  image, each template of the workspace, and "An image of my own", which
+  shows the image field. A card with a digest shows its first twelve
+  characters; the whole reference is sent.
+- **The default image is a dashboard setting**, `DEFAULT_SANDBOX_IMAGE` with
+  `DEFAULT_SANDBOX_IMAGE_DESCRIPTION` (`dashboard.defaultSandboxImage` in the
+  chart). When set, the card names the image, says what is in it, and the
+  form sends it as the sandbox's image, so what the card shows is what runs.
+  When not set, no image is sent and the card says what is known: the
+  gateway chooses, and OpenShell's own default is plain Ubuntu with no agent.
+  `make dev` sets it to the image the local gateway is configured with.
+- **A template card** shows the template's `description` annotation, its
+  image, resources and the names of its environment variables. Create
+  template has a Description field that writes the annotation. A sandbox
+  started from a template is created with the gateway's create-from-template
+  call, so the Run and Resources steps show no environment, resources or
+  platform options: those are the template's.
+- **Gone:** the "What runs in it" list, the program warning under Providers,
+  the model check and the `opencode.json` it wrote, the `type` label, the
+  "Start OpenCode" button on the terminal, and `frontend/src/sandboxPresets/`.
+  What is left of it is `frontend/src/utils/customEndpoint.ts`.
+- **A custom endpoint** is the last entry of the type list in Add provider.
+  It opens the URL-and-key form, whose program list starts with curl and has
+  no agent buttons. Create sandbox no longer adds providers; with none in the
+  workspace it links to the Providers page.
+
+Different from the recommendation, or not done:
+
+- **The sentence about OpenShell's own default names an image**
+  (`nvcr.io/nvidia/base/ubuntu:24.04`), read from upstream at 0.1.9. It is
+  the one thing here that restates upstream, and it is marked in the text
+  catalog to be checked when the gateway release line moves.
+- **The annotation key `description` is this dashboard's choice.** Upstream
+  has no convention for describing a template. Gateway 0.1.6 stores it.
+- **The other way to create from a template is still there:** the dialog on
+  the Templates page, with its own policy presets. The two should become one.
+- **Nothing was asked of upstream.** Serving the default image from the
+  gateway would remove the setting; no issue is drafted.
+- **Not measured:** whether a provider host refused for the wrong program
+  raises a proposal, and whether approving it gets the key injected. The
+  warning that covered this case is gone, so until it is measured a person
+  who attaches a provider whose profile does not name their program finds
+  out from a refused connection.
+- **Not looked at:** the card when no default image is set (covered by a
+  test, not seen in the browser), a gateway at 0.1.9, a standard user, and a
+  workspace with many templates.
+- The chart README rows were written by hand in helm-docs' format, because
+  helm-docs is not installed here; CI's `make helm-docs` has the last word.

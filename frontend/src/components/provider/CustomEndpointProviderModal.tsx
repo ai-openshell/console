@@ -24,43 +24,39 @@ import {
 } from '../../api/providers';
 import {
   NAME_PATTERN,
-  RUN_PRESETS,
   keyEnvVar,
   parseEndpoint,
-  profileForService,
-  providerForService,
+  profileForEndpoint,
+  providerForEndpoint,
   suggestedName,
-  type OwnServiceInput,
-} from '../../sandboxPresets/presets';
+  type CustomEndpointInput,
+} from '../../utils/customEndpoint';
 import ListInput from '../ListInput';
 import { programInvalidReason } from '../policy/HostRuleForm';
 
-type OwnServiceProviderModalProps = {
+type CustomEndpointProviderModalProps = {
   workspace: string;
   isOpen: boolean;
   onClose: () => void;
   // The provider that was made, by name.
   onCreated?: (name: string) => void;
-  // The programs offered to start with, besides curl: those of what the
-  // sandbox being created will run.
-  defaultPrograms?: string[];
 };
 
+// The one program the list starts with: where curl is on Debian, Ubuntu and
+// the images built on them. It is a starting point a person can remove, not
+// something the dashboard knows about the image.
 const CURL = '/usr/bin/curl';
 
-// A provider for a service the gateway has no profile for, from the two
+// A provider for an endpoint the gateway has no profile for, from the two
 // things a person has: its URL and a key. A provider is made from a provider
 // profile, so this writes the profile first (the host, how the key is sent,
 // which programs may use it) and then the provider that holds the key. It is
 // what the Create profile and Add provider forms do, in one step, for the
-// common case of an HTTP service with a bearer key.
-const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
-  workspace,
-  isOpen,
-  onClose,
-  onCreated,
-  defaultPrograms = [],
-}) => {
+// common case of an HTTP service with a bearer key, and it is reached from
+// Add provider as the type "A custom endpoint".
+const CustomEndpointProviderModal: React.FC<
+  CustomEndpointProviderModalProps
+> = ({ workspace, isOpen, onClose, onCreated }) => {
   const queryClient = useQueryClient();
   const providers = useProviders(workspace);
   const profiles = useProviderProfiles(workspace);
@@ -69,9 +65,7 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
   const [apiKey, setApiKey] = useState('');
   const [typedName, setTypedName] = useState<string | null>(null);
   const [isModelApi, setModelApi] = useState(true);
-  const [programs, setPrograms] = useState<string[]>([
-    ...new Set([...defaultPrograms, CURL]),
-  ]);
+  const [programs, setPrograms] = useState<string[]>([CURL]);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The profile of a first try that got no further: it is not imported twice.
@@ -108,7 +102,7 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
     setApiKey('');
     setTypedName(null);
     setModelApi(true);
-    setPrograms([...new Set([...defaultPrograms, CURL])]);
+    setPrograms([CURL]);
     setError(null);
     setImportedProfile(null);
     onClose();
@@ -116,7 +110,7 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
 
   const save = async () => {
     if (!parsed.endpoint) return;
-    const input: OwnServiceInput = {
+    const input: CustomEndpointInput = {
       name,
       baseUrl,
       apiKey,
@@ -128,7 +122,7 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
     try {
       if (importedProfile !== name) {
         const answer = await importProviderProfiles(workspace, [
-          profileForService(input, parsed.endpoint),
+          profileForEndpoint(input, parsed.endpoint),
         ]);
         if (!answer.imported) {
           const why = (answer.diagnostics ?? [])
@@ -144,7 +138,7 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
       }
       await createProvider(
         workspace,
-        providerForService(input, parsed.endpoint, workspace),
+        providerForEndpoint(input, parsed.endpoint, workspace),
       );
       void queryClient.invalidateQueries();
       onCreated?.(name);
@@ -157,22 +151,16 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
     }
   };
 
-  const offered = RUN_PRESETS.filter(
-    (preset) =>
-      preset.programs.length > 0 &&
-      !preset.programs.every((path) => programs.includes(path)),
-  );
-
   return (
     <Modal
       variant="medium"
       isOpen={isOpen}
       onClose={isSaving ? undefined : close}
-      aria-label="Add a provider by URL and key"
+      aria-label="Add a provider for a custom endpoint"
     >
       <ModalHeader
-        title="Add a provider by URL and key"
-        description="For an HTTP service the gateway has no profile for, such as a model API you host. The key is sent as a bearer token, to this host only."
+        title="Add a provider for a custom endpoint"
+        description="For an HTTP service no provider profile describes, such as a model API you host. Its profile is written from the URL. The key is sent as a bearer token, to this host only."
       />
       <ModalBody>
         <Form
@@ -245,7 +233,7 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
               id="own-service-model-api"
               data-testid="own-service-model-api"
               label="It is an OpenAI-compatible model API"
-              description="With /models and /chat/completions under the URL. A sandbox that runs OpenCode is then configured for its models."
+              description="With /models and /chat/completions under the URL. The profile is marked as one that serves inference."
               isChecked={isModelApi}
               onChange={(_event, checked) => setModelApi(checked)}
             />
@@ -260,7 +248,7 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
               aria-label="Programs that may use it"
               values={programs}
               onChange={setPrograms}
-              placeholder="/usr/bin/curl, then Enter"
+              placeholder="/usr/local/bin/my-agent, then Enter"
               invalidReason={programInvalidReason}
             />
             <FormHelperText>
@@ -279,24 +267,10 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
                     ? 'Each program is a full path, starting with /.'
                     : programs.length === 0
                       ? 'With no program named, nothing in a sandbox can use this provider.'
-                      : 'Only these may reach the service with the key, by the file that runs. Create sandbox adds the programs of what it runs when they are missing.'}
+                      : 'Only these may reach the endpoint with the key, by the full path of the file that runs in the sandbox. Add the program that will call it, by its path in your image: in a sandbox, the command which prints it.'}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
-            {offered.map((preset) => (
-              <Button
-                key={preset.id}
-                variant="link"
-                isInline
-                className="pf-v6-u-mr-md"
-                onClick={() =>
-                  setPrograms([...new Set([...programs, ...preset.programs])])
-                }
-                data-testid={`own-service-add-${preset.id}`}
-              >
-                + {preset.name}
-              </Button>
-            ))}
           </FormGroup>
           {error && (
             <Alert
@@ -328,4 +302,4 @@ const OwnServiceProviderModal: React.FC<OwnServiceProviderModalProps> = ({
   );
 };
 
-export default OwnServiceProviderModal;
+export default CustomEndpointProviderModal;

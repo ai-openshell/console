@@ -11,24 +11,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 
 import CreateSandboxPage from '../CreateSandboxPage';
-import type { CreateSandboxRequest } from '../../types';
+import type {
+  CreateSandboxFromTemplateRequest,
+  CreateSandboxRequest,
+  DefaultSandboxImage,
+} from '../../types';
 
 // These drive the real form state (useCreateSandboxForm) through the page, so
 // what they assert is the request the gateway is sent, and the policy file
 // the person sees beside the form.
 
 const mockMutate = jest.fn();
+const mockMutateFromTemplate = jest.fn();
 const mockAddSuccess = jest.fn();
 let mockPending = false;
 let mockFlags = { settings: true };
-let mockRole = { isWorkspaceAdmin: true };
-
-const mockGetSandbox = jest.fn();
-const mockUpload = jest.fn();
-const mockRunInSandbox = jest.fn();
-const mockImportProfiles = jest.fn();
-const mockCreateProvider = jest.fn();
-const mockUpdateProfile = jest.fn();
+// What the operator stated as the default image, if anything.
+let mockDefaultImage: DefaultSandboxImage | undefined;
+let mockTemplatesError = false;
 
 jest.mock('../../api/sandboxes', () => ({
   useCreateSandbox: jest.fn(() => ({
@@ -38,12 +38,46 @@ jest.mock('../../api/sandboxes', () => ({
     isError: false,
     error: null,
   })),
-  getSandbox: (...args: unknown[]) => mockGetSandbox(...args),
-  uploadFile: (...args: unknown[]) => mockUpload(...args),
 }));
 
-jest.mock('../../api/sandboxRun', () => ({
-  runInSandbox: (...args: unknown[]) => mockRunInSandbox(...args),
+// The workspace's templates: one that names its image and says what it is
+// for, and one of the default image.
+const mockTemplates = [
+  {
+    metadata: {
+      name: 'gpu-notebook',
+      id: 't1',
+      createdAtMs: 0,
+      resourceVersion: 1,
+      annotations: { description: 'Jupyter with CUDA, for the ML team.' },
+    },
+    spec: {
+      workload: {
+        image: 'registry.example.com/ml/notebook:2',
+        environment: { HF_HOME: '/sandbox/hf' },
+        resources: { cpu: '4', memory: '16Gi', gpu: { count: 1 } },
+      },
+    },
+  },
+  {
+    metadata: { name: 'small', id: 't2', createdAtMs: 0, resourceVersion: 1 },
+    spec: { workload: { resources: { cpu: '500m' } } },
+  },
+];
+
+jest.mock('../../api/templates', () => ({
+  useTemplates: jest.fn(() =>
+    mockTemplatesError
+      ? { data: undefined, isError: true }
+      : { data: mockTemplates, isError: false },
+  ),
+  useCreateSandboxFromTemplate: jest.fn(() => ({
+    mutate: mockMutateFromTemplate,
+    reset: jest.fn(),
+    isPending: false,
+    isError: false,
+    error: null,
+  })),
 }));
 
 const mockProviders = [
@@ -61,14 +95,6 @@ const mockProviders = [
     credentialKeys: [],
     configKeys: [],
   },
-  // A model API of the team's own, added by URL and key: its profile names
-  // OpenCode and curl, and the provider keeps the URL.
-  {
-    metadata: { name: 'maas', id: 'p3', createdAtMs: 0, resourceVersion: 1 },
-    type: 'maas',
-    profileWorkspace: 'team-a',
-    config: { base_url: 'https://maas.example.com/v1' },
-  },
 ];
 
 const mockProfiles = [
@@ -80,17 +106,6 @@ const mockProfiles = [
     binaries: [{ path: '/usr/local/bin/claude' }],
     inferenceCapable: true,
     resourceVersion: 1,
-  },
-  {
-    id: 'maas',
-    displayName: 'maas',
-    scope: 'workspace',
-    endpoints: ['maas.example.com:443'],
-    networkEndpoints: [{ host: 'maas.example.com', port: 443 }],
-    binaries: [{ path: '/usr/bin/opencode' }, { path: '/usr/bin/curl' }],
-    credentials: [{ name: 'api_key', envVars: ['MAAS_API_KEY'] }],
-    inferenceCapable: true,
-    resourceVersion: 2,
   },
   {
     id: 'github',
@@ -106,22 +121,15 @@ const mockProfiles = [
 jest.mock('../../api/providers', () => ({
   useProviders: jest.fn(() => ({ data: mockProviders })),
   useProviderProfiles: jest.fn(() => ({ data: mockProfiles })),
-  useUpdateProviderProfile: jest.fn(() => ({
-    mutate: mockUpdateProfile,
-    isPending: false,
-    isError: false,
-    error: null,
-  })),
-  importProviderProfiles: (...args: unknown[]) => mockImportProfiles(...args),
-  createProvider: (...args: unknown[]) => mockCreateProvider(...args),
 }));
 
 jest.mock('../../api/auth', () => ({
   useFeatureFlags: jest.fn(() => mockFlags),
+  useDefaultSandboxImage: jest.fn(() => mockDefaultImage),
 }));
 
 jest.mock('../../api/rbac', () => ({
-  useWorkspaceRole: jest.fn(() => mockRole),
+  useWorkspaceRole: jest.fn(() => ({ isWorkspaceAdmin: true })),
 }));
 
 // The approval mode is written through the real settings client, down to the
@@ -223,37 +231,29 @@ const reviewAndCreate = () => {
   fireEvent.click(screen.getByTestId('create-sandbox-submit'));
 };
 
-const readySandbox = {
-  metadata: { name: 'brave-otter' },
-  status: { phase: 'READY', currentPolicyVersion: 1 },
-};
+// Chooses what the sandbox starts from, by its card.
+const startFrom = (card: string) =>
+  fireEvent.click(screen.getByTestId(`start-from-${card}-input`));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockGetSandbox.mockResolvedValue(readySandbox);
-  mockRunInSandbox.mockResolvedValue({
-    output: '{"data":[{"id":"granite"},{"id":"llama"}]}\r\n200\r\n',
-    exitCode: 0,
-  });
-  mockUpload.mockResolvedValue({});
-  mockImportProfiles.mockResolvedValue({ imported: true, profiles: [] });
-  mockCreateProvider.mockResolvedValue({});
   mockPending = false;
   mockFlags = { settings: true };
-  mockRole = { isWorkspaceAdmin: true };
+  mockDefaultImage = undefined;
+  mockTemplatesError = false;
 });
 
 describe('CreateSandboxPage basics', () => {
-  it('asks for the name first, then the image and the providers', () => {
+  it('asks for the name first, then what to start from and the providers', () => {
     renderPage();
     const fields = Array.from(
       document.querySelectorAll(
-        '[data-testid="sandbox-name-input"], [data-testid="sandbox-image-input"], [data-testid="sandbox-providers-input"]',
+        '[data-testid="sandbox-name-input"], [data-testid="sandbox-start-from"], [data-testid="sandbox-providers-input"]',
       ),
     ).map((field) => field.getAttribute('data-testid'));
     expect(fields).toEqual([
       'sandbox-name-input',
-      'sandbox-image-input',
+      'sandbox-start-from',
       'sandbox-providers-input',
     ]);
   });
@@ -272,17 +272,6 @@ describe('CreateSandboxPage basics', () => {
       '/tmp',
       '/dev/null',
     ]);
-  });
-
-  it('resolves a community sandbox name, and sends no image for spaces', () => {
-    renderPage();
-    type('sandbox-image-input', 'base');
-    expect(screen.getByTestId('sandbox-image-help')).toHaveTextContent(
-      'ghcr.io/nvidia/openshell-community/sandboxes/base:latest',
-    );
-    type('sandbox-image-input', '   ');
-    reviewAndCreate();
-    expect(sentRequest().image).toBeUndefined();
   });
 
   it('attaches the providers chosen in the select', () => {
@@ -583,201 +572,181 @@ describe('CreateSandboxPage approval mode and the create itself', () => {
   });
 });
 
-// What the sandbox is for is a choice on Create sandbox, not a flow of its
-// own: `openshell sandbox create -- opencode`, in a form.
-describe('CreateSandboxPage: what runs in it', () => {
+// What a sandbox starts from is the first choice: the default image, one of
+// the workspace's templates, or an image the person names. The form offers
+// what the gateway and the workspace hold, and no list of its own.
+describe('CreateSandboxPage: start from', () => {
   const created = { metadata: { name: 'brave-otter' } };
-  const choose = (preset: string) => type('sandbox-preset', preset);
-  const pickProvider = (label: string) => {
-    fireEvent.click(screen.getByTestId('sandbox-providers-input'));
-    fireEvent.click(screen.getByText(label));
+  const sentFromTemplate = (): CreateSandboxFromTemplateRequest => {
+    expect(mockMutateFromTemplate).toHaveBeenCalledTimes(1);
+    return mockMutateFromTemplate.mock
+      .calls[0][0] as CreateSandboxFromTemplateRequest;
   };
 
-  beforeEach(() => {
-    mockMutate.mockImplementation((_request, options) =>
-      options.onSuccess(created),
+  it('starts from the default, and says what is known when the operator stated none', () => {
+    renderPage();
+    expect(screen.getByTestId('start-from-default-input')).toBeChecked();
+    expect(screen.getByTestId('start-from-default-unknown')).toHaveTextContent(
+      'has no way to tell the dashboard',
+    );
+    expect(
+      screen.queryByTestId('start-from-default-image'),
+    ).not.toBeInTheDocument();
+    // No image field until an image of one's own is asked for.
+    expect(screen.queryByTestId('sandbox-image-input')).not.toBeInTheDocument();
+    reviewAndCreate();
+    expect(sentRequest().image).toBeUndefined();
+  });
+
+  it('names the default image the operator stated, says what it holds, and sends it', () => {
+    mockDefaultImage = {
+      image: 'registry.example.com/sandboxes/base:1.2',
+      description: 'Ubuntu with git and Python.',
+    };
+    renderPage();
+    expect(screen.getByTestId('start-from-default-image')).toHaveTextContent(
+      'registry.example.com/sandboxes/base:1.2',
+    );
+    expect(
+      screen.getByTestId('start-from-default-description'),
+    ).toHaveTextContent('Ubuntu with git and Python.');
+    goTo('Review');
+    expect(screen.getByTestId('review-starts-from')).toHaveTextContent(
+      'registry.example.com/sandboxes/base:1.2',
+    );
+    fireEvent.click(screen.getByTestId('create-sandbox-submit'));
+    // What the card showed is what the sandbox runs, whatever the gateway's
+    // own default is.
+    expect(sentRequest().image).toBe('registry.example.com/sandboxes/base:1.2');
+  });
+
+  it('shows a pinned image by a short digest, and sends the whole of it', () => {
+    const digest = 'a'.repeat(64);
+    mockDefaultImage = {
+      image: `registry.example.com/base:1@sha256:${digest}`,
+    };
+    renderPage();
+    const shown = screen.getByTestId('start-from-default-image');
+    expect(shown).toHaveTextContent(
+      'registry.example.com/base:1@sha256:aaaaaaaaaaaa…',
+    );
+    expect(shown).toHaveAttribute(
+      'title',
+      `registry.example.com/base:1@sha256:${digest}`,
+    );
+    reviewAndCreate();
+    expect(sentRequest().image).toBe(
+      `registry.example.com/base:1@sha256:${digest}`,
     );
   });
 
-  it('is a shell unless something else is chosen, and labels nothing', async () => {
+  it('offers each template of the workspace, with its image and what it is for', () => {
     renderPage();
-    expect(screen.getByTestId('sandbox-preset')).toHaveValue('shell');
+    const card = screen.getByTestId('start-from-template-gpu-notebook');
+    expect(card).toHaveTextContent('Jupyter with CUDA, for the ML team.');
+    expect(card).toHaveTextContent('registry.example.com/ml/notebook:2');
+    expect(card).toHaveTextContent('CPU 4, memory 16Gi, 1 GPU');
+    expect(card).toHaveTextContent('Sets HF_HOME');
+    // A template without an image is one of the default image.
+    expect(screen.getByTestId('start-from-template-small')).toHaveTextContent(
+      'The default image',
+    );
+  });
+
+  it('creates from a template with what a template does not hold, and nothing it does', async () => {
+    mockMutateFromTemplate.mockImplementation((_request, options) =>
+      options.onSuccess(created),
+    );
+    renderPage();
+    type('sandbox-name-input', 'nb-1');
+    startFrom('template-gpu-notebook');
+    expect(screen.getByTestId('start-from-template-help')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('sandbox-providers-input'));
+    fireEvent.click(screen.getByText('claude (claude-code)'));
+
+    // The environment and the resources are the template's: the form has no
+    // fields for them.
+    goTo('Run');
+    expect(screen.getByTestId('sandbox-env-from-template')).toBeInTheDocument();
+    type('sandbox-command-input', 'jupyter\nlab');
+    goTo('Resources');
     expect(
-      screen.queryByTestId('sandbox-preset-needs-provider'),
+      screen.getByTestId('sandbox-resources-from-template'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('sandbox-cpu-input')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('sandbox-log-level-select'),
     ).not.toBeInTheDocument();
-    reviewAndCreate();
-    expect(sentRequest().labels).toBeUndefined();
-    // No command: the main process stays the image's login shell.
-    expect(sentRequest().command).toBeUndefined();
+
+    goTo('Review');
+    expect(screen.getByTestId('review-starts-from')).toHaveTextContent(
+      'Template gpu-notebook',
+    );
+    fireEvent.click(screen.getByTestId('create-sandbox-submit'));
+
+    const request = sentFromTemplate();
+    expect(request).toMatchObject({
+      name: 'nb-1',
+      templateName: 'gpu-notebook',
+      providers: ['claude'],
+      command: ['jupyter', 'lab'],
+    });
+    expect(request.policy.version).toBe(1);
+    expect(request).not.toHaveProperty('image');
+    expect(request).not.toHaveProperty('cpu');
+    expect(request).not.toHaveProperty('environment');
+    expect(mockMutate).not.toHaveBeenCalled();
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('brave-otter'));
   });
 
-  it('labels the sandbox with what it runs, and leaves its main process alone', async () => {
+  it('takes an image of one’s own, and resolves a community name', () => {
     renderPage();
-    choose('opencode');
+    startFrom('image');
+    type('sandbox-image-input', 'python');
+    expect(screen.getByTestId('sandbox-image-help')).toHaveTextContent(
+      'ghcr.io/nvidia/openshell-community/sandboxes/python:latest',
+    );
+    reviewAndCreate();
+    expect(sentRequest().image).toBe(
+      'ghcr.io/nvidia/openshell-community/sandboxes/python:latest',
+    );
+  });
+
+  it('does not create from an image of one’s own that is not named', () => {
+    renderPage();
+    startFrom('image');
+    type('sandbox-image-input', '   ');
     goTo('Review');
-    expect(screen.getByTestId('review-runs')).toHaveTextContent('OpenCode');
-    fireEvent.click(screen.getByTestId('create-sandbox-submit'));
-
-    expect(sentRequest().labels).toEqual({ type: 'opencode' });
-    expect(sentRequest().command).toBeUndefined();
-    // The terminal is handed the agent once the sandbox is ready.
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith('brave-otter', ['opencode']),
+    expect(screen.getByTestId('review-image-error')).toHaveTextContent(
+      'Name the image',
     );
-  });
-
-  it('says an agent needs a provider when none is chosen', () => {
-    renderPage();
-    choose('opencode');
-    expect(
-      screen.getByTestId('sandbox-preset-needs-provider'),
-    ).toHaveTextContent('OpenCode needs a model to talk to');
-  });
-
-  // The cause of "my agent is blocked from the provider I gave it": the
-  // provider is reached only from the programs its profile names.
-  it("warns when a chosen provider's profile does not name the agent, and offers to add it", () => {
-    renderPage();
-    choose('opencode');
-    pickProvider('gh (github)');
-
-    const warning = screen.getByTestId('sandbox-provider-blocks-gh');
-    expect(warning).toHaveTextContent('gh does not let OpenCode through');
-    expect(warning).toHaveTextContent('GitHub names /usr/bin/gh');
-
-    fireEvent.click(screen.getByTestId('sandbox-provider-allow-gh'));
-    expect(mockUpdateProfile).toHaveBeenCalledWith({
-      profileId: 'github',
-      expectedResourceVersion: 5,
-      profile: expect.objectContaining({
-        binaries: [
-          { path: '/usr/bin/gh' },
-          { path: '/usr/bin/opencode' },
-          { path: '/usr/lib/node_modules/opencode-ai/**' },
-        ],
-      }),
-    });
-  });
-
-  it('does not offer to change a platform profile, and says who can', () => {
-    renderPage();
-    choose('opencode');
-    pickProvider('claude (claude-code)');
-    expect(
-      screen.getByTestId('sandbox-provider-blocks-claude'),
-    ).toHaveTextContent(
-      "A platform admin adds OpenCode's programs to the profile",
-    );
-    expect(
-      screen.queryByTestId('sandbox-provider-allow-claude'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('is quiet about a provider that already lets the agent through', () => {
-    renderPage();
-    choose('opencode');
-    pickProvider('maas (maas)');
-    expect(
-      screen.queryByTestId('sandbox-provider-blocks-maas'),
-    ).not.toBeInTheDocument();
-    choose('claude-code');
-    expect(screen.getByTestId('sandbox-provider-blocks-maas')).toBeVisible();
-  });
-
-  it('points OpenCode at a model API of the team’s own once the sandbox is ready', async () => {
-    renderPage();
-    choose('opencode');
-    pickProvider('maas (maas)');
+    expect(screen.getByTestId('create-sandbox-submit')).toBeDisabled();
+    // Going back to the default is the way out, and what was typed is not sent.
+    goTo('Basics');
+    startFrom('default');
     reviewAndCreate();
-
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith('brave-otter', ['opencode']),
-    );
-    // Asked from inside the sandbox, with the key's env var.
-    const [workspace, sandbox, command] = mockRunInSandbox.mock.calls[0];
-    expect([workspace, sandbox]).toEqual(['team-a', 'brave-otter']);
-    expect(command[2]).toContain('Bearer $MAAS_API_KEY');
-    expect(command[4]).toBe('https://maas.example.com/v1/models');
-    const file = mockUpload.mock.calls[0][2] as File;
-    expect(file.name).toBe('opencode.json');
-    expect(mockUpload.mock.calls[0][3]).toBe('/sandbox/.config/opencode');
-    expect(mockAddSuccess).toHaveBeenCalledWith('Sandbox created');
+    expect(sentRequest().image).toBeUndefined();
   });
 
-  it('says which step of the setup failed, tries it again, or goes on without it', async () => {
-    mockRunInSandbox.mockResolvedValueOnce({
-      output: '{"error":"no"}\r\n401\r\n',
-      exitCode: 0,
-    });
-    renderPage();
-    choose('opencode');
-    pickProvider('maas (maas)');
-    reviewAndCreate();
-
-    const failure = await screen.findByTestId('sandbox-setup-failure');
-    expect(failure).toHaveTextContent('maas: It refused the key (HTTP 401).');
-    expect(onCreated).not.toHaveBeenCalled();
-    // The sandbox exists: it is not created a second time.
-    fireEvent.click(screen.getByTestId('sandbox-setup-retry'));
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith('brave-otter', ['opencode']),
-    );
-    expect(mockMutate).toHaveBeenCalledTimes(1);
-    expect(mockRunInSandbox).toHaveBeenCalledTimes(2);
-  });
-
-  it('can go to the sandbox as it is when the setup fails', async () => {
-    mockRunInSandbox.mockResolvedValue({ output: '', exitCode: 7 });
-    renderPage();
-    choose('opencode');
-    pickProvider('maas (maas)');
-    reviewAndCreate();
-    await screen.findByTestId('sandbox-setup-failure');
-    fireEvent.click(screen.getByTestId('sandbox-setup-skip'));
-    expect(onCreated).toHaveBeenCalledWith('brave-otter');
-  });
-
-  it('adds a provider by URL and key without leaving the page, and attaches it', async () => {
-    renderPage();
-    choose('opencode');
-    fireEvent.click(screen.getByTestId('sandbox-add-own-service'));
-    // It starts with the programs of what the sandbox runs, and curl.
-    expect(listValues('own-service-programs')).toEqual([
-      '/usr/bin/opencode',
-      '/usr/lib/node_modules/opencode-ai/**',
-      '/usr/bin/curl',
-    ]);
-    type('own-service-url', 'https://models.example.com/v1');
-    expect(screen.getByTestId('own-service-name')).toHaveValue('models');
-    type('own-service-key', 'test-key');
-    fireEvent.click(screen.getByTestId('own-service-submit'));
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('sandbox-provider-chip-models'),
-      ).toBeInTheDocument(),
-    );
-    expect(mockImportProfiles.mock.calls[0][1][0]).toMatchObject({
-      id: 'models',
-      networkEndpoints: [
-        expect.objectContaining({ host: 'models.example.com', port: 443 }),
-      ],
-    });
-    expect(mockCreateProvider).toHaveBeenCalledWith('team-a', {
-      name: 'models',
-      type: 'models',
-      profileWorkspace: 'team-a',
-      credentials: { MODELS_API_KEY: 'test-key' },
-      config: { base_url: 'https://models.example.com/v1' },
-    });
-  });
-
-  it('offers adding a provider to a workspace admin only', () => {
-    mockRole = { isWorkspaceAdmin: false };
+  it('still offers the default and an image when the templates cannot be read', () => {
+    mockTemplatesError = true;
     renderPage();
     expect(
-      screen.queryByTestId('sandbox-add-own-service'),
-    ).not.toBeInTheDocument();
+      screen.getByTestId('start-from-templates-unavailable'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('start-from-default-input')).toBeChecked();
+    expect(screen.getByTestId('start-from-image')).toBeInTheDocument();
+  });
+
+  it('has no list of agents, and nothing follows the create but the sandbox', async () => {
+    mockMutate.mockImplementation((_request, options) =>
+      options.onSuccess(created),
+    );
+    renderPage();
+    expect(screen.queryByTestId('sandbox-preset')).not.toBeInTheDocument();
+    reviewAndCreate();
+    expect(sentRequest().labels).toBeUndefined();
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('brave-otter'));
+    expect(onCreated).toHaveBeenCalledTimes(1);
   });
 });

@@ -147,7 +147,7 @@ RBAC (admin/user roles) and workspace membership — the BFF never does.
 
 The BFF does NOT validate tokens, call JWKS endpoints, parse JWTs, or make authorization decisions. Zero dependency on `go-oidc`. There are no OIDC endpoints, no session codec, no CSRF middleware — if you find yourself adding any of these, stop and read ADR 0002.
 
-Auth-adjacent routes (under `/api/v1/`): `auth/config` (bootstrap: authDisabled + feature flags), `auth/whoami` (gateway `GetCurrentUser`). That's all.
+Auth-adjacent routes (under `/api/v1/`): `auth/config` (bootstrap: authDisabled, feature flags, and the default sandbox image when the operator stated one with `DEFAULT_SANDBOX_IMAGE`), `auth/whoami` (gateway `GetCurrentUser`). That's all.
 
 Before adding anything auth-adjacent, check ADR 0002 (no auth termination, no JWT validation, no RBAC) and ADR 0001, decision 4 (no Kubernetes API calls, no credential brokering, no server-side state).
 

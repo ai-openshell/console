@@ -385,11 +385,26 @@ logs() {
 # make dev-full: always the local gateway, the only one that trusts the local
 # Keycloak, and what the BFF needs behind the auth proxy. The proxy logs out
 # of Keycloak before clearing its cookie and returning to its sign-in page.
+# default_image_env tells the BFF the default image of the local gateway, so
+# that Create sandbox can show it: prepare() writes the pinned sandbox image
+# into the gateway's config as default_image, and no API serves it back. Not
+# for a gateway of the caller's own, whose default this script cannot know,
+# and not over a value the caller set. What the image holds was read in a
+# sandbox of the image pinned on 2026-11-22; it is for people, and a pin move
+# may make it wrong.
+default_image_env() {
+  [ -z "${DEFAULT_SANDBOX_IMAGE+set}" ] || return 0
+  printf 'export DEFAULT_SANDBOX_IMAGE=%q\n' "$(pinned sandbox_image)"
+  printf 'export DEFAULT_SANDBOX_IMAGE_DESCRIPTION=%q\n' "OpenShell's community base image: Ubuntu 24.04 with git, gh, Python, Node.js and the OpenCode, Claude Code and Codex CLIs."
+}
+
 bff_env() {
   if [ "${1:-}" != "--sign-in" ]; then
     printf 'export OPENSHELL_GATEWAY_URL=%q\n' "${OPENSHELL_GATEWAY_URL:-127.0.0.1:${GATEWAY_PORT}}"
+    [ -n "${OPENSHELL_GATEWAY_URL:-}" ] || default_image_env
     return
   fi
+  default_image_env
   echo "export OPENSHELL_GATEWAY_URL=127.0.0.1:${GATEWAY_PORT}"
   echo "unset GATEWAY_CA_CERT GATEWAY_CLIENT_CERT GATEWAY_CLIENT_KEY"
   echo "export AUTH_DISABLED=false ADMIN_ROLE=openshell-admin USER_ROLE=openshell-user AUTH_USER_HEADER=x-forwarded-user"

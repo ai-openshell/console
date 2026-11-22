@@ -63,6 +63,11 @@ The preset list is the only place the names of agents appear, as choices for
 what a sandbox runs: `sandbox create -- opencode`, in a form. The landing
 button is "Create sandbox".
 
+**Superseded on 2026-11-22:** the list of agents under "What runs in it"
+and what followed the create are gone too; a sandbox now starts from the
+default image, a template or an image of one's own. See
+[starting-a-sandbox.md](starting-a-sandbox.md).
+
 **Built the same day**, and "Run an agent" removed: see "Prototyped" in
 [pm-journey.md](pm-journey.md). Two things came out differently from the
 table. The choice does not set the sandbox's main command (a sandbox whose

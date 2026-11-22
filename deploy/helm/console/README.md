@@ -122,6 +122,8 @@ These files are in the repository, not in the packaged chart. CI renders each on
 | autoscaling.minReplicas | int | `1` | Minimum replicas. |
 | autoscaling.targetCPUUtilizationPercentage | int | `80` | CPU target utilization (null to disable). |
 | autoscaling.targetMemoryUtilizationPercentage | string | `nil` | Memory target utilization (null to disable). |
+| dashboard.defaultSandboxImage.description | string | `""` | One line about what that image holds, shown beside it. Ignored without an image. |
+| dashboard.defaultSandboxImage.image | string | `""` | Image the Create sandbox form offers as the default and sends as the sandbox's image. Empty leaves the choice to the gateway, whose own default no API names, so the form cannot show it. Set it to the gateway's `default_image` to show people what a sandbox starts from. |
 | dashboard.image.digest | string | `""` | Dashboard image digest; takes precedence over tag. |
 | dashboard.image.pullPolicy | string | `nil` | Dashboard pull policy; null uses global.image.pullPolicy. |
 | dashboard.image.registry | string | `"quay.io"` | Dashboard image registry; empty uses global.image.registry. |

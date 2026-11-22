@@ -175,14 +175,8 @@ const CreateSandboxRoute: React.FC = () => {
       />
       <CreateSandboxPage
         workspace={workspace}
-        // What the sandbox was made to run travels in the navigation state,
-        // which a link from outside the app cannot set: opening a URL never
-        // runs a command.
-        onCreated={(name, terminalCommand) =>
-          navigate(
-            `/workspaces/${workspace}/sandboxes/${name}${terminalCommand ? '?tab=terminal' : ''}`,
-            terminalCommand ? { state: { terminalCommand } } : undefined,
-          )
+        onCreated={(name) =>
+          navigate(`/workspaces/${workspace}/sandboxes/${name}`)
         }
         onCancel={() => navigate(sectionPath({ workspace }, 'sandboxes'))}
       />

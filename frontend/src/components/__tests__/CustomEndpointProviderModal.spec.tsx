@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import OwnServiceProviderModal from '../provider/OwnServiceProviderModal';
+import CustomEndpointProviderModal from '../provider/CustomEndpointProviderModal';
 
 const mockImport = jest.fn();
 const mockCreate = jest.fn();
@@ -23,16 +23,22 @@ jest.mock('../../api/providers', () => ({
 const onClose = jest.fn();
 const onCreated = jest.fn();
 
-const renderModal = (defaultPrograms?: string[]) =>
+const renderModal = () =>
   render(
-    <OwnServiceProviderModal
+    <CustomEndpointProviderModal
       workspace="team-a"
       isOpen
       onClose={onClose}
       onCreated={onCreated}
-      defaultPrograms={defaultPrograms}
     />,
   );
+
+// Adds one program to the list: typed, then Enter.
+const addProgram = (path: string) => {
+  const input = screen.getByTestId('own-service-programs-input');
+  fireEvent.change(input, { target: { value: path } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+};
 
 const type = (testId: string, value: string) =>
   fireEvent.change(screen.getByTestId(testId), { target: { value } });
@@ -48,7 +54,7 @@ beforeEach(() => {
   mockCreate.mockResolvedValue({});
 });
 
-describe('OwnServiceProviderModal', () => {
+describe('CustomEndpointProviderModal', () => {
   it('asks for a URL, a key and a name, and suggests the name from the host', () => {
     renderModal();
     expect(screen.getByTestId('own-service-submit')).toBeDisabled();
@@ -69,20 +75,17 @@ describe('OwnServiceProviderModal', () => {
     expect(screen.getByTestId('own-service-submit')).toBeDisabled();
   });
 
-  // The gateway admits a connection only from a program the profile names.
-  it('starts with curl, offers each agent’s programs, and warns when none is left', () => {
+  // The gateway admits a connection only from a program the profile names,
+  // and where a program is installed is a fact about the image: the form
+  // asks, and offers no list of agents of its own.
+  it('starts with curl, takes the programs a person names, and warns when none is left', () => {
     renderModal();
     expect(programs()).toEqual(['/usr/bin/curl']);
-    fireEvent.click(screen.getByTestId('own-service-add-claude-code'));
-    expect(programs()).toEqual([
-      '/usr/bin/curl',
-      '/usr/bin/claude',
-      '/usr/local/bin/claude',
-    ]);
-    // Offered once.
     expect(
-      screen.queryByTestId('own-service-add-claude-code'),
-    ).not.toBeInTheDocument();
+      document.querySelector('[data-testid^="own-service-add-"]'),
+    ).toBeNull();
+    addProgram('/usr/local/bin/my-agent');
+    expect(programs()).toEqual(['/usr/bin/curl', '/usr/local/bin/my-agent']);
 
     fireEvent.click(screen.getByTestId('own-service-programs-clear'));
     expect(screen.getByTestId('own-service-programs-help')).toHaveTextContent(
@@ -91,16 +94,17 @@ describe('OwnServiceProviderModal', () => {
   });
 
   it('imports the profile, then creates the provider that holds the key', async () => {
-    renderModal(['/usr/bin/opencode']);
+    renderModal();
     type('own-service-url', 'https://maas.example.com/v1');
     type('own-service-key', 'test-key');
+    addProgram('/usr/bin/opencode');
     fireEvent.click(screen.getByTestId('own-service-submit'));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('maas'));
     expect(mockImport.mock.calls[0][1][0]).toMatchObject({
       id: 'maas',
       inferenceCapable: true,
-      binaries: [{ path: '/usr/bin/opencode' }, { path: '/usr/bin/curl' }],
+      binaries: [{ path: '/usr/bin/curl' }, { path: '/usr/bin/opencode' }],
     });
     expect(mockCreate).toHaveBeenCalledWith('team-a', {
       name: 'maas',

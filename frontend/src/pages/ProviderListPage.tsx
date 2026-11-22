@@ -42,7 +42,7 @@ import { useAlerts } from '../app/AlertContext';
 import { useWorkspaceRole } from '../api/rbac';
 import { useSlots } from '../slots';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import OwnServiceProviderModal from '../components/provider/OwnServiceProviderModal';
+import CustomEndpointProviderModal from '../components/provider/CustomEndpointProviderModal';
 import ProviderFormModal from '../components/provider/ProviderFormModal';
 import RefreshErrorAlert, {
   isRefreshError,
@@ -85,7 +85,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
   const { addAlert } = useAlerts();
   const { isWorkspaceAdmin } = useWorkspaceRole(workspace);
   const [isCreateOpen, setCreateOpen] = useState(false);
-  const [isOwnServiceOpen, setOwnServiceOpen] = useState(false);
+  const [isCustomEndpointOpen, setCustomEndpointOpen] = useState(false);
   const {
     page,
     setPage,
@@ -188,8 +188,9 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
                 {' '}
                 Its type comes from a provider profile, and this workspace sees
                 none yet: import one on the Profiles tab or under Provider
-                profiles first, or add a provider for a service of your own by
-                its URL and key.
+                profiles first. For a service of your own, such as a model API
+                you host, Add provider offers a custom endpoint, which needs
+                only its URL and a key.
               </>
             )}
           </EmptyStateBody>
@@ -201,13 +202,6 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
                   data-testid="create-provider-empty"
                 >
                   Add provider
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setOwnServiceOpen(true)}
-                  data-testid="create-own-service-empty"
-                >
-                  Add by URL and key
                 </Button>
               </EmptyStateActions>
             </EmptyStateFooter>
@@ -224,17 +218,6 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
                     data-testid="create-provider"
                   >
                     Add provider
-                  </Button>
-                </ToolbarItem>
-              )}
-              {isWorkspaceAdmin && (
-                <ToolbarItem>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setOwnServiceOpen(true)}
-                    data-testid="create-own-service"
-                  >
-                    Add by URL and key
                   </Button>
                 </ToolbarItem>
               )}
@@ -436,11 +419,11 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
           </Table>
         </>
       )}
-      {isOwnServiceOpen && (
-        <OwnServiceProviderModal
+      {isCustomEndpointOpen && (
+        <CustomEndpointProviderModal
           workspace={workspace}
           isOpen
-          onClose={() => setOwnServiceOpen(false)}
+          onClose={() => setCustomEndpointOpen(false)}
         />
       )}
       <ProviderFormModal
@@ -449,6 +432,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
         isOpen={isCreateOpen}
         onClose={() => setCreateOpen(false)}
         renderCredentialInput={resolvedCredentialInput}
+        onCustomEndpoint={() => setCustomEndpointOpen(true)}
       />
       <ConfirmDeleteModal
         title={

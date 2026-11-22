@@ -130,6 +130,23 @@ describe('CreateTemplateModal', () => {
     expect(sentRequest().annotations).toEqual({ owner: 'ml-team, eu=west' });
   });
 
+  // A template has no description of its own: it is the annotation Create
+  // sandbox reads for the template's card.
+  it('keeps the description as an annotation, beside the others', () => {
+    renderModal();
+    fillRequired();
+    type('template-description-input', ' Python and CUDA, for the ML team ');
+    fireEvent.click(screen.getByTestId('template-annotation-add'));
+    type('template-annotation-key-0', 'owner');
+    type('template-annotation-value-0', 'ml-team');
+    submit();
+
+    expect(sentRequest().annotations).toEqual({
+      owner: 'ml-team',
+      description: 'Python and CUDA, for the ML team',
+    });
+  });
+
   it('sends the driver config as a JSON object', () => {
     renderModal();
     fillRequired();

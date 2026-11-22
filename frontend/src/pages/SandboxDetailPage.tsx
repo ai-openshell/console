@@ -25,7 +25,7 @@ import {
   Title,
 } from '@patternfly/react-core';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeatureFlags } from '../api/auth';
 import type { ApiError } from '../api/client';
 import { useDraftPolicy, useSandboxPolicy } from '../api/policy';
@@ -50,7 +50,6 @@ import SandboxAttention from '../components/sandbox/SandboxAttention';
 import SandboxDraftsTab from '../components/SandboxDraftsTab';
 import SandboxFilesTab from '../components/sandbox/SandboxFilesTab';
 import SandboxLogsTab from '../components/sandbox/SandboxLogsTab';
-import { PRESET_LABEL, presetFor } from '../sandboxPresets/presets';
 import SandboxTerminalTab from '../components/sandbox/SandboxTerminalTab';
 import PolicyRuleEditor from '../components/PolicyRuleEditor';
 import SandboxProvidersTab from '../components/sandbox/SandboxProvidersTab';
@@ -96,12 +95,6 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
   const draftsQuery = useDraftPolicy(workspace, sandboxName);
   const providerExpiry = useProviderExpiry(workspace);
   const [searchParams, setSearchParams] = useSearchParams();
-  // A command for the terminal to start with, handed over by a page of the
-  // app (Run an agent). It is navigation state, never a URL parameter: a
-  // link cannot make the terminal run something.
-  const terminalCommand = (
-    useLocation().state as { terminalCommand?: string[] } | null
-  )?.terminalCommand;
   const resolvedTab = props.activeTab ?? (searchParams.get('tab') || 'details');
   const setActiveTab = (key: string | number) => {
     const tab = String(key);
@@ -182,8 +175,6 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
   }
 
   const data = sandbox.data;
-  // What the sandbox was made to run, by the label Create sandbox gives it.
-  const runs = presetFor(data?.metadata.labels?.[PRESET_LABEL]);
   if (!data) {
     return null;
   }
@@ -553,12 +544,6 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
                   <SandboxTerminalTab
                     workspace={workspace}
                     sandboxName={sandboxName}
-                    initialCommand={terminalCommand}
-                    suggested={
-                      runs.command.length > 0
-                        ? { name: runs.name, command: runs.command }
-                        : undefined
-                    }
                   />
                 )}
               </div>
