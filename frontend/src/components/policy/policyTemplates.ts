@@ -59,7 +59,7 @@ export const policyTemplates: PolicyTemplate[] = [
     id: 'locked-down',
     name: 'Locked down: attached providers only',
     description:
-      'No network rules of its own. The sandbox reaches the endpoints of the providers you attach and nothing else. A good default for untrusted code.',
+      'No network rules of its own: the sandbox reaches only the endpoints of the providers you attach. A good default for untrusted code.',
     blocks:
       'Blocks package installs (pip, npm), git clone and every other host until you approve a proposal for it.',
     policy: {
@@ -71,9 +71,9 @@ export const policyTemplates: PolicyTemplate[] = [
     id: 'anthropic-agent',
     name: 'Anthropic API agent',
     description:
-      'Lets Claude Code, node and curl reach api.anthropic.com. Attaching an Anthropic provider does the same and also gives the sandbox its key.',
+      'Lets Claude Code, node and curl reach api.anthropic.com. Attaching an Anthropic provider does the same and adds its API key.',
     blocks:
-      'Blocks package installs, git and every other host. Other programs cannot reach the API either: the gateway matches the calling binary.',
+      "Blocks package installs, git and every other host. Other binaries can't reach the API either: the gateway matches the calling binary.",
     policy: {
       ...basePolicy,
       networkPolicies: {

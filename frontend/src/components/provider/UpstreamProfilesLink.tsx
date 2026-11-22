@@ -17,7 +17,7 @@ type UpstreamProfilesLinkProps = {
 };
 
 const UpstreamProfilesLink: React.FC<UpstreamProfilesLinkProps> = ({
-  children = 'the example profiles OpenShell publishes',
+  children = "OpenShell's example profiles",
 }) => {
   const compatibility = useGatewayCompatibility();
   return (

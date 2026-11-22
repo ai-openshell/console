@@ -308,7 +308,7 @@ describe('SandboxDraftsTab', () => {
   it('shows the draft version and when the sandbox was last analyzed', () => {
     renderTab();
     const analysedAt = screen.getByTestId('draft-version');
-    expect(analysedAt).toHaveTextContent('Draft version 12');
+    expect(analysedAt).toHaveTextContent('Proposals version 12');
     expect(analysedAt).toHaveTextContent('last analyzed');
     expect(screen.queryByTestId('draft-summary')).not.toBeInTheDocument();
   });
@@ -330,7 +330,7 @@ describe('SandboxDraftsTab', () => {
     );
     expect(summary.closest('.pf-v6-c-alert')).toBeNull();
     expect(within(summary).getByTestId('draft-version')).toHaveTextContent(
-      'Draft version 12',
+      'Proposals version 12',
     );
     // Said once, not in both places.
     expect(screen.getAllByTestId('draft-version')).toHaveLength(1);
@@ -505,10 +505,10 @@ describe('SandboxDraftsTab', () => {
       renderTab();
       const note = screen.getByTestId('drafts-global-policy');
       expect(note).toHaveTextContent(
-        'Proposals cannot be approved while a gateway-global policy is in force',
+        "Proposals can't be approved while a gateway-global policy is in force",
       );
       expect(note).toHaveTextContent('(revision 4)');
-      expect(note).toHaveTextContent('until the global policy is deleted');
+      expect(note).toHaveTextContent('Until the global policy is deleted');
     });
 
     it('still offers what the gateway takes: rejecting, editing and clearing what is pending', () => {
@@ -568,7 +568,7 @@ describe('SandboxDraftsTab', () => {
       );
       expect(screen.getByTestId('draft-chunk-c1')).toBeInTheDocument();
       expect(
-        screen.queryByText('Failed to load draft policy'),
+        screen.queryByText("Couldn't load the proposals"),
       ).not.toBeInTheDocument();
     });
 
@@ -615,7 +615,7 @@ describe('SandboxDraftsTab', () => {
       answerWith({ ...failing, data: undefined });
       render(page());
       expect(
-        screen.getByText('Failed to load draft policy'),
+        screen.getByText("Couldn't load the proposals"),
       ).toBeInTheDocument();
       expect(
         screen.queryByTestId('drafts-refresh-error'),
@@ -653,7 +653,7 @@ describe('SandboxDraftsTab', () => {
         'curl was blocked from pypi.org:443· 2 times',
       );
       expect(screen.getByTestId('chunk-scope-b1')).toHaveTextContent(
-        'Allows /usr/bin/curl to reach pypi.org:443, any traffic (not inspected). Other programs stay blocked.',
+        'Allows /usr/bin/curl to reach pypi.org:443, any TCP traffic (not inspected). Other binaries stay blocked.',
       );
     });
 
@@ -711,7 +711,7 @@ describe('SandboxDraftsTab', () => {
       mockIsAdmin = false;
       renderTab(loop);
       expect(screen.getByTestId('drafts-ask-admin')).toHaveTextContent(
-        'only a workspace admin of team-a can allow it',
+        'Only a workspace admin of team-a can allow what this sandbox was blocked from',
       );
       expect(screen.queryByTestId('approve-chunk-b1')).not.toBeInTheDocument();
     });

@@ -139,7 +139,7 @@ export const describeEndpoint = (endpoint: NetworkEndpoint): string => {
       : [];
   const where = `${endpoint.host ?? '?'}${ports.length ? `:${ports.join(',')}` : ''}${endpoint.path ?? ''}`;
   if (!endpoint.protocol || endpoint.protocol === 'tcp') {
-    return `${where}, any traffic (not inspected)`;
+    return `${where}, any TCP traffic (not inspected)`;
   }
   if (endpoint.rules?.length) {
     // `GET, HEAD on any path; POST /**/git-upload-pack`.

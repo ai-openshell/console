@@ -63,9 +63,9 @@ export const allowSentence = (chunk: PolicyChunk): string | undefined => {
   if (endpoints.length === 0) return undefined;
   const where = endpoints.map(describeEndpoint).join('; ');
   if (programs.length === 0) {
-    return `It names no program, so allowing it lets nothing through: the gateway admits a connection only from a program a rule names. Change it to add one.`;
+    return `It names no binaries, so allowing it lets nothing connect: the gateway only admits a binary a rule names. Change it to add one.`;
   }
-  return `Allows ${programs.join(', ')} to reach ${where}. Other programs stay blocked.`;
+  return `Allows ${programs.join(', ')} to reach ${where}. Other binaries stay blocked.`;
 };
 
 export type PolicyChange = {

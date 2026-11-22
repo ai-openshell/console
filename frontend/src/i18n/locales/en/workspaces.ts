@@ -3,12 +3,12 @@ export default {
   description:
     'Workspaces are hard isolation boundaries for sandboxes, providers, and members.',
   loading: 'Loading workspaces',
-  loadFailed: 'Failed to load workspaces',
+  loadFailed: "Couldn't load workspaces",
   empty: {
     title: 'No workspaces',
     // The sentence that was here is now the page description, which the empty
     // state is shown under. This one says what to do instead of repeating it.
-    body: 'Create one to give a team sandboxes, providers and members of its own.',
+    body: 'Create one to give a team its own sandboxes, providers and members.',
     // Only a platform admin can create a workspace; anyone else is added to
     // one.
     bodyMember: 'Ask a platform admin to add you to a workspace.',
@@ -16,7 +16,7 @@ export default {
   create: 'Create workspace',
   actionsToolbar: 'Workspace actions',
   pagination: {
-    loadFailed: 'Could not load this page',
+    loadFailed: "Couldn't load this page",
     startAtFirst: 'Start at first page',
   },
   filter: {
@@ -25,7 +25,7 @@ export default {
     apply: 'Apply label filter',
     clear: 'Clear label filter',
     noMatch: 'No workspaces match this label selector.',
-    failed: 'The label selector could not be applied',
+    failed: "Couldn't apply the label selector",
   },
   table: {
     ariaLabel: 'Workspaces',
@@ -60,12 +60,12 @@ export default {
       // Under the subject field of the Add member dialog. {{action}} is the
       // user menu's item that copies the signed-in user's subject.
       subjectHelp:
-        'The OIDC subject (the "sub" claim) of the user, usually not their email address or username. Once they can sign in, they get it from "{{action}}" in the user menu.',
+        'The user\'s OIDC subject (the "sub" claim), usually not their email address or username. Once they can sign in, they copy it with "{{action}}" in the user menu.',
     },
   },
   // The list is refreshed in the background, and a refresh failed.
   refreshFailed: {
-    title: 'The workspace list could not be refreshed',
+    title: "Couldn't refresh the workspace list",
     stale: 'The workspaces shown were loaded earlier and may be out of date.',
   },
 } as const;

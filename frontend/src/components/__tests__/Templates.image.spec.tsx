@@ -130,7 +130,7 @@ describe('CreateTemplateModal image', () => {
   it('says what leaving the image empty means', () => {
     renderModal();
     expect(screen.getByTestId('template-image-help')).toHaveTextContent(
-      "Leaving it empty uses the gateway's default image for every sandbox created from the template.",
+      "Leave empty for the gateway's default image.",
     );
   });
 });

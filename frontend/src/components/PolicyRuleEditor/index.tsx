@@ -64,7 +64,7 @@ type ViewMode = 'rules' | 'document';
 type L7Target = { ruleName: string; endpoint: NetworkEndpoint };
 
 const GLOBAL_POLICY_BLOCK =
-  'A gateway-global policy is in force, and the gateway refuses changes to a sandbox policy until it is deleted.';
+  "A gateway-global policy is in force. Sandbox policies can't be changed until it's deleted.";
 
 const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
   workspace,
@@ -185,7 +185,7 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
           : null;
       if (failure || !readSandbox.data) {
         setNotSentReason(
-          `The sandbox could not be read again to confirm that its policy is still the one this document was started from${failure ? ` (${failure.message})` : ''}.`,
+          `Couldn't re-read the sandbox to confirm its policy is still the one you started from${failure ? ` (${failure.message})` : ''}.`,
         );
         return;
       }
@@ -230,14 +230,13 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
             title="A gateway-global policy is enforced on this sandbox"
             data-testid="policy-source-global"
           >
-            This sandbox is given the gateway-global policy
+            This sandbox enforces the gateway-global policy
             {effective.data?.globalPolicyVersion
               ? ` (revision ${effective.data.globalPolicyVersion})`
               : ''}
             , not its own. Its own policy, shown below, is kept and applies
-            again once the global policy is deleted. Until then the gateway
-            refuses changes to it. The policy in force is under Document,
-            Effective policy.
+            again when the global policy is deleted; until then it can&apos;t be
+            changed. See the policy in force under Document, Effective policy.
           </Alert>
         </StackItem>
       )}
@@ -250,7 +249,7 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
             data-testid="policy-revision-pending"
           >
             The sandbox is still enforcing revision {activeVersion || '-'}. This
-            view refreshes until the new revision is loaded or fails.
+            view refreshes until the new revision loads or fails.
           </Alert>
         </StackItem>
       )}
@@ -306,7 +305,7 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
                   data-testid="view-rules"
                 />
                 <ToggleGroupItem
-                  text={documentDraft ? 'Document (unsaved draft)' : 'Document'}
+                  text={documentDraft ? 'Document (unsaved)' : 'Document'}
                   isSelected={viewMode === 'document'}
                   onChange={() => setViewMode('document')}
                   data-testid="view-document"
@@ -393,8 +392,8 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
                   }}
                 />
                 <Content component="small" className="pf-v6-u-mt-sm">
-                  Open a rule to see every field it sets. Fields this form has
-                  no control for are edited under Document.
+                  Expand a rule to see every field it sets. Edit fields the form
+                  can&apos;t show under Document.
                 </Content>
               </CardBody>
             </Card>
@@ -406,9 +405,9 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
                 <CardTitle>Rules from attached providers (read-only)</CardTitle>
                 <CardBody>
                   <Content component="small">
-                    The gateway adds these to what the sandbox enforces, one per
-                    attached provider. They are not part of the sandbox&apos;s
-                    own policy: attach or detach the provider to change them.
+                    The gateway adds one per attached provider. They aren&apos;t
+                    part of the sandbox&apos;s own policy: attach or detach a
+                    provider to change them.
                   </Content>
                   <NetworkRulesTable
                     networkRules={providerRules}
@@ -429,8 +428,8 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
           <Title headingLevel="h3">Revision history</Title>
           <Content component="small" data-testid="policy-revision-history-help">
             Revision 1 is the policy the sandbox was created with. The gateway
-            writes revision 2 right after, with its baseline filesystem paths
-            added, so revision 1 shows as superseded without anyone changing it.
+            then writes revision 2 with its baseline filesystem paths added, so
+            revision 1 shows as superseded without anyone changing it.
           </Content>
           <PolicyRevisionTable
             revisions={policyView.data?.revisions ?? []}
@@ -449,7 +448,7 @@ const PolicyRuleEditor: React.FC<PolicyRuleEditorProps> = ({
           <Alert
             variant="danger"
             isInline
-            title="Policy update failed"
+            title="Couldn't update the policy"
             data-testid="policy-update-error"
           >
             {mergeError}

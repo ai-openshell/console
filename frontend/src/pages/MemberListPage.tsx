@@ -64,7 +64,7 @@ const MemberListPage: React.FC<MemberListPageProps> = ({ workspace }) => {
   const refreshFailed = isRefreshError(members);
   if (members.isError && !refreshFailed) {
     return (
-      <Alert variant="danger" title="Failed to load members">
+      <Alert variant="danger" title="Couldn't load members">
         {(members.error as Error).message}
       </Alert>
     );
@@ -76,7 +76,7 @@ const MemberListPage: React.FC<MemberListPageProps> = ({ workspace }) => {
     <>
       {refreshFailed && (
         <RefreshErrorAlert
-          title="The members could not be refreshed"
+          title="Couldn't refresh the members"
           error={members.error}
           onRetry={() => members.refetch()}
           className="pf-v6-u-mb-md"
@@ -86,7 +86,8 @@ const MemberListPage: React.FC<MemberListPageProps> = ({ workspace }) => {
       {rows.length === 0 ? (
         <EmptyState titleText="No members" icon={UsersIcon} variant="lg">
           <EmptyStateBody>
-            Add members by their OIDC subject to grant access to this workspace.
+            Members are the users who can work in this workspace. Add one by
+            their OIDC subject.
           </EmptyStateBody>
           {isWorkspaceAdmin && (
             <EmptyStateFooter>
@@ -185,7 +186,7 @@ const MemberListPage: React.FC<MemberListPageProps> = ({ workspace }) => {
       />
       <ConfirmDeleteModal
         title="Remove member?"
-        body={`"${removeTarget ?? ''}" will lose access to this workspace. To change a role instead, remove and re-add with the new role.`}
+        body={`"${removeTarget ?? ''}" will lose access to this workspace. To change their role instead, remove them and add them again with the new role.`}
         variant="remove"
         isOpen={removeTarget !== null}
         isDeleting={removeMember.isPending}

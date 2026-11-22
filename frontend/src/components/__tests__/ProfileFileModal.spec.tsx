@@ -287,7 +287,7 @@ describe('ProfileFileModal importing', () => {
     fireEvent.click(submit());
 
     expect(
-      await screen.findByText('The gateway did not import the profiles'),
+      await screen.findByText('The gateway refused the profiles'),
     ).toBeVisible();
     expect(diagnostics()).toHaveTextContent('already exists');
     expect(onSuccess).not.toHaveBeenCalled();
@@ -301,7 +301,7 @@ describe('ProfileFileModal importing', () => {
     choose(file('github.yaml', fixture('providers/github.yaml')));
 
     expect(
-      await screen.findByText('The gateway could not check the profiles'),
+      await screen.findByText("Couldn't check the profiles with the gateway"),
     ).toBeVisible();
     expect(screen.getByText('platform admin role required')).toBeVisible();
     expect(submit()).toBeDisabled();
@@ -486,7 +486,7 @@ describe('ProfileFileModal updating', () => {
     fireEvent.click(submit());
 
     expect(
-      await screen.findByText('The gateway did not update the profile'),
+      await screen.findByText('The gateway refused the profile'),
     ).toBeVisible();
     expect(mockPut.mock.calls[0][1].expectedResourceVersion).toBeUndefined();
     expect(diagnostics()).toHaveTextContent(

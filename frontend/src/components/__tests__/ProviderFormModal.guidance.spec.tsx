@@ -135,7 +135,7 @@ describe('Add provider without a provider type to choose', () => {
     const notice = screen.getByTestId('create-provider-no-profiles');
     expect(notice).toHaveTextContent('Import a provider profile first');
     expect(notice).toHaveTextContent(
-      'Import one, and it will be offered here as a type',
+      'Import one and it shows up here as a type',
     );
     // A workspace admin is sent to where they can import one.
     expect(
@@ -175,7 +175,7 @@ describe('Add provider without a provider type to choose', () => {
     renderCreate();
 
     const notice = screen.getByTestId('create-provider-profiles-error');
-    expect(notice).toHaveTextContent('Provider profiles could not be loaded');
+    expect(notice).toHaveTextContent("Couldn't load provider profiles");
     expect(notice).toHaveTextContent('OpenShell gateway is unreachable');
     // Not the other thing: nothing is known about which profiles there are.
     expect(

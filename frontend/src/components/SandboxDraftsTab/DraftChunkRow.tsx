@@ -114,7 +114,7 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
             onToggle,
           }}
         />
-        <Td dataLabel="Request">
+        <Td dataLabel="Proposal">
           <Stack>
             <StackItem data-testid={`chunk-headline-${chunk.id}`}>
               {/* "curl was blocked from pypi.org:443": who asked for what,
@@ -125,10 +125,10 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
                   {headline.program ? (
                     <strong>{headline.program}</strong>
                   ) : (
-                    'A program'
+                    'A binary'
                   )}
                   {chunk.status === 'approved'
-                    ? ' may reach '
+                    ? ' can reach '
                     : chunk.status === 'rejected'
                       ? ' stays blocked from '
                       : headline.wasBlocked
@@ -292,7 +292,7 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
                         data-testid="reject-reason-input"
                         value={rejectReason}
                         onChange={(_event, value) => onSetRejectReason(value)}
-                        placeholder="Optional reason — fed back to the in-sandbox agent"
+                        placeholder="Optional. The reason is sent back to the agent in the sandbox."
                         rows={2}
                       />
                     </StackItem>
@@ -317,7 +317,7 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
                         isDisabled={reject.isPending}
                         data-testid="confirm-reject-chunk"
                       >
-                        Confirm reject
+                        Reject proposal
                       </Button>{' '}
                       <Button
                         variant="link"
@@ -334,7 +334,7 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
                   <Alert
                     variant="danger"
                     isInline
-                    title="This proposal cannot be applied"
+                    title="This proposal can't be applied"
                   >
                     {chunk.applicationError}
                   </Alert>
@@ -358,7 +358,7 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
                       <Content component="small">
                         {change.programs.length > 0
                           ? `from ${change.programs.join(', ')}`
-                          : 'from no program, so nothing can use it'}
+                          : 'from no binaries, so nothing can connect'}
                       </Content>
                     </Content>
                   ))}
@@ -528,7 +528,7 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
               {chunk.proposedRule && (
                 <StackItem>
                   <ExpandableSection
-                    toggleText="The rule as JSON"
+                    toggleText="Rule as JSON"
                     isExpanded={isJsonOpen}
                     onToggle={(_event, open) => setJsonOpen(open)}
                     data-testid={`chunk-json-${chunk.id}`}

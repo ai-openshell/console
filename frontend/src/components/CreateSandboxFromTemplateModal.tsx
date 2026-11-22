@@ -195,7 +195,7 @@ const CreateSandboxFromTemplateModal: React.FC<
     >
       <ModalHeader
         title={`Create sandbox from "${templateName}"`}
-        description="The image, environment, and resources come from the template. Supply a security policy and any providers to attach, and optionally what the sandbox runs."
+        description="The template sets the image, environment and resources. You add providers, a policy and a command."
       />
       <ModalBody>
         <Form
@@ -205,7 +205,7 @@ const CreateSandboxFromTemplateModal: React.FC<
           }}
         >
           <FormGroup
-            label="Security policy"
+            label="Policy"
             isRequired
             fieldId="from-template-policy-template"
           >
@@ -232,7 +232,7 @@ const CreateSandboxFromTemplateModal: React.FC<
             )}
           </FormGroup>
           <ExpandableSection
-            toggleText="Customize policy (advanced)"
+            toggleText="Edit policy file"
             isExpanded={isPolicyExpanded || Boolean(policyError)}
             onToggle={(_event, expanded) => setPolicyExpanded(expanded)}
             data-testid="from-template-policy-expand"
@@ -254,23 +254,35 @@ const CreateSandboxFromTemplateModal: React.FC<
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem>
-                    No providers in this workspace yet
+                    No providers in this workspace.
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
             ) : (
-              (providers.data ?? []).map((provider) => (
-                <Checkbox
-                  key={provider.metadata.name}
-                  id={`from-template-provider-${provider.metadata.name}`}
-                  data-testid={`from-template-provider-${provider.metadata.name}`}
-                  label={`${provider.metadata.name} (${provider.type})`}
-                  isChecked={selectedProviders.includes(provider.metadata.name)}
-                  onChange={(_event, checked) =>
-                    toggleProvider(provider.metadata.name, checked)
-                  }
-                />
-              ))
+              <>
+                {(providers.data ?? []).map((provider) => (
+                  <Checkbox
+                    key={provider.metadata.name}
+                    id={`from-template-provider-${provider.metadata.name}`}
+                    data-testid={`from-template-provider-${provider.metadata.name}`}
+                    label={`${provider.metadata.name} (${provider.type})`}
+                    isChecked={selectedProviders.includes(
+                      provider.metadata.name,
+                    )}
+                    onChange={(_event, checked) =>
+                      toggleProvider(provider.metadata.name, checked)
+                    }
+                  />
+                ))}
+                <FormHelperText>
+                  <HelperText>
+                    <HelperTextItem>
+                      Optional. Each provider adds a credential and the
+                      endpoints it&apos;s for.
+                    </HelperTextItem>
+                  </HelperText>
+                </FormHelperText>
+              </>
             )}
           </FormGroup>
           {/* Optional fields, folded away as in the Create sandbox form.
@@ -315,8 +327,8 @@ const CreateSandboxFromTemplateModal: React.FC<
                       variant={labels === null ? 'error' : 'default'}
                     >
                       {labels === null
-                        ? 'Labels must be comma-separated key=value pairs'
-                        : 'Optional comma-separated key=value pairs, used for filtering'}
+                        ? 'Enter comma-separated key=value pairs.'
+                        : 'Optional. Comma-separated key=value pairs, used to filter the sandbox list.'}
                     </HelperTextItem>
                   </HelperText>
                 </FormHelperText>
@@ -349,7 +361,7 @@ const CreateSandboxFromTemplateModal: React.FC<
                       data-testid="from-template-annotations-help"
                     >
                       {annotationsError ??
-                        'Metadata kept with the sandbox. Unlike labels, annotations cannot be filtered on.'}
+                        "Free-form metadata. Unlike labels, you can't filter by annotations."}
                     </HelperTextItem>
                   </HelperText>
                 </FormHelperText>
@@ -362,7 +374,11 @@ const CreateSandboxFromTemplateModal: React.FC<
             </FormSection>
           </ExpandableSection>
           {createFromTemplate.isError && (
-            <Alert variant="danger" isInline title="Create failed">
+            <Alert
+              variant="danger"
+              isInline
+              title="Couldn't create the sandbox"
+            >
               {(createFromTemplate.error as Error).message}
             </Alert>
           )}

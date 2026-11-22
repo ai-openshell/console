@@ -20,18 +20,18 @@ export const KNOWN_SETTINGS: Record<string, KnownSetting> = {
   },
   ocsf_schema_version: {
     description:
-      'The OCSF schema version the JSON records are downgraded to, for a consumer that reads an older schema.',
+      'Downgrades the OCSF JSON records to this schema version, for consumers that read an older schema.',
     unsetMeans: 'no downgrade',
     allowedValues: ['1.1', '1.3'],
   },
   agent_policy_proposals_enabled: {
     description:
-      'Lets the agent in a sandbox propose policy changes itself, through the policy_advisor skill and the policy.local API. Proposals made from denied connections do not depend on it.',
+      "Lets the agent in a sandbox propose policy changes itself, through the policy_advisor skill and the policy.local API. Proposals from denied connections don't need it.",
     unsetMeans: 'false: only denied connections make proposals',
   },
   proposal_approval_mode: {
     description:
-      'auto approves a proposal the prover finds no risk in; anything with a finding still waits for a person. manual sends every proposal to review.',
+      'auto approves a proposal the prover finds no risk in; one with a finding still waits for a person. manual sends every proposal to review.',
     unsetMeans: 'manual',
     allowedValues: ['manual', 'auto'],
   },

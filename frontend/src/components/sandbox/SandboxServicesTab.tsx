@@ -101,7 +101,7 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load services"
+        title="Couldn't load services"
         actionLinks={
           <Button variant="link" onClick={() => services.refetch()}>
             Retry
@@ -119,7 +119,7 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
     <>
       {refreshFailed && (
         <RefreshErrorAlert
-          title="The services could not be refreshed"
+          title="Couldn't refresh services"
           error={services.error}
           onRetry={() => services.refetch()}
           className="pf-v6-u-mb-md"
@@ -139,7 +139,15 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
         </ToolbarContent>
       </Toolbar>
       {(expose.isError || remove.isError) && (
-        <Alert variant="danger" isInline title="Service operation failed">
+        <Alert
+          variant="danger"
+          isInline
+          title={
+            expose.isError
+              ? "Couldn't expose the service"
+              : "Couldn't delete the service"
+          }
+        >
           {((expose.error || remove.error) as Error).message}
         </Alert>
       )}
@@ -214,9 +222,8 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem>
-                    A lowercase DNS label of at most 19 characters. Leave it
-                    empty for the sandbox&apos;s unnamed service, of which it
-                    can have one.
+                    Optional. A lowercase DNS label, up to 19 characters. Leave
+                    empty for the sandbox&apos;s one unnamed service.
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -244,7 +251,7 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
             <Alert
               variant="danger"
               isInline
-              title="Failed to expose service"
+              title="Couldn't expose the service"
               className="pf-v6-u-mt-md"
             >
               {(expose.error as Error).message}

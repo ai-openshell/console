@@ -26,6 +26,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { getApiBasePath } from '../../api/client';
 import { useTheme } from '../../app/theme';
 import type { Theme } from '../../app/theme';
+import FieldHelp from '../FieldHelp';
 import KeyValueEditor from '../KeyValueEditor';
 import { isUnsplitCommand, parseCommand } from '../../utils/sandboxOptions';
 import {
@@ -263,7 +264,17 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
               startSession();
             }}
           >
-            <FormGroup label="Command" fieldId="terminal-command">
+            <FormGroup
+              label="Command"
+              labelHelp={
+                <FieldHelp label="Command">
+                  What the session runs, like the command of{' '}
+                  <code>openshell sandbox exec</code>. It isn&apos;t parsed by a
+                  shell. In an image without bash, use /bin/sh.
+                </FieldHelp>
+              }
+              fieldId="terminal-command"
+            >
               <TextArea
                 id="terminal-command"
                 data-testid="terminal-command-input"
@@ -283,14 +294,13 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
                       variant="warning"
                       data-testid="terminal-command-unsplit"
                     >
-                      This is sent as one argument. Put each argument on its own
-                      line; no shell splits the command.
+                      This is one argument with spaces in it. Put each argument
+                      on its own line.
                     </HelperTextItem>
                   ) : (
                     <HelperTextItem>
-                      What the session runs, one argument per line, like the
-                      command of <code>openshell sandbox exec</code>. Leave
-                      empty for /bin/bash; use /bin/sh in an image without bash.
+                      Optional. One argument per line; leave empty to run
+                      /bin/bash.
                     </HelperTextItem>
                   )}
                 </HelperText>
@@ -329,7 +339,7 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
                     data-testid="terminal-env-help"
                   >
                     {optionsError ??
-                      'For this session only. Not for API keys or tokens: attach a provider to the sandbox instead.'}
+                      'Optional. For this session only. For API keys and tokens, attach a provider instead.'}
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -339,7 +349,7 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
                 id="terminal-no-login-shell"
                 data-testid="terminal-no-login-shell"
                 label="Skip shell startup files"
-                description="Runs the command without sourcing the login and profile files. By default they are sourced, so tool environments such as a Python virtualenv are available."
+                description="Runs the command without sourcing the login and profile files, which make tool environments such as a Python virtualenv available."
                 isChecked={options.noLoginShell}
                 onChange={(_event, checked) =>
                   setOptions({ ...options, noLoginShell: checked })
@@ -388,8 +398,8 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
               </Button>
             }
           >
-            The connection closed without the session saying how it ended. What
-            was running in it may have been stopped.
+            The connection closed before the session reported how it ended.
+            Whatever was running in it may have stopped.
           </Alert>
         </StackItem>
       )}

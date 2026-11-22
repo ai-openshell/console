@@ -63,7 +63,7 @@ const WorkspaceProposals: React.FC<WorkspaceProposalsProps> = ({
       <Alert
         variant="danger"
         isInline
-        title="The proposals could not be loaded"
+        title="Couldn't load the proposals"
         data-testid="workspace-proposals-error"
       />
     );
@@ -74,14 +74,14 @@ const WorkspaceProposals: React.FC<WorkspaceProposalsProps> = ({
     return (
       <EmptyState
         headingLevel="h2"
-        titleText="Nothing is waiting"
+        titleText="No pending proposals"
         icon={CheckCircleIcon}
         data-testid="workspace-proposals-empty"
       >
         <EmptyStateBody>
-          When a program in a sandbox of {workspace} tries to reach a host its
-          policy does not allow, the request is blocked and shows up here, to
-          allow or reject.
+          When a binary in a sandbox of {workspace} is blocked from an endpoint
+          its policy doesn&apos;t allow, a proposal shows up here to allow or
+          reject.
         </EmptyStateBody>
       </EmptyState>
     );
@@ -120,7 +120,7 @@ const WorkspaceProposals: React.FC<WorkspaceProposalsProps> = ({
                   </Link>{' '}
                   {entry.unavailable ? (
                     <Label isCompact color="grey">
-                      could not be read
+                      couldn&apos;t load
                     </Label>
                   ) : (
                     <Label isCompact color="blue">

@@ -372,7 +372,7 @@ describe('SandboxListPage list', () => {
       // The filter is still there to be corrected, with what was typed.
       expect(selectorInput()).toHaveValue('team');
       expect(
-        screen.queryByText('Failed to load sandboxes'),
+        screen.queryByText("Couldn't load sandboxes"),
       ).not.toBeInTheDocument();
       expect(
         screen.queryByText('No sandboxes match this filter.'),

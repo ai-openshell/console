@@ -152,7 +152,7 @@ describe('CreateSandboxFromTemplateModal', () => {
     // Otherwise the form is blocked from a field nobody can see.
     expect(screen.getByTestId('from-template-labels-input')).toBeVisible();
     expect(
-      screen.getByText('Labels must be comma-separated key=value pairs'),
+      screen.getByText('Enter comma-separated key=value pairs.'),
     ).toBeInTheDocument();
     expect(screen.getByTestId('create-from-template-submit')).toBeDisabled();
     submit();

@@ -167,7 +167,7 @@ describe('CreateTemplateModal', () => {
     type('template-driver-config-input', '"kubernetes"');
 
     expect(screen.getByTestId('template-driver-config-help')).toHaveTextContent(
-      'Driver config must be a JSON object keyed by driver name',
+      'Enter a JSON object keyed by compute driver name',
     );
     expect(screen.getByTestId('create-template-submit')).toBeDisabled();
   });

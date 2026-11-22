@@ -68,7 +68,7 @@ const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem variant="error">
-                    Name does not match
+                    That doesn&apos;t match
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -79,7 +79,7 @@ const ConfirmDeleteModal: React.FC<ConfirmDeleteModalProps> = ({
           <Alert
             variant="danger"
             isInline
-            title={variant === 'remove' ? 'Remove failed' : 'Delete failed'}
+            title={variant === 'remove' ? "Couldn't remove" : "Couldn't delete"}
             className="pf-v6-u-mt-md"
           >
             {error}

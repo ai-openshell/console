@@ -46,8 +46,8 @@ const AllowTracker: React.FC<AllowTrackerProps> = ({
         actionClose={close}
         data-testid="allow-tracker-loaded"
       >
-        The sandbox loaded revision {change.version} of its policy. Run the
-        command again: nothing needs a restart.
+        The sandbox loaded policy revision {change.version}. Run the command
+        again; no restart needed.
       </Alert>
     );
   }
@@ -56,11 +56,11 @@ const AllowTracker: React.FC<AllowTrackerProps> = ({
       <Alert
         variant="danger"
         isInline
-        title={`The sandbox could not load revision ${change.version}`}
+        title={`The sandbox couldn't load revision ${change.version}`}
         actionClose={close}
         data-testid="allow-tracker-failed"
       >
-        {revision.loadError || 'It gave no reason.'} It is still enforcing
+        {revision.loadError || 'It gave no reason.'} It&apos;s still enforcing
         revision {activeVersion || '-'}, so {change.what} is still blocked.
       </Alert>
     );
@@ -71,13 +71,13 @@ const AllowTracker: React.FC<AllowTrackerProps> = ({
       <Alert
         variant="warning"
         isInline
-        title={`Revision ${change.version} is not loaded yet`}
+        title={`Revision ${change.version} isn't loaded yet`}
         actionClose={close}
         data-testid="allow-tracker-slow"
       >
-        The approval is saved, but the sandbox has not picked it up in a minute.
-        A stopped sandbox loads it when it starts. The Policy tab shows where it
-        stands.
+        The approval is saved, but the sandbox hasn&apos;t loaded it after a
+        minute. A stopped sandbox loads it when it starts. Check the Policy tab
+        for its status.
       </Alert>
     );
   }
@@ -90,8 +90,8 @@ const AllowTracker: React.FC<AllowTrackerProps> = ({
       actionClose={close}
       data-testid="allow-tracker-pending"
     >
-      Approved as revision {change.version} of the policy. Waiting for the
-      sandbox to load it, which usually takes a few seconds.
+      Approved as policy revision {change.version}. Waiting for the sandbox to
+      load it, usually a few seconds.
     </Alert>
   );
 };

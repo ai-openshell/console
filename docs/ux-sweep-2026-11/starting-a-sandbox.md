@@ -332,13 +332,30 @@ It also drops the constructions that read like commentary ("an image of
 one's own", "are the template's") for the usual ones ("A custom image",
 "set by the template").
 
-Not covered: the rest of the app still says programs and hosts (the
-sandbox's Policy and Proposals tabs, the custom endpoint form, the provider
-pages), so the two vocabularies now meet at the wizard's edge. The fields
-the wizard shares with other screens changed with it: the endpoint form in
-the Add endpoint dialog, and the command, services and approval fields in
-Create sandbox from template. The strings are still inline in the
-components, not in the text catalog.
+The same day the rules were carried through the rest of the app: providers
+and profiles, policy and proposals, the sandbox pages and templates, and the
+shell and platform pages. Helper texts over 120 characters went from 23 to 5,
+and over 200 from 9 to 1.
+
+Three statements were corrected, not reworded. The Add endpoint dialog said
+to leave Binaries empty "to allow any process", and the rules table and the
+request-rule dialog said "any binary" for a rule that names none. Upstream's
+documentation at 0.1.9 says an empty `binaries` list "matches no binary and
+allows nothing", which is also what was measured on 0.1.6. They now say so.
+
+Left as they were:
+
+- A sandbox's banner and list still say "N rules proposed" and "pending
+  rules", the TUI's words, where the tab says Proposals.
+- A proposal is allowed from its row and approved in bulk: Allow and Approve
+  are still mixed.
+- "Chunk" is still a visible word in a proposal's history and details.
+- Messages that mirror the CLI's or upstream's parser stay in their words
+  (policy and profile file diagnostics, deletion outcomes, failure causes).
+- The role is "Standard user" in the header and "User" in Add member.
+- The strings are still inline in the components, not in the text catalog.
+- One conditional changed with the text: the line under Type in Add provider
+  now always shows, so that what a profile is, is always said there.
 
 Different from the recommendation, or not done:
 

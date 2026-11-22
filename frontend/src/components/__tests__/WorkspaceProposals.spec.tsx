@@ -63,7 +63,7 @@ describe('WorkspaceProposals', () => {
   it('says nothing is waiting, and what would be', () => {
     renderQueue();
     expect(screen.getByTestId('workspace-proposals-empty')).toHaveTextContent(
-      'Nothing is waiting',
+      'No pending proposals',
     );
     expect(mockUseSummary).toHaveBeenCalledWith('team-a', true);
   });
@@ -121,7 +121,7 @@ describe('WorkspaceProposals', () => {
       'workspace-proposals-broken',
     ]);
     expect(screen.getByTestId('workspace-proposals-broken')).toHaveTextContent(
-      'could not be read',
+      "couldn't load",
     );
     expect(screen.queryByTestId('drafts-of-broken')).not.toBeInTheDocument();
   });

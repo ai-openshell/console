@@ -70,7 +70,7 @@ export default {
       title: 'This dashboard does not support this gateway version',
       // {{line}} is the gateway release line as major.minor, so "{{line}}.x"
       // reads "0.1.x": every release whose version starts with those numbers.
-      body: 'This dashboard is built for OpenShell gateway {{line}}.x. This gateway reports {{version}}. Pages might fail to load or show errors that do not explain the cause. Use a gateway {{line}}.x release, or a dashboard release built for gateway {{version}}.',
+      body: "This dashboard is built for OpenShell gateway {{line}}.x. This gateway reports {{version}}. Pages might fail to load or show errors that don't explain the cause. Use a gateway {{line}}.x release, or a dashboard release built for gateway {{version}}.",
     },
   },
   // What the gateway's own health check says, shown in the masthead.
@@ -94,8 +94,8 @@ export default {
     pollingFailed:
       'Automatic log updates stopped after an error. Press Retry to resume.',
     retryStream: 'Retry stream',
-    loadErrorTitle: 'Failed to load logs',
-    refreshErrorTitle: 'The logs could not be refreshed',
+    loadErrorTitle: "Couldn't load logs",
+    refreshErrorTitle: "Couldn't refresh the logs",
   },
   actions: {
     retry: 'Retry',
@@ -119,6 +119,6 @@ export default {
   providerProfiles: {
     title: 'Provider profiles',
     description:
-      'Platform-scoped profiles for connecting sandboxes to external services, such as LLM inference backends, code repositories, or enterprise APIs. Every workspace can create providers from them and attach those providers to its sandboxes; a profile a workspace keeps itself with the same ID takes precedence there.',
+      "Platform provider profiles, for connecting sandboxes to external services such as LLM inference backends, code repositories or enterprise APIs. Every workspace can create providers from them and attach those to its sandboxes. A workspace's own profile with the same ID takes precedence there.",
   },
 } as const;

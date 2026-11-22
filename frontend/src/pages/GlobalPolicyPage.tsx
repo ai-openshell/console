@@ -96,7 +96,7 @@ const GlobalPolicyPage: React.FC = () => {
       <PageSection>
         <Alert
           variant="danger"
-          title="Failed to load global policy"
+          title="Couldn't load the global policy"
           actionLinks={
             <Button variant="link" onClick={() => globalPolicy.refetch()}>
               Retry
@@ -148,17 +148,17 @@ const GlobalPolicyPage: React.FC = () => {
           Global policy
         </Title>
         <Content component="p">
-          A global policy replaces the policy of every sandbox on the gateway
-          while it is set. It is not merged with them and not a limit on them:
-          each sandbox enforces exactly the global policy, so the endpoints its
-          providers add and the proposals approved for it stop applying until
-          the global policy is deleted.
+          While set, a global policy replaces the policy of every sandbox on the
+          gateway. It isn&apos;t merged with them or added as a limit: each
+          sandbox enforces exactly the global policy, so its providers&apos;
+          endpoints and approved proposals stop applying until the global policy
+          is deleted.
         </Content>
       </PageSection>
       <PageSection>
         {refreshFailed && (
           <RefreshErrorAlert
-            title="The global policy could not be refreshed"
+            title="Couldn't refresh the global policy"
             error={globalPolicy.error}
             onRetry={() => globalPolicy.refetch()}
             className="pf-v6-u-mb-md"
@@ -173,9 +173,9 @@ const GlobalPolicyPage: React.FC = () => {
             data-testid="global-policy-in-force"
             className="pf-v6-u-mb-md"
           >
-            Every sandbox on this gateway enforces it in place of its own
-            policy, and sandbox policies cannot be changed or proposals approved
-            until it is deleted.
+            Every sandbox on this gateway enforces it instead of its own policy.
+            Sandbox policies can&apos;t be changed, and proposals can&apos;t be
+            approved, until it&apos;s deleted.
           </Alert>
         ) : (
           <Alert
@@ -185,9 +185,9 @@ const GlobalPolicyPage: React.FC = () => {
             data-testid="global-policy-not-in-force"
             className="pf-v6-u-mb-md"
           >
-            Sandboxes are governed by their own policies.
+            Each sandbox enforces its own policy.
             {revisions.length > 0 &&
-              ' The revisions below are the history of global policies that were set and later deleted.'}
+              ' The revisions below are global policies that were set and later deleted.'}
           </Alert>
         )}
         <Toolbar aria-label="Policy actions">
@@ -241,7 +241,7 @@ const GlobalPolicyPage: React.FC = () => {
       </PageSection>
       <ConfirmDeleteModal
         title="Delete global policy?"
-        body="Deleting the global policy restores sandbox-level policy control. Each sandbox will be governed by its own policy again, with its providers' endpoints and approved proposals."
+        body="Each sandbox goes back to enforcing its own policy, with its providers' endpoints and approved proposals."
         isOpen={isDeleteOpen}
         isDeleting={deleteGlobalPolicy.isPending}
         error={
@@ -263,11 +263,11 @@ const GlobalPolicyPage: React.FC = () => {
         variant="large"
         isOpen={isEditOpen}
         onClose={() => setEditOpen(false)}
-        aria-label="Set global policy"
+        aria-label={inForce ? 'Update global policy' : 'Set global policy'}
       >
         <ModalHeader
-          title="Set global policy"
-          description="Applies to every sandbox immediately, in place of its own policy. Providers' endpoints and approved proposals stop applying while it is set: include what your agents need."
+          title={inForce ? 'Update global policy' : 'Set global policy'}
+          description="Applies to every sandbox immediately, instead of its own policy. Providers' endpoints and approved proposals stop applying while it's set, so include what your agents need."
         />
         <ModalBody>
           {isSeedTemplate && (
@@ -283,13 +283,13 @@ const GlobalPolicyPage: React.FC = () => {
               className="pf-v6-u-mb-sm"
             >
               {inForce
-                ? 'The policy in force could not be read, so the editor could not start from it. Applying this document replaces it.'
-                : 'There is no earlier global policy to start from. Edit it, paste a policy, or load one from a file.'}
+                ? "The policy in force couldn't be read, so the editor starts from a template instead. Applying this document replaces the policy in force."
+                : "There's no earlier global policy to start from. Edit this one, paste a policy or load a file."}
             </Alert>
           )}
           <Content component="small" className="pf-v6-u-mb-sm">
-            Edit the document, paste one, or load one from a .yaml, .yml or
-            .json file (`openshell policy set --global --policy`).
+            Edit, paste or load a .yaml, .yml or .json file (`openshell policy
+            set --global --policy`).
           </Content>
           <PolicyDocumentInput
             text={policyText}
@@ -302,7 +302,7 @@ const GlobalPolicyPage: React.FC = () => {
             <Alert
               variant="danger"
               isInline
-              title="This document cannot be applied"
+              title="This document can't be applied"
               className="pf-v6-u-mt-sm"
               data-testid="global-policy-document-error"
             >
@@ -318,7 +318,11 @@ const GlobalPolicyPage: React.FC = () => {
             </Alert>
           )}
           {setGlobalPolicy.isError && (
-            <Alert variant="danger" isInline title="Update failed">
+            <Alert
+              variant="danger"
+              isInline
+              title="Couldn't set the global policy"
+            >
               {(setGlobalPolicy.error as Error).message}
             </Alert>
           )}

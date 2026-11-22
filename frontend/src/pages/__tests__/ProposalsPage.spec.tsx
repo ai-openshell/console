@@ -168,7 +168,7 @@ describe('ProposalsPage', () => {
       'unknown',
     ]);
     expect(screen.getByTestId('proposals-unavailable')).toHaveTextContent(
-      'The proposals of one sandbox could not be read',
+      "Couldn't load the proposals of one sandbox",
     );
   });
 
@@ -195,12 +195,12 @@ describe('ProposalsPage', () => {
 
     expect(screen.getAllByTestId('proposals-unavailable')).toHaveLength(1);
     expect(screen.getByTestId('proposals-unavailable')).toHaveTextContent(
-      'The proposals of 2 sandboxes could not be read',
+      "Couldn't load the proposals of 2 sandboxes",
     );
     expect(rows().map((cells) => cells[0])).toEqual([
       '3',
-      'Could not be read',
-      'Could not be read',
+      "Couldn't load",
+      "Couldn't load",
     ]);
   });
 
@@ -261,7 +261,7 @@ describe('ProposalsPage', () => {
     );
     renderPage();
 
-    expect(rows()).toEqual([['Could not be read', '-', 'orphan', '-', '-']]);
+    expect(rows()).toEqual([["Couldn't load", '-', 'orphan', '-', '-']]);
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
@@ -279,9 +279,7 @@ describe('ProposalsPage', () => {
     );
     renderPage();
 
-    expect(rows()).toEqual([
-      ['Could not be read', 'team-a', 'agent', '-', '-'],
-    ]);
+    expect(rows()).toEqual([["Couldn't load", 'team-a', 'agent', '-', '-']]);
   });
 
   // Approving binds a chunk to the review token of the read it came from, so
@@ -318,7 +316,7 @@ describe('ProposalsPage', () => {
     renderPage();
 
     expect(screen.getByTestId('proposals-partial')).toHaveTextContent(
-      'A workspace could not be read',
+      "Couldn't load a workspace",
     );
     expect(screen.getByTestId('proposals-partial')).toHaveTextContent('team-b');
     expect(rows()).toHaveLength(1);
@@ -332,14 +330,14 @@ describe('ProposalsPage', () => {
     renderPage();
 
     expect(screen.getByTestId('proposals-partial')).toHaveTextContent(
-      '2 workspaces could not be read',
+      "Couldn't load 2 workspaces",
     );
     expect(screen.getByTestId('proposals-partial')).toHaveTextContent(
       'team-a, team-b',
     );
     // Not "none you can see": two of them were not seen.
     expect(screen.getByTestId('proposals-empty')).toHaveTextContent(
-      'No sandbox in the workspaces that could be read has a policy rule waiting for a decision.',
+      'No sandbox in the workspaces that loaded has a policy rule waiting for a decision.',
     );
   });
 

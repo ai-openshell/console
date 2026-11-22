@@ -322,7 +322,7 @@ describe('AllSandboxesPage', () => {
     renderPage();
 
     const alert = screen.getByTestId('all-sandboxes-error');
-    expect(alert).toHaveTextContent('Failed to load sandboxes');
+    expect(alert).toHaveTextContent("Couldn't load sandboxes");
     expect(alert).toHaveTextContent("role 'openshell-admin' required");
     expect(screen.queryByTestId('all-sandboxes-table')).not.toBeInTheDocument();
   });

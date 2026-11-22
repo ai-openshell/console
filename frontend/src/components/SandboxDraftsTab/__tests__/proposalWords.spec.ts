@@ -67,7 +67,7 @@ describe('allowSentence', () => {
         ...pypi,
         proposedRule: { ...pypi.proposedRule, binaries: [] },
       }),
-    ).toMatch(/lets nothing through/);
+    ).toMatch(/lets nothing connect/);
   });
 });
 
@@ -104,7 +104,7 @@ describe('proposalChanges', () => {
       ['removes', 'dropped'],
     ]);
     expect(changes[1].endpoints).toEqual([
-      'pypi.org:443, any traffic (not inspected)',
+      'pypi.org:443, any TCP traffic (not inspected)',
     ]);
   });
 

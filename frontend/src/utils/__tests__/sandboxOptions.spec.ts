@@ -124,7 +124,7 @@ describe('parseServiceExposures', () => {
     'refuses %p as a port',
     (port) => {
       expect(parseServiceExposures([{ service: 'web', port }]).error).toBe(
-        'Port must be a whole number from 1 to 65535',
+        'Enter a port number from 1 to 65535',
       );
     },
   );
@@ -164,7 +164,7 @@ describe('parseDriverConfig', () => {
     'refuses %s, which is JSON but not an object',
     (text) => {
       expect(parseDriverConfig(text).error).toBe(
-        'Driver config must be a JSON object keyed by driver name',
+        'Enter a JSON object keyed by compute driver name',
       );
     },
   );

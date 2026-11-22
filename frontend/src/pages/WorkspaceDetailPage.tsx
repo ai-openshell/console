@@ -52,17 +52,17 @@ const SECTIONS: Record<WorkspaceSection, { title: string; intro: string }> = {
   sandboxes: {
     title: 'Sandboxes',
     intro:
-      'Secure environments for agents and tools, each reaching only what it is allowed.',
+      "Secure environments for agents and tools. Each reaches only what it's allowed to.",
   },
   providers: {
     title: 'Providers',
     intro:
-      'The credentials sandboxes use to reach models and services, and the profiles they are made from.',
+      "The credentials sandboxes use to reach models and services, and the provider profiles they're created from.",
   },
   proposals: {
     title: 'Proposals',
     intro:
-      'Requests the sandboxes had blocked, waiting to be allowed or rejected.',
+      'Policy changes sandboxes asked for when something was blocked, waiting to be approved or rejected.',
   },
   templates: {
     title: 'Templates',
@@ -75,7 +75,7 @@ const SECTIONS: Record<WorkspaceSection, { title: string; intro: string }> = {
   },
   members: {
     title: 'Members',
-    intro: 'Who may use this workspace, and as what.',
+    intro: 'Who can use this workspace, and in which role.',
   },
 };
 
@@ -160,9 +160,9 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
           data-testid="workspace-not-member"
         >
           <Content component="p">
-            A platform admin adds you on this workspace&apos;s Members tab, with
-            your subject ID. Copy it from the user menu (Copy my subject ID) and
-            send it to them.
+            Ask a platform admin to add you under Members in this workspace.
+            Send them your subject ID: copy it from the user menu (Copy my
+            subject ID).
           </Content>
           <Content component="small">
             The gateway said: {(workspaceQuery.error as Error).message}
@@ -176,7 +176,7 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
       <PageSection>
         <Alert
           variant="danger"
-          title={`Failed to load workspace ${workspace}`}
+          title={`Couldn't load workspace ${workspace}`}
           actionLinks={
             <Button variant="link" onClick={() => workspaceQuery.refetch()}>
               Retry
@@ -197,7 +197,7 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
       <PageSection>
         {refreshFailed && (
           <RefreshErrorAlert
-            title={`Workspace ${workspace} could not be refreshed`}
+            title={`Couldn't refresh workspace ${workspace}`}
             error={workspaceQuery.error}
             onRetry={() => workspaceQuery.refetch()}
             className="pf-v6-u-mb-md"

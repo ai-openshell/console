@@ -112,7 +112,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ workspace }) => {
     return (
       <Alert
         variant="danger"
-        title="Failed to load templates"
+        title="Couldn't load templates"
         actionLinks={
           <Button variant="link" onClick={() => templates.refetch()}>
             Retry
@@ -128,7 +128,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ workspace }) => {
 
   const refreshNote = refreshFailed && (
     <RefreshErrorAlert
-      title="The templates could not be refreshed"
+      title="Couldn't refresh templates"
       error={templates.error}
       onRetry={() => templates.refetch()}
       className="pf-v6-u-mb-md"
@@ -188,9 +188,9 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ workspace }) => {
   const emptyState = (
     <EmptyState variant="lg" titleText="No templates" icon={CubeIcon}>
       <EmptyStateBody>
-        Templates are reusable workload shapes (image, environment, resources).
-        Create one to spin up sandboxes — such as a claude, codex, or opencode
-        harness — with a single click.
+        A template is a saved image, environment and resources. Create one to
+        start sandboxes from the same setup, such as a claude, codex or opencode
+        harness.
       </EmptyStateBody>
       {isWorkspaceAdmin && (
         <EmptyStateFooter>

@@ -192,7 +192,7 @@ describe('AllWorkspacesPage', () => {
     renderPage();
 
     const alert = screen.getByTestId('all-providers-error');
-    expect(alert).toHaveTextContent('Failed to load providers');
+    expect(alert).toHaveTextContent("Couldn't load providers");
     expect(alert).toHaveTextContent("role 'openshell-admin' required");
     expect(screen.queryByTestId('all-providers-table')).not.toBeInTheDocument();
     openTab(/Templates/);

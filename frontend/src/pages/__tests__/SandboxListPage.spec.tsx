@@ -140,7 +140,7 @@ describe('SandboxListPage', () => {
       refetch: jest.fn(),
     });
     renderPage();
-    expect(screen.getByText('Failed to load sandboxes')).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load sandboxes")).toBeInTheDocument();
     expect(screen.getByText('Gateway unreachable')).toBeInTheDocument();
     expect(screen.getByText('Retry')).toBeInTheDocument();
   });

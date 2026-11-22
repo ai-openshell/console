@@ -170,7 +170,7 @@ describe('GatewayOverviewPage', () => {
     });
     renderPage();
     expect(
-      screen.getByText('Cannot reach the OpenShell gateway'),
+      screen.getByText("Couldn't reach the OpenShell gateway"),
     ).toBeInTheDocument();
     expect(screen.getByText('Connection refused')).toBeInTheDocument();
     expect(screen.getByText('Retry')).toBeInTheDocument();
@@ -254,7 +254,7 @@ describe('GatewayOverviewPage', () => {
       '/workspaces',
     );
     expect(
-      started.getByText(/starts with a workspace called default/),
+      started.getByText(/starts with one called default/),
     ).toBeInTheDocument();
     expect(started.getByTestId('get-started-provider-link')).toHaveAttribute(
       'href',
@@ -341,7 +341,7 @@ describe('GatewayOverviewPage', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('gateway-attention-loading')).toHaveAttribute(
       'aria-label',
-      'Reading what needs attention',
+      'Loading what needs attention',
     );
   });
 
@@ -362,9 +362,9 @@ describe('GatewayOverviewPage', () => {
   // A refusal (403 for anybody but a platform admin) or an unavailable BFF
   // is never shown as nothing to do.
   it.each([
-    ['sandboxes', 'Sandboxes could not be read', '/sandboxes'],
-    ['providers', 'Providers could not be read', '/all-workspaces'],
-    ['proposals', 'Proposals could not be read', '/proposals'],
+    ['sandboxes', "Couldn't load sandboxes", '/sandboxes'],
+    ['providers', "Couldn't load providers", '/all-workspaces'],
+    ['proposals', "Couldn't load proposals", '/proposals'],
   ])('raises a row when the %s cannot be read', (list, text, href) => {
     healthy();
     if (list === 'sandboxes') {
@@ -388,7 +388,7 @@ describe('GatewayOverviewPage', () => {
       href,
     );
     expect(card.getByText('forbidden')).toBeInTheDocument();
-    expect(card.getByText('Not read')).toBeInTheDocument();
+    expect(card.getByText('Not loaded')).toBeInTheDocument();
   });
 
   it('raises a sandbox in error and a gateway with no providers', () => {
@@ -596,9 +596,7 @@ describe('GatewayOverviewPage', () => {
     const card = within(screen.getByTestId('gateway-attention'));
     const rows = card.getAllByRole('link');
     expect(rows[0]).toHaveTextContent('team-b/unread');
-    expect(
-      card.getByText(/Its proposal inbox could not be read/),
-    ).toBeInTheDocument();
+    expect(card.getByText(/Couldn't load its proposals/)).toBeInTheDocument();
     expect(card.getByTestId('proposals-team-b/unread-age')).toHaveTextContent(
       '-',
     );

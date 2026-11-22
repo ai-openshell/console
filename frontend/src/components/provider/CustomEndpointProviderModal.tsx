@@ -31,6 +31,7 @@ import {
   suggestedName,
   type CustomEndpointInput,
 } from '../../utils/customEndpoint';
+import FieldHelp from '../FieldHelp';
 import ListInput from '../ListInput';
 import { programInvalidReason } from '../policy/HostRuleForm';
 
@@ -83,7 +84,7 @@ const CustomEndpointProviderModal: React.FC<
   const nameError = !name
     ? undefined
     : !NAME_PATTERN.test(name)
-      ? 'Lowercase letters, digits and hyphens, starting and ending with a letter or digit.'
+      ? 'Use lowercase letters, digits and hyphens. Start and end with a letter or digit.'
       : taken
         ? `This workspace already has a provider or a profile called ${name}.`
         : undefined;
@@ -132,7 +133,7 @@ const CustomEndpointProviderModal: React.FC<
                 : diagnostic.message,
             )
             .join('; ');
-          throw new Error(why || 'The gateway did not take the profile.');
+          throw new Error(why || 'The gateway refused the profile.');
         }
         setImportedProfile(name);
       }
@@ -156,11 +157,11 @@ const CustomEndpointProviderModal: React.FC<
       variant="medium"
       isOpen={isOpen}
       onClose={isSaving ? undefined : close}
-      aria-label="Add a provider for a custom endpoint"
+      aria-label="Add provider for a custom endpoint"
     >
       <ModalHeader
-        title="Add a provider for a custom endpoint"
-        description="For an HTTP service no provider profile describes, such as a model API you host. Its profile is written from the URL. The key is sent as a bearer token, to this host only."
+        title="Add provider for a custom endpoint"
+        description="For an HTTP service with no provider profile, such as a model API you host. This writes the profile from the URL and sends the key as a bearer token, to this host only."
       />
       <ModalBody>
         <Form
@@ -182,7 +183,7 @@ const CustomEndpointProviderModal: React.FC<
               <HelperText>
                 <HelperTextItem variant={urlError ? 'error' : 'default'}>
                   {urlError ??
-                    'Where the service is served, with its path. The sandbox may reach this host and port, and nothing else, with the key.'}
+                    "The service's URL, with its path. A sandbox can use the key with this host and port only."}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -199,9 +200,9 @@ const CustomEndpointProviderModal: React.FC<
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  Stored by the gateway. A sandbox holds a placeholder in{' '}
-                  <code>{name ? keyEnvVar(name) : '…_API_KEY'}</code>, which the
-                  gateway&apos;s proxy swaps for the key on the way out.
+                  Stored by the gateway. A sandbox gets a placeholder in{' '}
+                  <code>{name ? keyEnvVar(name) : '…_API_KEY'}</code>, and the
+                  gateway swaps in the key on outgoing requests.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -232,20 +233,28 @@ const CustomEndpointProviderModal: React.FC<
             <Checkbox
               id="own-service-model-api"
               data-testid="own-service-model-api"
-              label="It is an OpenAI-compatible model API"
-              description="With /models and /chat/completions under the URL. The profile is marked as one that serves inference."
+              label="OpenAI-compatible model API"
+              description="Serves /models and /chat/completions under the URL. Marks the profile as serving inference."
               isChecked={isModelApi}
               onChange={(_event, checked) => setModelApi(checked)}
             />
           </FormGroup>
           <FormGroup
-            label="Programs that may use it"
+            label="Binaries"
+            labelHelp={
+              <FieldHelp label="Binaries">
+                Only these binaries can reach the endpoint with the key. The
+                gateway matches the file that actually runs, not a symlink to
+                it. To find it, run{' '}
+                <code>readlink -f $(command -v python3)</code> in a sandbox.
+              </FieldHelp>
+            }
             fieldId="own-service-programs"
           >
             <ListInput
               id="own-service-programs"
               data-testid="own-service-programs"
-              aria-label="Programs that may use it"
+              aria-label="Binaries"
               values={programs}
               onChange={setPrograms}
               placeholder="/usr/local/bin/my-agent, then Enter"
@@ -264,10 +273,10 @@ const CustomEndpointProviderModal: React.FC<
                   data-testid="own-service-programs-help"
                 >
                   {programsInvalid
-                    ? 'Each program is a full path, starting with /.'
+                    ? 'Enter a full path, starting with /.'
                     : programs.length === 0
-                      ? 'With no program named, nothing in a sandbox can use this provider.'
-                      : 'Only these may reach the endpoint with the key, by the full path of the file that runs in the sandbox. Add the program that will call it, by its path in your image: in a sandbox, the command which prints it.'}
+                      ? 'With no binaries, nothing in a sandbox can use this provider.'
+                      : 'The programs allowed to use this provider, by full path. Add the one that will call the service.'}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -276,7 +285,7 @@ const CustomEndpointProviderModal: React.FC<
             <Alert
               variant="danger"
               isInline
-              title="The provider was not added"
+              title="Couldn't add the provider"
               data-testid="own-service-error"
             >
               {error}

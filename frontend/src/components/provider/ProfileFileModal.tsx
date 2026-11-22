@@ -237,8 +237,8 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
   };
 
   const title = isUpdate
-    ? `Update profile ${target.id} from a file`
-    : 'Import provider profiles';
+    ? `Update profile ${target.id} from file`
+    : 'Import profiles';
   const destination =
     scope === PLATFORM_PROFILE_SCOPE
       ? 'the platform scope, where every workspace sees them'
@@ -252,8 +252,8 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
           <StackItem>
             <Content component="p">
               {isUpdate
-                ? 'Choose the profile file to replace this profile with. Export the profile first and edit that file: the update replaces the whole profile, and the file has to carry the resource version it was exported at.'
-                : `Choose one or more profile files to import into ${destination}. The gateway checks them first, and nothing is imported unless all of them pass.`}
+                ? 'The update replaces the whole profile. Export the profile, edit that file and choose it here: the file must keep the resource version it was exported at.'
+                : `Choose profile files to import into ${destination}. The gateway checks them first and imports all of them or none.`}
             </Content>
           </StackItem>
           <StackItem>
@@ -339,7 +339,7 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title="The gateway could not check the profiles"
+                title="Couldn't check the profiles with the gateway"
               >
                 {(lint.error as Error).message}
               </Alert>
@@ -350,7 +350,11 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title={isUpdate ? 'Update failed' : 'Import failed'}
+                title={
+                  isUpdate
+                    ? "Couldn't update the profile"
+                    : "Couldn't import the profiles"
+                }
               >
                 {(write.error as Error).message}
               </Alert>
@@ -363,11 +367,11 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
                 isInline
                 title={
                   isUpdate
-                    ? 'The gateway did not update the profile'
-                    : 'The gateway did not import the profiles'
+                    ? 'The gateway refused the profile'
+                    : 'The gateway refused the profiles'
                 }
               >
-                Nothing was written. The diagnostics say why.
+                Nothing was written. See the diagnostics for why.
               </Alert>
             </StackItem>
           )}
