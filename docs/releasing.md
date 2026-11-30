@@ -136,6 +136,7 @@ publish.yml   started by a person, on main or release/X.Y
    │
    └── a vX.Y.Z tag is on this commit ──► tag-image ──► image :X.Y.Z, :X.Y  (same digest)
                                               └──► publish-chart ──► chart X.Y.Z
+                                                        └──► record-artifacts ──► notes name the image digest
 ```
 
 - **The image is built once.** `scripts/retag-image.sh` adds `latest`, `X.Y.Z` and `X.Y` later, by pointing the tag at the digest of `sha-<7>`, so a released image is byte for byte the one CI built for the commit that passed.
@@ -145,10 +146,11 @@ publish.yml   started by a person, on main or release/X.Y
 
 ## The release notes
 
-[`scripts/release/release-notes.mjs`](../scripts/release/release-notes.mjs) writes two parts; a dry run prints them as a real run would publish them:
+[`scripts/release/release-notes.mjs`](../scripts/release/release-notes.mjs) writes three parts; a dry run prints them as a real run would publish them:
 
 - **The changes**: the title of every commit since the previous release, as merged, oldest first. A commit whose type or scope is `ci` is left out. The previous release is the nearest one in the released commit's history, so the first release of a new line lists the changes since the last release of the line before. With no earlier release, a fixed sentence says so.
 - **Supported OpenShell gateways**, described below.
+- **Artifacts**: the image `quay.io/ai-openshell/console:X.Y.Z` and the chart `oci://quay.io/ai-openshell/charts/console` at version `X.Y.Z`, with a `helm install` line. The notes are written before the image is tagged, so the last job, `record-artifacts`, adds the image's digest to them afterwards ([`record-artifacts.mjs`](../scripts/release/record-artifacts.mjs)). It replaces only that section, and running it again changes nothing. To add the section to a release cut before it existed, run it by hand: `node scripts/release/record-artifacts.mjs --tag vX.Y.Z --digest "$(docker buildx imagetools inspect quay.io/ai-openshell/console:X.Y.Z --format '{{json .Manifest}}' | jq -r .digest)"` (`--dry-run` prints the notes and edits nothing).
 
 ## What every release declares
 
