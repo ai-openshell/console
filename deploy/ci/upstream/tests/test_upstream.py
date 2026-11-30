@@ -51,7 +51,7 @@ class ImageDigest(unittest.TestCase):
     def lookup(self, returncode=0, stdout="", stderr=""):
         done = subprocess.CompletedProcess(args=[], returncode=returncode, stdout=stdout, stderr=stderr)
         with mock.patch("subprocess.run", return_value=done) as run:
-            digest = upstream.Upstream().image_digest(upstream.GATEWAY_REPOSITORY, "0.1.4")
+            digest = upstream.Upstream().image_digest("ghcr.io/nvidia/openshell/gateway", "0.1.4")
         return digest, run
 
     def test_asks_the_registry_through_buildx_and_pulls_nothing(self):
@@ -73,12 +73,12 @@ class ImageDigest(unittest.TestCase):
     def test_a_missing_docker_binary_is_an_error(self):
         with mock.patch("subprocess.run", side_effect=OSError("docker: not found")):
             with self.assertRaises(upstream.UpstreamError):
-                upstream.Upstream().image_digest(upstream.GATEWAY_REPOSITORY, "0.1.4")
+                upstream.Upstream().image_digest("ghcr.io/nvidia/openshell/gateway", "0.1.4")
 
     def test_a_lookup_that_hangs_is_an_error(self):
         with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired(["docker"], 1)):
             with self.assertRaises(upstream.UpstreamError):
-                upstream.Upstream().image_digest(upstream.SUPERVISOR_REPOSITORY, "0.1.4")
+                upstream.Upstream().image_digest("ghcr.io/nvidia/openshell/supervisor", "0.1.4")
 
 
 class ReleaseTags(unittest.TestCase):
@@ -107,8 +107,18 @@ class ReleaseTags(unittest.TestCase):
         with mock.patch("subprocess.check_output", return_value="") as check_output:
             upstream.Upstream().sdk_tags()
         self.assertEqual(check_output.call_args[0][0], ["git", "ls-remote", "--tags", upstream.SDK_REPO])
-        self.assertEqual(upstream.GATEWAY_REPOSITORY, "nvidia/openshell/gateway")
-        self.assertEqual(upstream.SUPERVISOR_REPOSITORY, "nvidia/openshell/supervisor")
+
+    def test_images_are_looked_for_on_quay_first_then_on_the_frozen_ghcr(self):
+        # ai-openshell/console#152: releases from v0.1.10 are on Quay only;
+        # v0.1.9 and older are on GHCR only.
+        self.assertEqual(upstream.IMAGE_HOMES, ("quay.io/ai-openshell", "ghcr.io/nvidia/openshell"))
+        self.assertEqual((upstream.GATEWAY_IMAGE, upstream.SUPERVISOR_IMAGE), ("gateway", "supervisor"))
+
+    def test_the_whole_reference_is_asked_for(self):
+        done = subprocess.CompletedProcess(args=[], returncode=0, stdout=manifest(), stderr="")
+        with mock.patch("subprocess.run", return_value=done) as run:
+            upstream.Upstream().image_digest("quay.io/ai-openshell/gateway", "0.1.10")
+        self.assertEqual(run.call_args[0][0][4], "quay.io/ai-openshell/gateway:0.1.10")
 
 
 if __name__ == "__main__":

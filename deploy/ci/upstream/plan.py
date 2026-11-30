@@ -18,7 +18,7 @@ Nothing here opens a socket. The network is the Upstream object passed in.
 
 import pins
 import versions
-from upstream import GATEWAY_REPOSITORY, REGISTRY, SDK_MODULE, SDK_URL, SUPERVISOR_REPOSITORY
+from upstream import GATEWAY_IMAGE, IMAGE_HOMES, SDK_MODULE, SDK_URL, SUPERVISOR_IMAGE
 
 
 class PlanError(Exception):
@@ -26,14 +26,31 @@ class PlanError(Exception):
 
 
 def _images(upstream, version):
-    """(gateway ref, supervisor ref, what is missing)."""
-    refs = []
-    for name, repository in (("gateway", GATEWAY_REPOSITORY), ("supervisor", SUPERVISOR_REPOSITORY)):
-        digest = upstream.image_digest(repository, version)
-        if digest is None:
-            return None, None, "upstream has tagged v%s but has not published its %s image yet" % (version, name)
-        refs.append(pins.image_ref("%s/%s" % (REGISTRY, repository), version, digest))
-    return refs[0], refs[1], None
+    """(gateway ref, supervisor ref, what is missing).
+
+    The release is looked for in each of upstream's image homes, newest
+    first, and both images are pinned from the first home that has its
+    gateway: a release is published to one home whole, never split.
+    """
+    for home in IMAGE_HOMES:
+        gateway = upstream.image_digest("%s/%s" % (home, GATEWAY_IMAGE), version)
+        if gateway is None:
+            continue
+        supervisor = upstream.image_digest("%s/%s" % (home, SUPERVISOR_IMAGE), version)
+        if supervisor is None:
+            return None, None, "upstream has published v%s's gateway image to %s but not its supervisor image yet" % (
+                version,
+                home,
+            )
+        return (
+            pins.image_ref("%s/%s" % (home, GATEWAY_IMAGE), version, gateway),
+            pins.image_ref("%s/%s" % (home, SUPERVISOR_IMAGE), version, supervisor),
+            None,
+        )
+    return None, None, "upstream has tagged v%s but has not published its gateway image yet (looked in %s)" % (
+        version,
+        " and ".join(IMAGE_HOMES),
+    )
 
 
 def _sdk(upstream, version):

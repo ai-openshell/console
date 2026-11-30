@@ -7,7 +7,7 @@
 # (Docker-outside-of-Docker) through the mounted Docker socket.
 services:
   gateway:
-    image: ${OPENSHELL_GATEWAY_IMAGE:-ghcr.io/nvidia/openshell/gateway:latest}
+    image: ${OPENSHELL_GATEWAY_IMAGE:-quay.io/ai-openshell/gateway:latest}
     command: []
     user: "0"
     ports:

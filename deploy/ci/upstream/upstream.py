@@ -23,9 +23,16 @@ SDK_URL = "https://github.com/ai-openshell/sdk-go"
 # Where the SDK lived until then: a directory of the core repository. A
 # go.mod that still requires it is moved off it by the next pin move.
 LEGACY_SDK_MODULE = "github.com/NVIDIA/OpenShell/sdk/go"
-REGISTRY = "ghcr.io"
-GATEWAY_REPOSITORY = "nvidia/openshell/gateway"
-SUPERVISOR_REPOSITORY = "nvidia/openshell/supervisor"
+# Where upstream publishes a release's gateway and supervisor images, newest
+# home first. Since the move to ai-openshell/openshell, releases go to
+# quay.io/ai-openshell (v0.1.10 is the first stable release there).
+# ghcr.io/nvidia/openshell is frozen: it keeps v0.1.9 and older, and
+# v0.1.10-pre.1 to pre.3, and receives nothing newer. A release is looked up
+# in each home in turn and pinned from the first one that has it, so a
+# release from before the move still resolves to GHCR.
+IMAGE_HOMES = ("quay.io/ai-openshell", "ghcr.io/nvidia/openshell")
+GATEWAY_IMAGE = "gateway"
+SUPERVISOR_IMAGE = "supervisor"
 
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 # How buildx words the registry's 404, the same test scripts/retag-image.sh
@@ -84,13 +91,16 @@ class Upstream(object):
         return self._ls_remote_tags(SDK_REPO)
 
     def image_digest(self, repository, tag):
-        """'sha256:...' for repository:tag on ghcr.io, or None when the tag is not published.
+        """'sha256:...' for repository:tag, or None when the tag is not published.
+
+        repository is the whole name, registry included
+        (`quay.io/ai-openshell/gateway`).
 
         Asked of the registry through buildx, which answers with the digest of
         the multi-arch index: the one `docker pull repo@sha256:...` resolves on
         any runner. It talks to the registry only; nothing is pulled or run.
         """
-        reference = "%s/%s:%s" % (REGISTRY, repository, tag)
+        reference = "%s:%s" % (repository, tag)
         try:
             done = subprocess.run(
                 ["docker", "buildx", "imagetools", "inspect", reference, "--format", "{{json .Manifest}}"],
