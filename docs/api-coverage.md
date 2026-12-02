@@ -49,12 +49,14 @@ write the gateway's YAML or JSON by hand, and a quarter cannot be sent at all.
 
 ## The gaps, by how much they block a real task
 
-1. **The Create provider profile form cannot make a usable profile.** The
-   gateway refuses what the form builds whenever the profile has both a
-   credential and an endpoint, which is the reason to make a profile. Measured;
-   the detail is in [the next section](#the-provider-profile-form). Importing
-   a YAML or JSON file works, so the task is possible only for someone who can
-   write upstream's profile file by hand.
+1. **The Create provider profile form could not make a usable profile.** The
+   gateway refused what the form built whenever the profile had both a
+   credential and an endpoint, which is the reason to make a profile
+   (measured). PR 149, merged 2026-11-30, fixed that: each endpoint now picks
+   an inspected protocol with an access preset, or plain TCP with the
+   uninspected-credentials opt-out. What is still missing (the credential's
+   auth style, `binaries`, and a compat test of the form's own body) is in
+   [the next section](#the-provider-profile-form).
 2. **A sandbox's life after create is stop, start and delete.**
    - `SuspendSandbox` and `ResumeSandbox` (new in 0.1.6) have no route and no
      button. The SDK has both.
@@ -141,13 +143,11 @@ person exports it, edits the file and chooses it again.
 
 PR 139 (`b15816c`) fixed the form's layout. It added no field.
 
-This section describes `main`. PR 149, open on 2026-11-20, gives each endpoint
-a protocol, an access preset for REST and WebSocket, and the
-allow-uninspected checkbox for plain TCP, and sends whole endpoints. With it
-the first three rows of the second table below are answered. The credential's
-auth style, `binaries` and the compat probe are not in it. When it merges,
-update the ledger entries for `ProviderProfile.endpoints` and
-`ImportProviderProfiles`, and this section.
+PR 149 (`2a561ac`, merged 2026-11-30) gave each endpoint a protocol, an
+access preset for REST and WebSocket, and the allow-uninspected checkbox for
+plain TCP, and made the form send whole endpoints. It answered the first and
+third rows of the second table below. The credential's auth style, `binaries`
+and a compat probe of the form's own body are still to do.
 
 What the form can set, out of the profile's schema:
 
@@ -155,25 +155,27 @@ What the form can set, out of the profile's schema:
 |---|---|---|
 | `ProviderProfile` | `id`, `display_name`, `description`, `category`, `inference_capable` | `binaries`, `discovery`, `files`, `annotations` |
 | `ProviderProfileCredential` | `name`, `env_vars`, `required` | `description`, `auth_style`, `header_name`, `query_param`, `path_template`, `stable_placeholder`, `refresh` (strategy, token URL, scopes, material, additional outputs, refresh-before, max lifetime), `token_grant` (grant type, token endpoint, audience and overrides, scopes, subject token, cache TTL and the rest) |
-| `NetworkEndpoint` (each of `endpoints`) | `host`, `port` | `protocol`, `access`, `rules`, `deny_rules`, `tls`, `enforcement`, `allow_uninspected_credentials`, `ports`, `path`, `allowed_ips`, `allow_encoded_slash`, `websocket_credential_rewrite`, `request_body_credential_rewrite`, `persisted_queries`, `graphql_persisted_queries`, `graphql_max_body_bytes`, `json_rpc_max_body_bytes`, `mcp`, `credential_signing`, `signing_service`, `signing_region` |
+| `NetworkEndpoint` (each of `endpoints`) | `host`, `port`, `protocol` (REST, WebSocket, or none for plain TCP), `access` (a preset, for an inspected protocol), `allow_uninspected_credentials` (for plain TCP) | `rules`, `deny_rules`, `tls`, `enforcement`, `ports`, `path`, `allowed_ips`, `allow_encoded_slash`, `websocket_credential_rewrite`, `request_body_credential_rewrite`, `persisted_queries`, `graphql_persisted_queries`, `graphql_max_body_bytes`, `json_rpc_max_body_bytes`, `mcp`, `credential_signing`, `signing_service`, `signing_region` |
 
 The BFF is not the limit: it takes all of it (`networkEndpoints` as protojson,
 `backend/pkg/models/provider_profile.go:181`).
 
-Which of the missing fields make a profile unusable:
+Which of the missing fields made, or still make, a profile unusable:
 
 | Missing | What happens | How it is known |
 |---|---|---|
-| An endpoint's `protocol` with `access` or `rules`, or else `allow_uninspected_credentials` | A profile with a credential and an endpoint is refused: `credentialed endpoint 'api.example.com:443' uses L4-only; configure L7 inspection or explicitly set allow_uninspected_credentials: true`. The modal shows the diagnostic and has no input that answers it. The rule has been in the gateway since 0.1.0. | Measured: the form's body sent to `POST .../provider-profiles/lint` on gateway 0.1.6, 2026-11-20. Read at 0.1.9: `crates/openshell-providers/src/profiles.rs`, same rule |
+| An endpoint's `protocol` with `access` or `rules`, or else `allow_uninspected_credentials` | A profile with a credential and an endpoint is refused: `credentialed endpoint 'api.example.com:443' uses L4-only; configure L7 inspection or explicitly set allow_uninspected_credentials: true`. Until PR 149 the modal showed the diagnostic and had no input that answered it; now each endpoint picks an inspected protocol with an access preset, or plain TCP with the opt-out, and the form warns before sending one that would be refused. The rule has been in the gateway since 0.1.0. | Measured: the form's body sent to `POST .../provider-profiles/lint` on gateway 0.1.6, 2026-11-20. Read at 0.1.9: `crates/openshell-providers/src/profiles.rs`, same rule |
 | A way to require the port | The form lets the port stay empty and sends none; the gateway answers `invalid endpoint 'api.example.com:0'`. | Measured, as above |
-| `access` or `rules` once a protocol is named | The BFF's short endpoint form accepts `protocol`, but with it alone the gateway answers `protocol requires rules or access to define allowed traffic`. So adding a protocol select to the form would not be enough. | Measured, as above |
+| `access` or `rules` once a protocol is named | The BFF's short endpoint form accepts `protocol`, but with it alone the gateway answers `protocol requires rules or access to define allowed traffic`. So adding a protocol select to the form would not have been enough; PR 149 sends an access preset with every inspected protocol. | Measured, as above |
 | `auth_style` and `header_name` (or `query_param`, `path_template`) | Accepted. At run time the proxy then puts the secret in the `Authorization` header only. A service that reads `x-api-key`, a query parameter or a path segment never receives it. | Read: `docs/how-it-works/providers/profiles.mdx` at v0.1.9 |
 | Any endpoint (a credential-only profile, the one shape the form makes that the gateway accepts and that holds a secret) | Accepted, and "endpointless": the gateway withholds its static credentials from a sandbox until a policy endpoint names the provider in `credential_binding`, which the policy editors offer in the document only. | Read: same document |
 | `binaries` | Accepted. Upstream's documentation says a rule with an empty `binaries` list "matches no binary and allows nothing" (`docs/how-it-works/policies/network-rules.mdx` at v0.1.9), which is what the UX sweep measured on 0.1.6 for a policy rule. Not measured for a provider's own rule at 0.1.9. | Read; not measured |
 
-So the three shapes the form can produce are: credential and endpoint
-(refused), endpoint only (accepted, carries no secret), credential only
-(accepted, and the secret is withheld until a policy binds it by hand).
+Before PR 149 the form could produce three shapes: credential and endpoint
+(refused), endpoint only (accepted, carries no secret), and credential only
+(accepted, and the secret withheld until a policy binds it by hand). Since
+then a credential and an endpoint together are accepted, as long as each
+endpoint is inspected with a preset or opts out of inspection.
 
 ## Why the tests missed it
 
@@ -194,7 +196,7 @@ mock answers every write with success.
 
 For the profile form specifically:
 
-- `CreateProfileModal.spec.tsx` never adds an endpoint.
+- `CreateProfileModal.spec.tsx` never added an endpoint. Since PR 149 it does, but against a mocked API, so it shows what the form sends, not that the gateway accepts it.
 - The two profile bodies in the compat suite are the two shapes the form
   cannot make: a credential with no endpoint (`provider_test.go:72`) and
   upstream's whole github profile through `networkEndpoints`
@@ -994,7 +996,7 @@ A profile's `endpoints` are `NetworkEndpoint` messages, the same as a policy's. 
 |---|---|---|---|---|---|
 | `ListProviderProfiles` | Profiles().List (not used) | GET /api/v1/workspaces/{workspace}/provider-profiles and /api/v1/provider-profiles (platform) — direct gRPC (rawprofile.go) | read-only | `frontend/src/components/provider/ProfilesPanel.tsx:236` | The SDK's Profiles() client exists, but its endpoint type keeps host, port and protocol only, so the BFF calls the generated client (rawprofile.go, hard fact 24). |
 | `GetProviderProfile` | Profiles().Get (not used) | GET .../provider-profiles/{profileId} — direct gRPC (rawprofile.go) | read-only | `frontend/src/pages/ProviderDetailPage.tsx:57` | Read for the export and for the profile a provider was made from. |
-| `ImportProviderProfiles` | Profiles().Import (not used) | POST .../provider-profiles — direct gRPC (rawprofile.go) | form field | `frontend/src/components/CreateProfileModal.tsx:104` | BROKEN: the form's body is refused by the gateway whenever it has both a credential and an endpoint (measured on 0.1.6, same rule in source at 0.1.9). Importing a YAML or JSON file works (frontend/src/components/provider/ProfileFileModal.tsx). |
+| `ImportProviderProfiles` | Profiles().Import (not used) | POST .../provider-profiles — direct gRPC (rawprofile.go) | form field | `frontend/src/components/CreateProfileModal.tsx:181` | The form makes one profile per import. Since PR 149 each endpoint is REST or WebSocket with an access preset, or plain TCP with allow_uninspected_credentials, so a profile with a credential and an endpoint is no longer refused for that. Everything else is set by importing a YAML or JSON file (frontend/src/components/provider/ProfileFileModal.tsx). |
 | `LintProviderProfiles` | Profiles().Lint (not used) | POST .../provider-profiles/lint — direct gRPC (rawprofile.go) | action | `frontend/src/components/provider/ProfileFileModal.tsx:105` | Run on every file chosen for import. The Create profile form does not lint: it imports and shows the refusal. |
 | `UpdateProviderProfiles` | Profiles().Update (not used) | PUT .../provider-profiles/{profileId} — direct gRPC (rawprofile.go) | document only | `frontend/src/components/provider/ProfileFileModal.tsx:216` | Update is from a file only (export, edit on disk, choose the file): there is no edit form and no in-browser editor. |
 | `DeleteProviderProfile` | Profiles().Delete | DELETE .../provider-profiles/{profileId} | action | `frontend/src/components/provider/ProfilesPanel.tsx:323` |  |
@@ -1019,7 +1021,7 @@ A profile's `endpoints` are `NetworkEndpoint` messages, the same as a policy's. 
 
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
-| `profiles` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:115` | One profile from the form; several from files. |
+| `profiles` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:181` | One profile from the form; several from files. |
 | `request_id` | no | no | plumbing | `backend/pkg/clients/rawprofile.go:80` | Idempotency key. Never sent: no SDK wrapper sets it, so the gateway cannot recognise a retried request. |
 | `workspace_scope` | yes | yes | plumbing | `backend/pkg/clients/rawprofile.go:43` | The workspace of the route, or none for a platform profile. |
 
@@ -1105,15 +1107,15 @@ A profile's `endpoints` are `NetworkEndpoint` messages, the same as a policy's. 
 |---|---|---|---|---|---|
 | `annotations` | yes | yes | document only | `frontend/src/utils/profileFile.ts:889` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. |
 | `binaries` | yes | yes | document only | `frontend/src/utils/profileFile.ts:847` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. A profile without binaries contributes a network rule no program is named in. |
-| `category` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:182` | All seven categories of the enum are offered. |
-| `credentials` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:209` | The form sets a credential's name, env vars and required flag only; see ProviderProfileCredential. |
-| `description` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:173` |  |
+| `category` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:254` | All seven categories of the enum are offered. |
+| `credentials` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:281` | The form sets a credential's name, env vars and required flag only; see ProviderProfileCredential. |
+| `description` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:245` |  |
 | `discovery` | yes | yes | document only | `frontend/src/utils/profileFile.ts:913` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. |
-| `display_name` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:160` |  |
-| `endpoints` | no | yes | form field | `frontend/src/components/CreateProfileModal.tsx:299` | BROKEN: the form sets host and port only. Protocol, access, rules, TLS, enforcement and allow_uninspected_credentials are file-only, and without one of them the gateway refuses any profile that also declares a credential. The SDK type drops all but host, port and protocol. |
+| `display_name` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:232` |  |
+| `endpoints` | no | yes | form field | `frontend/src/components/CreateProfileModal.tsx:371` | The form sets host, port, protocol (REST, WebSocket, or none for plain TCP), an access preset for an inspected protocol, and allow_uninspected_credentials for plain TCP (PR 149). Rules, deny rules, TLS, enforcement and the other endpoint fields are file-only. The SDK type drops all but host, port and protocol, so the BFF reads and writes profiles on the generated client (rawprofile.go). |
 | `files` | yes | yes | document only | `frontend/src/utils/profileFile.ts:828` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. Experimental upstream. |
-| `id` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:142` |  |
-| `inference_capable` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:200` |  |
+| `id` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:214` |  |
+| `inference_capable` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:272` |  |
 | `resource_version` | yes | yes | plumbing | `frontend/src/utils/profileFile.ts:884` | Written by the export and read back for the update's concurrency check. |
 | `scope` | yes | yes | read-only | `frontend/src/components/provider/ProfilesPanel.tsx:303` | Set by the gateway; ignored when written. |
 | `source` | yes | yes | read-only | `frontend/src/components/provider/ProfilesPanel.tsx:303` | Set by the gateway; ignored when written. |
@@ -1124,13 +1126,13 @@ A profile's `endpoints` are `NetworkEndpoint` messages, the same as a policy's. 
 |---|---|---|---|---|---|
 | `auth_style` | yes | yes | document only | `frontend/src/utils/profileFile.ts:803` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. Without it the proxy puts the secret in the Authorization header only, so a service that reads x-api-key, a query parameter or a path segment never gets it. |
 | `description` | yes | yes | document only | `frontend/src/utils/profileFile.ts:800` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. |
-| `env_vars` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:233` | Comma-separated in one input. |
+| `env_vars` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:305` | Comma-separated in one input. |
 | `header_name` | yes | yes | document only | `frontend/src/utils/profileFile.ts:804` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. Required by the gateway for auth_style bearer and header. |
-| `name` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:217` |  |
+| `name` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:289` |  |
 | `path_template` | yes | yes | document only | `frontend/src/utils/profileFile.ts:806` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. Required for auth_style path. |
 | `query_param` | yes | yes | document only | `frontend/src/utils/profileFile.ts:805` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. Required for auth_style query. |
 | `refresh` | yes | yes | document only | `frontend/src/utils/profileFile.ts:673` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. A provider's refresh can be configured afterwards on the provider page, for the strategies the profile declares. |
-| `required` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:249` |  |
+| `required` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:321` |  |
 | `stable_placeholder` | yes | yes | document only | `frontend/src/utils/profileFile.ts:802` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. |
 | `token_grant` | yes | yes | document only | `frontend/src/utils/profileFile.ts:731` | File import only (YAML or JSON chosen from disk); the Create profile form has no input for it. |
 | `token_grant_owners` | yes | yes | read-only | `backend/pkg/models/provider_profile.go:403` | Output only; the gateway derives it. |
@@ -1153,7 +1155,7 @@ A profile's `endpoints` are `NetworkEndpoint` messages, the same as a policy's. 
 
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
-| `profile` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:105` |  |
+| `profile` | yes | yes | form field | `frontend/src/components/CreateProfileModal.tsx:170` |  |
 | `source` | yes | yes | **not offered** | `backend/pkg/models/provider_profile.go:335` | The label the gateway repeats in its diagnostics (the CLI sends the file path). The BFF takes importSource; the UI never sends it, so diagnostics for several files cannot name the file. |
 
 ### `UpdateProviderProfilesRequest`
