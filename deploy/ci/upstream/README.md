@@ -57,7 +57,8 @@ summary, and check A's issue.
   are kept; `sandbox`, `peer` and `operator` are listed apart), and every
   message and enum one of them sends or returns. Added, removed and changed.
 - **Whether the dashboard has it.** Each new RPC and request field is looked
-  up in the coverage ledger, `api-coverage.json`, which says of every RPC and
+  up, including every field of a new request message (those have a table of
+  their own, since no older message held them), in the coverage ledger, `api-coverage.json`, which says of every RPC and
   every field a client can send how the UI offers it
   ([docs/api-coverage.md](../../../docs/api-coverage.md) is made from it).
   What the ledger does not list is searched for in `frontend/src` and
