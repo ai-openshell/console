@@ -248,6 +248,46 @@ describe('SandboxDetailPage header', () => {
     });
   });
 
+  describe('a stop that fails', () => {
+    const failStopWith = (error: Error) =>
+      mockStopMutate.mockImplementationOnce(
+        (_name: string, options: { onError: (err: Error) => void }) =>
+          options.onError(error),
+      );
+
+    // Gateway 0.1.9 with the Docker driver removes a sandbox whose image
+    // could not be pulled when it is asked to stop it, and answers 404.
+    it('says the sandbox is gone when the gateway finds none to stop', () => {
+      failStopWith(
+        Object.assign(new Error('sandbox not found'), { status: 404 }),
+      );
+      renderPage(makeSandbox({ phase: 'ERROR' }));
+      fireEvent.click(screen.getByTestId('sandbox-stop-button'));
+
+      expect(mockAddAlert).toHaveBeenCalledTimes(1);
+      const [title, variant] = mockAddAlert.mock.calls[0];
+      expect(title).toMatch(/^Sandbox agent-1 no longer exists\./);
+      expect(title).toMatch(/image could not be pulled/);
+      expect(variant).toBe(AlertVariant.warning);
+      expect(mockAddDanger).not.toHaveBeenCalled();
+    });
+
+    it("shows any other refusal in the gateway's words", () => {
+      failStopWith(
+        Object.assign(new Error('sandbox must be Ready to stop'), {
+          status: 409,
+        }),
+      );
+      renderPage();
+      fireEvent.click(screen.getByTestId('sandbox-stop-button'));
+
+      expect(mockAddDanger).toHaveBeenCalledWith(
+        'Failed to stop sandbox: sandbox must be Ready to stop',
+      );
+      expect(mockAddAlert).not.toHaveBeenCalled();
+    });
+  });
+
   describe('suspend and resume', () => {
     it('offers a suspend beside the stop of a ready sandbox', () => {
       renderPage();

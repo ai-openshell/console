@@ -6,6 +6,7 @@ import {
   getConfigurationRejection,
   hasPolicyRevision,
   sandboxPhaseTone,
+  stopFoundNoSandbox,
   type SandboxPhaseTone,
 } from '../sandboxLifecycle';
 import type { Sandbox, SandboxPhase, SandboxStatus } from '../../types';
@@ -97,6 +98,27 @@ describe('lifecycle actions', () => {
       'UNKNOWN',
       'UNSPECIFIED',
     ]);
+  });
+});
+
+describe('stopFoundNoSandbox', () => {
+  const failure = (status: number) =>
+    Object.assign(new Error('sandbox not found'), { status });
+
+  // What gateway 0.1.9 answers, with the Docker driver, when it removes a
+  // sandbox whose image could not be pulled instead of stopping it.
+  it('reads a 404 as a sandbox that is gone', () => {
+    expect(stopFoundNoSandbox(failure(404))).toBe(true);
+  });
+
+  it.each([409, 500, 502])('reads a %d as a stop that failed', (status) => {
+    expect(stopFoundNoSandbox(failure(status))).toBe(false);
+  });
+
+  it('reads an error that carries no status as a stop that failed', () => {
+    expect(stopFoundNoSandbox(new Error('network down'))).toBe(false);
+    expect(stopFoundNoSandbox(undefined)).toBe(false);
+    expect(stopFoundNoSandbox(null)).toBe(false);
   });
 });
 

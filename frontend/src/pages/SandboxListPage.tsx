@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AlertVariant,
   Bullseye,
   Button,
   Dropdown,
@@ -63,7 +64,10 @@ import {
 import { useCursorSelection } from '../hooks/useCursorSelection';
 import { useI18n } from '../i18n';
 import { describeDeletions, type ResourceNoun } from '../utils/deletion';
-import { hasPolicyRevision } from '../utils/sandboxLifecycle';
+import {
+  hasPolicyRevision,
+  stopFoundNoSandbox,
+} from '../utils/sandboxLifecycle';
 import { combineSandboxLabelSelector } from '../utils/sandboxLabelSelector';
 import type { Sandbox } from '../types';
 
@@ -531,9 +535,16 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                       onSuccess: () =>
                         addSuccess(`Stopping sandbox ${sandbox.metadata.name}`),
                       onError: (err) =>
-                        addDanger(
-                          `Failed to stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
-                        ),
+                        stopFoundNoSandbox(err)
+                          ? addAlert(
+                              tSandboxes('lifecycle.stopRemoved', {
+                                name: sandbox.metadata.name,
+                              }),
+                              AlertVariant.warning,
+                            )
+                          : addDanger(
+                              `Failed to stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
+                            ),
                     })
                   }
                   onStart={() =>

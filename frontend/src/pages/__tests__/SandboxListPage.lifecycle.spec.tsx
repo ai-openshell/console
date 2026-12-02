@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { AlertVariant } from '@patternfly/react-core';
 import { MemoryRouter } from 'react-router-dom';
 
 import SandboxListPage from '../SandboxListPage';
@@ -49,11 +50,12 @@ jest.mock('../../api/providers', () => ({
   useProviderExpiry: jest.fn(() => ({})),
 }));
 
+const mockAddAlert = jest.fn();
 const mockAddSuccess = jest.fn();
 const mockAddDanger = jest.fn();
 jest.mock('../../app/AlertContext', () => ({
   useAlerts: jest.fn(() => ({
-    addAlert: jest.fn(),
+    addAlert: mockAddAlert,
     addSuccess: mockAddSuccess,
     addDanger: mockAddDanger,
   })),
@@ -192,5 +194,42 @@ describe('SandboxListPage lifecycle actions', () => {
       'Failed to resume sandbox agent-1: restore failed',
     );
     expect(mockAddSuccess).not.toHaveBeenCalled();
+  });
+
+  // Gateway 0.1.9 with the Docker driver removes a sandbox whose image could
+  // not be pulled when it is asked to stop it, and answers 404.
+  it('says the sandbox is gone when the gateway finds none to stop', () => {
+    mockMutate.stop.mockImplementationOnce(
+      (_name: string, options: MutateOptions) =>
+        options.onError?.(
+          Object.assign(new Error('sandbox not found'), { status: 404 }),
+        ),
+    );
+    openActions('ERROR');
+    choose('Stop');
+
+    expect(mockAddAlert).toHaveBeenCalledTimes(1);
+    const [title, variant] = mockAddAlert.mock.calls[0];
+    expect(title).toMatch(/^Sandbox agent-1 no longer exists\./);
+    expect(title).toMatch(/image could not be pulled/);
+    expect(variant).toBe(AlertVariant.warning);
+    expect(mockAddDanger).not.toHaveBeenCalled();
+    expect(mockAddSuccess).not.toHaveBeenCalled();
+  });
+
+  it("shows any other refusal of a stop in the gateway's words", () => {
+    mockMutate.stop.mockImplementationOnce(
+      (_name: string, options: MutateOptions) =>
+        options.onError?.(
+          Object.assign(new Error('provisioning timed out'), { status: 409 }),
+        ),
+    );
+    openActions('ERROR');
+    choose('Stop');
+
+    expect(mockAddDanger).toHaveBeenCalledWith(
+      'Failed to stop sandbox agent-1: provisioning timed out',
+    );
+    expect(mockAddAlert).not.toHaveBeenCalled();
   });
 });

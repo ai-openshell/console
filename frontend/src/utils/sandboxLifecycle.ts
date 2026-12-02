@@ -20,13 +20,21 @@ import type { Sandbox, SandboxPhase } from '../types';
 //
 // One stop was measured to remove the sandbox: of a sandbox in ERROR because
 // its image could not be pulled, which never had a container. The gateway
-// answers 404 and the sandbox is gone.
+// answers 404 and the sandbox is gone. The pages then say that it no longer
+// exists (stopFoundNoSandbox below) and re-read at once.
 export const canStopSandbox = (phase: SandboxPhase): boolean =>
   phase === 'READY' ||
   phase === 'COMPLETED' ||
   phase === 'ERROR' ||
   phase === 'SUSPENDING' ||
   phase === 'SUSPENDED';
+
+// Whether a stop that failed found no sandbox: the gateway's 404. It is what
+// the stop above answers, and what a stop of a sandbox somebody else has just
+// deleted answers. Either way the sandbox is gone, and the pages say that
+// instead of "failed to stop".
+export const stopFoundNoSandbox = (error: unknown): boolean =>
+  (error as { status?: number } | null)?.status === 404;
 
 // Start. Offered from STOPPED only, which is less than the gateway takes:
 //

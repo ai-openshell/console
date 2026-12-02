@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Alert,
+  AlertVariant,
   Bullseye,
   Button,
   Card,
@@ -64,6 +65,7 @@ import {
   canStartSandbox,
   canStopSandbox,
   canSuspendSandbox,
+  stopFoundNoSandbox,
 } from '../utils/sandboxLifecycle';
 
 type SandboxDetailPageProps = {
@@ -275,9 +277,14 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
                 onClick={() =>
                   stopSandbox.mutate(sandboxName, {
                     onError: (err) =>
-                      addDanger(
-                        `Failed to stop sandbox: ${(err as Error).message}`,
-                      ),
+                      stopFoundNoSandbox(err)
+                        ? addAlert(
+                            t('lifecycle.stopRemoved', { name: sandboxName }),
+                            AlertVariant.warning,
+                          )
+                        : addDanger(
+                            `Failed to stop sandbox: ${(err as Error).message}`,
+                          ),
                   })
                 }
               >

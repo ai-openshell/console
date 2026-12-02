@@ -330,8 +330,17 @@ export const useStopSandbox = (workspace: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => stopSandbox(workspace, name),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: sandboxKeys.scope(workspace) }),
+    // After a stop that failed, too. The gateway can answer a stop with "not
+    // found" and have removed the sandbox: measured on 0.1.9 with the Docker
+    // driver, for a sandbox in ERROR whose image could not be pulled. The
+    // list and the page must then stop showing it, not keep it until the next
+    // poll. As after a delete, the mutation does not wait for the re-read: the
+    // re-read of a sandbox that is gone can only fail.
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: sandboxKeys.scope(workspace),
+      });
+    },
   });
 };
 
