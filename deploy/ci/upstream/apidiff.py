@@ -88,6 +88,7 @@ def diff(old, new):
         "messages_added": [],
         "messages_removed": [],
         "fields_added": [],
+        "message_fields_added": [],
         "fields_removed": [],
         "fields_changed": [],
         "enums_added": [],
@@ -133,6 +134,24 @@ def diff(old, new):
                 "used_by": users.get(name, []),
             }
         )
+        # A new message a client sends is made of fields a client can send,
+        # none of which is in fields_added (that is for fields new to a message
+        # the old release already had). Each is listed here so it is looked up
+        # in the coverage ledger like any other new field a client can send.
+        if "request" in message["sides"]:
+            for field_name in sorted(message["fields"]):
+                field = message["fields"][field_name]
+                out["message_fields_added"].append(
+                    {
+                        "field": "%s.%s" % (name, field_name),
+                        "message": name,
+                        "doc": field["doc"],
+                        "shape": _field_shape(field),
+                        "sides": message["sides"],
+                        "secret": field["secret"],
+                        "used_by": users.get(name, []),
+                    }
+                )
     for name in sorted(set(old["messages"]) - set(new["messages"])):
         out["messages_removed"].append({"message": name, "used_by": old_users.get(name, [])})
 
@@ -315,7 +334,7 @@ def annotate(changes, ledger=None, source=None):
         name = item["rpc"].split(".", 1)[1]
         item["covered"] = bool(entry) and entry.get("ui") not in ("none", None)
         item["dashboard"] = _ledger_says(entry) if entry else "**not covered**: " + searched([name], calls=True)
-    for item in changes["fields_added"]:
+    for item in changes["fields_added"] + changes.get("message_fields_added", []):
         entry = fields.get(item["field"])
         name = item["field"].rsplit(".", 1)[1]
         item["covered"] = bool(entry) and entry.get("ui") not in ("none", None)
@@ -430,6 +449,25 @@ def render(changes, old_version, new_version, limit=0, heading="##"):
         if rows:
             lines += ["%s %s" % (sub, title), ""]
             lines += _table(["Field", "Type", "What it is", "Reached from", "Dashboard"], rows, limit)
+
+    rows = [
+        [
+            "`%s`%s" % (_short(item["field"]), " (secret)" if item["secret"] else ""),
+            "`%s`" % _short(item["shape"]),
+            item["doc"],
+            _used(item["used_by"]),
+            item.get("dashboard", ""),
+        ]
+        for item in changes.get("message_fields_added", [])
+    ]
+    if rows:
+        lines += [
+            "%s Fields of new messages a client can send" % sub,
+            "",
+            "Every field of a new request message, each looked up like any other new field a client can send.",
+            "",
+        ]
+        lines += _table(["Field", "Type", "What it is", "Reached from", "Dashboard"], rows, limit)
 
     rows = [
         [

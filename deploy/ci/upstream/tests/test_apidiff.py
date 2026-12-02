@@ -65,6 +65,35 @@ class Diff(unittest.TestCase):
         )
         self.assertNotIn("openshell.v1.ResumeSandboxRequest.name", names(self.changes["fields_added"], "field"))
 
+    def test_every_field_of_a_new_request_message_is_listed_for_the_coverage_check(self):
+        # ai-openshell/console#150 review: a field a client can send on a new
+        # message was named, but never looked up in the coverage ledger.
+        listed = dict((item["field"], item) for item in self.changes["message_fields_added"])
+        self.assertEqual(
+            sorted(listed),
+            [
+                "openshell.v1.ResumeSandboxRequest.name",
+                "openshell.v1.ResumeSandboxRequest.restart_if_restore_fails",
+                "openshell.v1.ResumeSandboxRequest.workspace_scope",
+                "openshell.v1.SuspendSandboxRequest.name",
+                "openshell.v1.SuspendSandboxRequest.workspace_scope",
+            ],
+        )
+        restart = listed["openshell.v1.ResumeSandboxRequest.restart_if_restore_fails"]
+        self.assertEqual(restart["message"], "openshell.v1.ResumeSandboxRequest")
+        self.assertEqual(restart["shape"], "bool")
+        self.assertIn("ResumeSandbox", restart["used_by"])
+
+    def test_the_fields_of_a_new_message_only_the_gateway_returns_are_not_listed(self):
+        text = protos.NEW.replace(
+            "  string reason = 5;",
+            "  string reason = 5;\n  SuspendNote note = 6;\n}\n\nmessage SuspendNote {\n  string text = 1;",
+            1,
+        )
+        made = apidiff.diff(surface(protos.OLD), surface(text))
+        self.assertIn("openshell.v1.SuspendNote", names(made["messages_added"], "message"))
+        self.assertNotIn("openshell.v1.SuspendNote.text", names(made["message_fields_added"], "field"))
+
     def test_a_rename_a_type_change_and_a_removal_are_told_apart(self):
         changed = dict((item["field"], item["changes"]) for item in self.changes["fields_changed"])
         self.assertIn("renamed from `log_level`", changed["openshell.v1.SandboxSpec.verbosity"][0])
@@ -142,6 +171,27 @@ class Annotate(unittest.TestCase):
         self.assertIn("document only", fields["openshell.v1.SandboxSpec.idle_timeout"]["dashboard"])
         self.assertIsNone(fields["openshell.v1.Sandbox.reason"]["covered"])
 
+    def test_a_field_of_a_new_request_message_is_looked_up_in_the_ledger_and_then_the_source(self):
+        ledger = {
+            "fields": {
+                "openshell.v1.ResumeSandboxRequest.restart_if_restore_fails": {
+                    "ui": "form",
+                    "where": "frontend/src/pages/SandboxDetailPage.tsx:120",
+                },
+                "openshell.v1.SuspendSandboxRequest.name": {"ui": "none", "where": ""},
+            }
+        }
+        made = apidiff.annotate(changes(), ledger)
+        fields = dict((item["field"], item) for item in made["message_fields_added"])
+        restart = fields["openshell.v1.ResumeSandboxRequest.restart_if_restore_fails"]
+        self.assertTrue(restart["covered"])
+        self.assertIn("offered as a form field", restart["dashboard"])
+        self.assertFalse(fields["openshell.v1.SuspendSandboxRequest.name"]["covered"])
+        self.assertEqual(fields["openshell.v1.SuspendSandboxRequest.name"]["dashboard"], "**not offered**")
+        unlisted = fields["openshell.v1.ResumeSandboxRequest.workspace_scope"]
+        self.assertIsNone(unlisted["covered"])
+        self.assertEqual(unlisted["dashboard"], "not in the coverage ledger")
+
 
 class Render(unittest.TestCase):
     def setUp(self):
@@ -164,6 +214,12 @@ class Render(unittest.TestCase):
         section = self.text.split("### New enum values")[1].split("###")[0]
         self.assertIn("| `SandboxPhase` | `SANDBOX_PHASE_SUSPENDED` |", section)
         self.assertIn("`Sandbox.phase`", section)
+
+    def test_the_fields_of_new_request_messages_have_a_table_with_what_the_dashboard_does(self):
+        section = self.text.split("### Fields of new messages a client can send")[1].split("###")[0]
+        self.assertIn("| `ResumeSandboxRequest.restart_if_restore_fails` | `bool` |", section)
+        self.assertIn("`ResumeSandbox`", section)
+        self.assertIn("not in the coverage ledger", section)
 
     def test_what_can_break_has_a_section_of_its_own(self):
         section = self.text.split("### Removed or changed")[1].split("###")[0]
