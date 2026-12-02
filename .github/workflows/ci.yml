@@ -207,7 +207,7 @@ jobs:
   #
   # The gateway is a RELEASE pinned by digest: a stable release, or on a prep
   # branch a pre-release. Never a `dev` build. A dev gateway resolves a moving
-  # ghcr.io/nvidia/openshell/sandbox:dev image at runtime, so even pinned by
+  # quay.io/ai-openshell/sandbox:dev image at runtime, so even pinned by
   # digest it drifts with upstream HEAD, which is what turned this job red on
   # main on 2026-10-02 with no change on our side.
   #

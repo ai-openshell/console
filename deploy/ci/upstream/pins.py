@@ -13,7 +13,8 @@ Three rules are enforced by validate() rather than left to review:
     pin a pre-release is not decided here: require_stable() is the check CI
     runs for pull requests into `main` and `release/**`;
   * dev / HEAD builds are never pinned. A dev gateway resolves
-    ghcr.io/nvidia/openshell/sandbox:dev at runtime, so even a digest-pinned
+    quay.io/ai-openshell/sandbox:dev at runtime (ghcr.io/nvidia/openshell/sandbox:dev
+    before v0.1.10), so even a digest-pinned
     dev build drifts with upstream HEAD. That is what broke main on
     2026-10-02.
 """
@@ -171,7 +172,7 @@ def validate(doc, schemas=None, go_mod_version=None):
         elif isinstance(release, str) and ("dev" in release or release in MOVING_TAGS):
             problems.append(
                 "release %r is a dev build, which is never pinned. A dev gateway resolves "
-                "ghcr.io/nvidia/openshell/sandbox:dev at runtime, so even pinned by digest it "
+                "quay.io/ai-openshell/sandbox:dev at runtime, so even pinned by digest it "
                 "drifts with upstream HEAD." % (release,)
             )
         else:

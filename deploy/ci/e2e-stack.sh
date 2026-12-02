@@ -34,17 +34,28 @@ pinned() {
 # OPENSHELL_GATEWAY_IMAGE / OPENSHELL_SUPERVISOR_IMAGE as tag@digest. The last
 # resort, `latest`, is the newest upstream RELEASE (`dev` is upstream HEAD): a
 # moving tag, used only when the pins cannot be read.
+#
+# Upstream publishes to quay.io/ai-openshell from v0.1.10 on. ghcr.io/nvidia/openshell
+# is frozen and holds only the releases before that: v0.1.9 and older, and
+# v0.1.10-pre.1 to pre.3 (ai-openshell/console#152).
+image_home() {
+  case "$1" in
+    0.0.* | 0.1.[0-9] | 0.1.[0-9]-* | 0.1.10-pre.[123]) echo "ghcr.io/nvidia/openshell" ;;
+    *) echo "quay.io/ai-openshell" ;;
+  esac
+}
 if [ -n "${OPENSHELL_VERSION:-}" ]; then
-  default_gateway="ghcr.io/nvidia/openshell/gateway:${OPENSHELL_VERSION}"
-  default_supervisor="ghcr.io/nvidia/openshell/supervisor:${OPENSHELL_VERSION}"
+  home="$(image_home "$OPENSHELL_VERSION")"
+  default_gateway="${home}/gateway:${OPENSHELL_VERSION}"
+  default_supervisor="${home}/supervisor:${OPENSHELL_VERSION}"
   default_schema=""
 else
   default_gateway="$(pinned gateway_image)"
   default_supervisor="$(pinned supervisor_image)"
   default_schema="$(pinned config_schema)"
 fi
-export OPENSHELL_GATEWAY_IMAGE="${OPENSHELL_GATEWAY_IMAGE:-${default_gateway:-ghcr.io/nvidia/openshell/gateway:latest}}"
-export OPENSHELL_SUPERVISOR_IMAGE="${OPENSHELL_SUPERVISOR_IMAGE:-${default_supervisor:-ghcr.io/nvidia/openshell/supervisor:latest}}"
+export OPENSHELL_GATEWAY_IMAGE="${OPENSHELL_GATEWAY_IMAGE:-${default_gateway:-quay.io/ai-openshell/gateway:latest}}"
+export OPENSHELL_SUPERVISOR_IMAGE="${OPENSHELL_SUPERVISOR_IMAGE:-${default_supervisor:-quay.io/ai-openshell/supervisor:latest}}"
 # The workload image is pinned by digest in gateway-pins.json. Fall back to the
 # moving tag only when the pins cannot be read.
 COMPAT_SANDBOX_IMAGE="${COMPAT_SANDBOX_IMAGE:-$(pinned sandbox_image)}"

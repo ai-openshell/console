@@ -30,6 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(HERE, "fixtures")
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 
+QUAY = "quay.io/ai-openshell"
+GHCR = "ghcr.io/nvidia/openshell"
 SANDBOX = "ghcr.io/nvidia/openshell-community/sandboxes/base:latest@sha256:" + "5a" * 32
 README_BEGIN = "<!-- gateway-range:begin (generated) -->"
 README_END = "<!-- gateway-range:end -->"
@@ -132,11 +134,21 @@ class FakeUpstream(object):
         return "\n".join(self.data["sdk_tags"]) + "\n"
 
     def image_digest(self, repository, tag):
-        key = "%s:%s" % (repository.rsplit("/", 1)[-1], tag)
-        self.digest_lookups.append(key)
-        if key in self.data.get("outage", []):
-            raise upstream.UpstreamError("ghcr.io/%s:%s: registry answered HTTP 503" % (repository, tag))
-        return self.data["images"].get(key)
+        """A fixture's images are keyed by the whole reference
+        (`quay.io/ai-openshell/gateway:0.1.10`) or, for the GHCR home that
+        every release up to 0.1.9 is in, by `name:tag` alone."""
+        reference = "%s:%s" % (repository, tag)
+        self.digest_lookups.append(reference)
+        short = None
+        if repository.startswith(GHCR + "/"):
+            short = "%s:%s" % (repository.rsplit("/", 1)[-1], tag)
+        outage = self.data.get("outage", [])
+        if reference in outage or short in outage:
+            raise upstream.UpstreamError("%s: registry answered HTTP 503" % reference)
+        images = self.data["images"]
+        if reference in images:
+            return images[reference]
+        return images.get(short) if short else None
 
 
 def upstream_data(tags=None, images=None, outage=None, drop=(), sdk_missing=()):

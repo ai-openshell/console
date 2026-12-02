@@ -54,7 +54,14 @@ class UpstreamToday(unittest.TestCase):
         )
         self.assertTrue(target["supervisor_image"].startswith("ghcr.io/nvidia/openshell/supervisor:0.1.4-pre.2@sha256:"))
         # Only the target is looked up. Nothing else is tested, so nothing else is asked.
-        self.assertEqual(self.fake.digest_lookups, ["gateway:0.1.4-pre.2", "supervisor:0.1.4-pre.2"])
+        self.assertEqual(
+            self.fake.digest_lookups,
+            [
+                "quay.io/ai-openshell/gateway:0.1.4-pre.2",
+                "ghcr.io/nvidia/openshell/gateway:0.1.4-pre.2",
+                "ghcr.io/nvidia/openshell/supervisor:0.1.4-pre.2",
+            ],
+        )
 
     def test_the_workload_image_and_the_config_schema_are_carried(self):
         doc = support.pins_of_2026_10_09()
@@ -129,6 +136,42 @@ class Targets(unittest.TestCase):
         self.assertIn("has not published its gateway image yet", target["waiting_for"])
         self.assertIsNone(target["gateway_image"])
         # It does not fall back to an older release that does have images.
+
+    def test_a_release_on_quay_is_pinned_from_quay(self):
+        # From v0.1.10 upstream publishes to quay.io/ai-openshell only (#152).
+        images = {
+            "quay.io/ai-openshell/gateway:0.1.10": support.digest("qg"),
+            "quay.io/ai-openshell/supervisor:0.1.10": support.digest("qs"),
+        }
+        made, _ = build(tags=["v0.1.10"], images=images)
+        target = made["target"]
+        self.assertTrue(target["ready"])
+        self.assertEqual(target["gateway_image"], "quay.io/ai-openshell/gateway:0.1.10@" + support.digest("qg"))
+        self.assertEqual(target["supervisor_image"], "quay.io/ai-openshell/supervisor:0.1.10@" + support.digest("qs"))
+
+    def test_quay_wins_when_both_homes_have_the_release(self):
+        # Not seen yet, but a re-publish could put a release in both. Quay is
+        # where upstream publishes now.
+        images = dict(images_for("0.1.10-pre.3"))
+        images["quay.io/ai-openshell/gateway:0.1.10-pre.3"] = support.digest("qg")
+        images["quay.io/ai-openshell/supervisor:0.1.10-pre.3"] = support.digest("qs")
+        made, _ = build(requested="0.1.10-pre.3", tags=["v0.1.10-pre.3"], images=images)
+        self.assertTrue(made["target"]["gateway_image"].startswith("quay.io/ai-openshell/gateway:0.1.10-pre.3@"))
+        self.assertTrue(made["target"]["supervisor_image"].startswith("quay.io/ai-openshell/supervisor:"))
+
+    def test_a_release_is_never_pinned_half_from_each_home(self):
+        images = {
+            "quay.io/ai-openshell/gateway:0.1.10": support.digest("qg"),
+            "supervisor:0.1.10": support.digest("s"),
+        }
+        made, _ = build(tags=["v0.1.10"], images=images)
+        self.assertFalse(made["target"]["ready"])
+        self.assertIn("supervisor image", made["target"]["waiting_for"])
+        self.assertIn("quay.io/ai-openshell", made["target"]["waiting_for"])
+
+    def test_an_outage_on_quay_stops_the_run_rather_than_falling_back(self):
+        with self.assertRaises(upstream.UpstreamError):
+            build(tags=["v0.1.10"], images=images_for("0.1.10"), outage=["quay.io/ai-openshell/gateway:0.1.10"])
 
     def test_a_missing_supervisor_image_is_not_ready_either(self):
         made, _ = build(tags=["v0.1.4"], images={"gateway:0.1.4": support.digest("g")})
