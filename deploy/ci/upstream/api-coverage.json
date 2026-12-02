@@ -555,10 +555,10 @@
   },
   "OpenShell.ImportProviderProfiles": {
    "bff": "POST .../provider-profiles — direct gRPC (rawprofile.go)",
-   "note": "BROKEN: the form's body is refused by the gateway whenever it has both a credential and an endpoint (measured on 0.1.6, same rule in source at 0.1.9). Importing a YAML or JSON file works (frontend/src/components/provider/ProfileFileModal.tsx).",
+   "note": "The form makes one profile per import. Since PR 149 each endpoint is REST or WebSocket with an access preset, or plain TCP with allow_uninspected_credentials, so a profile with a credential and an endpoint is no longer refused for that. Everything else is set by importing a YAML or JSON file (frontend/src/components/provider/ProfileFileModal.tsx).",
    "sdk": "Profiles().Import (not used)",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:104"
+   "where": "frontend/src/components/CreateProfileModal.tsx:181"
   },
   "OpenShell.LintProviderProfiles": {
    "bff": "POST .../provider-profiles/lint — direct gRPC (rawprofile.go)",
@@ -2590,7 +2590,7 @@
    "note": "One profile from the form; several from files.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:115"
+   "where": "frontend/src/components/CreateProfileModal.tsx:181"
   },
   "openshell.v1.ImportProviderProfilesRequest.request_id": {
    "bff": "no",
@@ -3178,21 +3178,21 @@
    "note": "All seven categories of the enum are offered.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:182"
+   "where": "frontend/src/components/CreateProfileModal.tsx:254"
   },
   "openshell.v1.ProviderProfile.credentials": {
    "bff": "yes",
    "note": "The form sets a credential's name, env vars and required flag only; see ProviderProfileCredential.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:209"
+   "where": "frontend/src/components/CreateProfileModal.tsx:281"
   },
   "openshell.v1.ProviderProfile.description": {
    "bff": "yes",
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:173"
+   "where": "frontend/src/components/CreateProfileModal.tsx:245"
   },
   "openshell.v1.ProviderProfile.discovery": {
    "bff": "yes",
@@ -3206,14 +3206,14 @@
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:160"
+   "where": "frontend/src/components/CreateProfileModal.tsx:232"
   },
   "openshell.v1.ProviderProfile.endpoints": {
    "bff": "yes",
-   "note": "BROKEN: the form sets host and port only. Protocol, access, rules, TLS, enforcement and allow_uninspected_credentials are file-only, and without one of them the gateway refuses any profile that also declares a credential. The SDK type drops all but host, port and protocol.",
+   "note": "The form sets host, port, protocol (REST, WebSocket, or none for plain TCP), an access preset for an inspected protocol, and allow_uninspected_credentials for plain TCP (PR 149). Rules, deny rules, TLS, enforcement and the other endpoint fields are file-only. The SDK type drops all but host, port and protocol, so the BFF reads and writes profiles on the generated client (rawprofile.go).",
    "sdk": "no",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:299"
+   "where": "frontend/src/components/CreateProfileModal.tsx:371"
   },
   "openshell.v1.ProviderProfile.files": {
    "bff": "yes",
@@ -3227,14 +3227,14 @@
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:142"
+   "where": "frontend/src/components/CreateProfileModal.tsx:214"
   },
   "openshell.v1.ProviderProfile.inference_capable": {
    "bff": "yes",
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:200"
+   "where": "frontend/src/components/CreateProfileModal.tsx:272"
   },
   "openshell.v1.ProviderProfile.resource_version": {
    "bff": "yes",
@@ -3276,7 +3276,7 @@
    "note": "Comma-separated in one input.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:233"
+   "where": "frontend/src/components/CreateProfileModal.tsx:305"
   },
   "openshell.v1.ProviderProfileCredential.header_name": {
    "bff": "yes",
@@ -3290,7 +3290,7 @@
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:217"
+   "where": "frontend/src/components/CreateProfileModal.tsx:289"
   },
   "openshell.v1.ProviderProfileCredential.path_template": {
    "bff": "yes",
@@ -3318,7 +3318,7 @@
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:249"
+   "where": "frontend/src/components/CreateProfileModal.tsx:321"
   },
   "openshell.v1.ProviderProfileCredential.stable_placeholder": {
    "bff": "yes",
@@ -3374,7 +3374,7 @@
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateProfileModal.tsx:105"
+   "where": "frontend/src/components/CreateProfileModal.tsx:170"
   },
   "openshell.v1.ProviderProfileImportItem.source": {
    "bff": "yes",
