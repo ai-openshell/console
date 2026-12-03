@@ -155,3 +155,51 @@ They stay one click away ("Customize"), not in the way.
   command (so the "Open Claude Code" button comes back on its page).
 - Write the starter content down as an ADR (0006): what the console ships,
   why it is content and not state, and what CI checks.
+
+## Built (2026-12-03)
+
+Built on this branch and run end to end on gateway 0.1.9 (the local stack,
+sign-in off, one platform admin). ADR 0006 records the decisions.
+
+- **New agent** (`/workspaces/{ws}/new-agent`, the primary button on the
+  Sandboxes page) is a gallery of the workspace's agents, then the starters
+  it does not have: Claude Code, Codex, GitHub Copilot and OpenCode, all on
+  the community `base` image. Choosing one shows its image and command, a
+  credential (a provider the workspace has, a new one typed in, or none),
+  an optional name, and "What this creates": the steps, and the same steps
+  as `openshell` commands to copy. Create runs them with progress, says
+  which step failed and tries again from there, and opens the sandbox's
+  terminal running the agent.
+- **Measured:** a Claude Code agent was created from its starter (profile
+  imported, template added, provider saved, sandbox ready) and opened
+  running `claude`. Claude Code 2.1.156 then failed: it reaches
+  `platform.claude.com` and `raw.githubusercontent.com`, which upstream's
+  `claude-code` profile does not name. Both became proposals with no prover
+  findings; the terminal tab showed them as "Claude Code was blocked from
+  2 endpoints", Allow on the first, Start Claude Code again, and it reached
+  its onboarding.
+- **The image's own policy is not used,** contrary to the recommendation
+  above. Measured: a sandbox created without a policy from the `gemini`
+  image, from a template of `base`, or from the default image never became
+  ready (`ConfigurationInvalid`); the supervisor logs "Image policy is
+  invalid". The community images' policies use `tls: terminate`, which
+  0.1.9 refuses. The agent's sandbox gets the console's default policy, and
+  its providers add their endpoints, as on Create sandbox. Hard fact 2 says
+  so.
+- The local stack's ports can now be moved (`HEALTH_PORT=50063 make
+  gateway`): another program held 50053 here.
+
+Not done, or not verified:
+
+- Codex, Copilot and OpenCode were not run live. Codex needs four OAuth
+  values from `~/.codex/auth.json`; Copilot's binary path in the base image
+  is taken from upstream's profile, not measured.
+- Only a workspace admin can add a starter; a standard user sees it and is
+  told to ask one. Not looked at as a standard user in the browser.
+- The agent's `opencode.json` (a model of the team's own for OpenCode) is
+  not written: OpenCode is offered with any providers attached, and is
+  configured from inside.
+- Upstream issues worth filing, not drafted: the community images' policies
+  (`tls: terminate`), and `providers/claude-code.yaml` missing
+  `platform.claude.com`.
+

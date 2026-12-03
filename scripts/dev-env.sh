@@ -49,10 +49,11 @@ PROJECT="console-dev-$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1)"
 # suite's, for one) leave each other's sandboxes alone.
 SANDBOX_LABEL="openshell.ai/sandbox-namespace=${PROJECT}"
 
-# The ports on this machine. They are set here and nowhere else:
+# The ports on this machine. They are set here and nowhere else, and each
+# can be moved with the variable of its name when something else holds it:
 # deploy/dev/compose.yaml and deploy/dev/realm-local.jq are given them.
-GATEWAY_PORT=50051
-HEALTH_PORT=50053
+GATEWAY_PORT="${GATEWAY_PORT:-50051}"
+HEALTH_PORT="${HEALTH_PORT:-50053}" # the health check of the gateway
 KEYCLOAK_PORT=8180
 PROXY_PORT=4180
 UI_PORT="${UI_PORT:-3000}" # frontend/vite.config.ts reads UI_PORT too

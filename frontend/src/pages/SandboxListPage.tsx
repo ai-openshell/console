@@ -137,6 +137,9 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   // Creating a sandbox is a page of its own: its wizard opens dialogs of
   // its own, and shows the policy file beside the form.
   const openCreate = () => navigate(`/workspaces/${workspace}/create-sandbox`);
+  // An agent is a sandbox started from an agent template, made in a few
+  // clicks (NewAgentPage). Most people here come to make one.
+  const openNewAgent = () => navigate(`/workspaces/${workspace}/new-agent`);
   const [nameFilter, setNameFilter] = useState('');
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const { t: tCommon } = useI18n('common');
@@ -288,11 +291,19 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
     <EmptyState variant="lg" titleText="No sandboxes" icon={CubesIcon}>
       <EmptyStateBody>
         A sandbox is an isolated environment for an agent or a tool: it reaches
-        only what you allow. Create one and choose what runs in it.
+        only what you allow. Start an agent in a few clicks, or create a sandbox
+        and choose everything yourself.
       </EmptyStateBody>
       <EmptyStateFooter>
         <EmptyStateActions>
-          <Button onClick={openCreate} data-testid="create-sandbox-empty">
+          <Button onClick={openNewAgent} data-testid="new-agent-empty">
+            New agent
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={openCreate}
+            data-testid="create-sandbox-empty"
+          >
             Create sandbox
           </Button>
         </EmptyStateActions>
@@ -400,7 +411,18 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           )}
           {createActionPosition === 'start' && (
             <ToolbarItem>
-              <Button onClick={openCreate} data-testid="create-sandbox">
+              <Button onClick={openNewAgent} data-testid="new-agent">
+                New agent
+              </Button>
+            </ToolbarItem>
+          )}
+          {createActionPosition === 'start' && (
+            <ToolbarItem>
+              <Button
+                variant="secondary"
+                onClick={openCreate}
+                data-testid="create-sandbox"
+              >
                 Create sandbox
               </Button>
             </ToolbarItem>
@@ -439,7 +461,18 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           )}
           {createActionPosition === 'end' && (
             <ToolbarItem>
-              <Button onClick={openCreate} data-testid="create-sandbox">
+              <Button onClick={openNewAgent} data-testid="new-agent">
+                New agent
+              </Button>
+            </ToolbarItem>
+          )}
+          {createActionPosition === 'end' && (
+            <ToolbarItem>
+              <Button
+                variant="secondary"
+                onClick={openCreate}
+                data-testid="create-sandbox"
+              >
                 Create sandbox
               </Button>
             </ToolbarItem>

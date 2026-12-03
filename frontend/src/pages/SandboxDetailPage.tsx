@@ -25,7 +25,8 @@ import {
   Title,
 } from '@patternfly/react-core';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { agentCommandOf } from '../agents/agents';
 import { useFeatureFlags } from '../api/auth';
 import type { ApiError } from '../api/client';
 import { useDraftPolicy, useSandboxPolicy } from '../api/policy';
@@ -51,6 +52,7 @@ import SandboxDraftsTab from '../components/SandboxDraftsTab';
 import SandboxFilesTab from '../components/sandbox/SandboxFilesTab';
 import SandboxLogsTab from '../components/sandbox/SandboxLogsTab';
 import SandboxTerminalTab from '../components/sandbox/SandboxTerminalTab';
+import AgentBlockedPanel from '../components/sandbox/AgentBlockedPanel';
 import PolicyRuleEditor from '../components/PolicyRuleEditor';
 import SandboxProvidersTab from '../components/sandbox/SandboxProvidersTab';
 import SandboxServicesTab from '../components/sandbox/SandboxServicesTab';
@@ -95,6 +97,12 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
   const draftsQuery = useDraftPolicy(workspace, sandboxName);
   const providerExpiry = useProviderExpiry(workspace);
   const [searchParams, setSearchParams] = useSearchParams();
+  // The command for the terminal to start with, handed over by New agent.
+  // It is navigation state, never a URL parameter: a link cannot make the
+  // terminal run something.
+  const terminalCommand = (
+    useLocation().state as { terminalCommand?: string[] } | null
+  )?.terminalCommand;
   const resolvedTab = props.activeTab ?? (searchParams.get('tab') || 'details');
   const setActiveTab = (key: string | number) => {
     const tab = String(key);
@@ -175,6 +183,8 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
   }
 
   const data = sandbox.data;
+  // What the sandbox was made to run, when New agent made it.
+  const agent = agentCommandOf(data?.metadata.annotations);
   if (!data) {
     return null;
   }
@@ -541,10 +551,24 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
             >
               <div className="pf-v6-u-pt-lg">
                 {isTerminalMounted && (
-                  <SandboxTerminalTab
-                    workspace={workspace}
-                    sandboxName={sandboxName}
-                  />
+                  <>
+                    {agent && (
+                      <div className="pf-v6-u-mb-md">
+                        <AgentBlockedPanel
+                          workspace={workspace}
+                          sandboxName={sandboxName}
+                          agentName={agent.name}
+                          chunks={draftsQuery.data?.chunks ?? []}
+                        />
+                      </div>
+                    )}
+                    <SandboxTerminalTab
+                      workspace={workspace}
+                      sandboxName={sandboxName}
+                      initialCommand={terminalCommand}
+                      suggested={agent}
+                    />
+                  </>
                 )}
               </div>
             </Tab>

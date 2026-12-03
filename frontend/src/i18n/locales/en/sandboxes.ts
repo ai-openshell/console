@@ -107,6 +107,76 @@ export default {
       template: 'Template {{name}}',
     },
   },
+  // New agent: an agent is a sandbox started from a template that says it is
+  // one (frontend/src/agents/agents.ts).
+  newAgent: {
+    title: 'New agent',
+    intro:
+      'Pick an agent, give it a credential, and it opens in a terminal, ready to work.',
+    action: 'New agent',
+    gallery: 'Agents',
+    starter: 'Starter',
+    starterHelp:
+      "Comes with the console. Creating it adds its template and profile to this workspace, so it's here next time.",
+    adminOnly:
+      'A workspace admin adds this agent to the workspace once. Ask one to create it first.',
+    custom: 'Your own agent',
+    customHelp:
+      'Any image can be an agent: create a template with the label console.openshell.ai/kind=agent and a command annotation.',
+    templatesError: "Couldn't load this workspace's templates.",
+    image: 'Image',
+    defaultImage: 'the default image',
+    runs: 'Starts',
+    credential: {
+      label: 'Credential',
+      // {{name}} is a provider's name.
+      existing: 'Use {{name}}',
+      existingHelp: 'A provider in this workspace already holds it.',
+      add: 'Add a credential',
+      none: 'None for now',
+      // {{hosts}} is the endpoints the provider would allow.
+      noneHelp:
+        "The agent can't reach {{hosts}} until you attach a provider. You can sign in from inside the agent if it supports that.",
+      saved:
+        'Saved as a provider in this workspace. The sandbox never sees the value: it gets a placeholder, and the gateway swaps in the real one on outgoing requests.',
+      noProfile:
+        "This agent works with any model provider. Attach the ones it should use; each provider's profile must list the agent's binary as it's installed in the image.",
+      noProviders: 'No providers in this workspace yet.',
+      addCustom: 'Add a custom endpoint',
+    },
+    name: 'Name',
+    nameHelp: 'Optional. Leave it empty to get a generated name.',
+    nameInvalid:
+      'Lowercase letters, digits and hyphens, starting and ending with a letter or digit.',
+    creates: {
+      toggle: 'What this creates',
+      profile: 'Imports the provider profile {{profile}} into {{workspace}}',
+      template: 'Adds the template {{template}}, image {{image}}',
+      provider: 'Creates the provider {{provider}}, holding your credential',
+      sandbox:
+        'Creates a sandbox from the template, with the default policy and {{providers}}',
+      noProviders: 'no providers',
+      terminal: 'Opens a terminal running {{command}}',
+      cli: 'The same with the openshell CLI:',
+      cliPolicy:
+        '# policy.yaml: the default policy, from Policy file on Create sandbox',
+    },
+    submit: 'Create agent',
+    progress: {
+      // {{name}} is the agent's display name.
+      title: 'Creating {{name}}',
+      profile: 'Import the provider profile',
+      template: 'Add the agent template',
+      provider: 'Save the credential as a provider',
+      sandbox: 'Create the sandbox',
+      ready: 'Wait for the sandbox to start',
+      failed: '{{step}}: failed',
+      retry: 'Try again',
+      openSandbox: 'Open the sandbox as it is',
+      back: 'Back',
+    },
+    toast: '{{name}} is ready',
+  },
   drafts: {
     status: {
       // The dropdown's accessible name; it names the filter, not its value.

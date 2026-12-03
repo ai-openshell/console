@@ -79,11 +79,20 @@ const TERM_COLOURS: Record<
 type SandboxTerminalTabProps = {
   workspace: string;
   sandboxName: string;
+  // What the first session runs instead of the default shell, one argument
+  // to an entry. It is shown in the options, where it can be changed.
+  initialCommand?: string[];
+  // What the sandbox was made to run, offered as a button: a click starts a
+  // session on it. It is never started without one, since whoever opens the
+  // tab may not be who chose it.
+  suggested?: { name: string; command: string[] };
 };
 
 const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
   workspace,
   sandboxName,
+  initialCommand,
+  suggested,
 }) => {
   const termRef = useRef<HTMLDivElement>(null);
   // The terminal of the session that is open, so that a theme toggle can
@@ -102,12 +111,21 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
 
   // The options form. They apply to the next session; the one that is open
   // keeps what it started with (startRef).
-  const [options, setOptions] = useState<TerminalSessionOptions>(
-    DEFAULT_TERMINAL_SESSION_OPTIONS,
+  const [options, setOptions] = useState<TerminalSessionOptions>(() =>
+    initialCommand?.length
+      ? {
+          ...DEFAULT_TERMINAL_SESSION_OPTIONS,
+          commandText: initialCommand.join('\n'),
+        }
+      : DEFAULT_TERMINAL_SESSION_OPTIONS,
   );
   const [optionsExpanded, setOptionsExpanded] = useState(false);
   const [optionsError, setOptionsError] = useState<string | null>(null);
-  const startRef = useRef<TerminalStartMessage>({ type: 'start' });
+  const startRef = useRef<TerminalStartMessage>(
+    initialCommand?.length
+      ? { type: 'start', command: initialCommand }
+      : { type: 'start' },
+  );
 
   const disconnect = () => {
     sessionCleanupRef.current?.();
@@ -247,10 +265,29 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     connect();
   };
 
+  const startSuggested = () => {
+    if (!suggested) return;
+    setOptions({ ...options, commandText: suggested.command.join('\n') });
+    setOptionsError(null);
+    startRef.current = { type: 'start', command: suggested.command };
+    connect();
+  };
+
   const unsplit = isUnsplitCommand(parseCommand(options.commandText));
 
   return (
     <Stack hasGutter>
+      {suggested && (
+        <StackItem>
+          <Button
+            variant="secondary"
+            onClick={startSuggested}
+            data-testid="terminal-start-suggested"
+          >
+            Start {suggested.name}
+          </Button>
+        </StackItem>
+      )}
       <StackItem>
         <ExpandableSection
           toggleText="Session options"

@@ -30,6 +30,7 @@ import ProviderDetailPage from '../pages/ProviderDetailPage';
 import ProviderProfilesPage from '../pages/ProviderProfilesPage';
 import GlobalPolicyPage from '../pages/GlobalPolicyPage';
 import CreateSandboxPage from '../pages/CreateSandboxPage';
+import NewAgentPage from '../pages/NewAgentPage';
 import ProposalsPage from '../pages/ProposalsPage';
 import SettingsPage from '../pages/SettingsPage';
 import { useUserRole } from '../api/rbac';
@@ -184,6 +185,37 @@ const CreateSandboxRoute: React.FC = () => {
   );
 };
 
+const NewAgentRoute: React.FC = () => {
+  const { workspace } = useParams<{ workspace: string }>();
+  const navigate = useNavigate();
+  if (!workspace) {
+    return <Navigate to="/workspaces" replace />;
+  }
+  return (
+    <>
+      <SectionCrumbs
+        workspace={workspace}
+        section="sandboxes"
+        leaf="New agent"
+      />
+      <NewAgentPage
+        workspace={workspace}
+        // The command that starts the agent travels in the navigation state,
+        // which a link from outside the app cannot set: opening a URL never
+        // runs a command.
+        onCreated={(name, command) =>
+          navigate(
+            `/workspaces/${workspace}/sandboxes/${name}?tab=terminal`,
+            command.length > 0
+              ? { state: { terminalCommand: command } }
+              : undefined,
+          )
+        }
+      />
+    </>
+  );
+};
+
 const ProviderDetailRoute: React.FC = () => {
   const { workspace, provider } = useParams<{
     workspace: string;
@@ -325,6 +357,10 @@ const AuthenticatedRoutes: React.FC<{ sessionAlert?: React.ReactNode }> = ({
       <Route
         path="/workspaces/:workspace/create-sandbox"
         element={<CreateSandboxRoute />}
+      />
+      <Route
+        path="/workspaces/:workspace/new-agent"
+        element={<NewAgentRoute />}
       />
       <Route
         path="/workspaces/:workspace/providers/:provider"
