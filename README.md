@@ -1,6 +1,6 @@
 # OpenShell Dashboard
 
-A web admin UI for [OpenShell](https://github.com/NVIDIA/OpenShell), the open-source agent sandboxing platform. It is a standalone application: a Go backend-for-frontend (the BFF) that reaches one OpenShell gateway through the OpenShell Go SDK, and a React UI built with PatternFly 6. It ships as a container image and a Helm chart.
+A web admin UI for [OpenShell](https://github.com/NVIDIA/OpenShell), the open-source agent sandboxing platform. It is a standalone application: a Go backend-for-frontend (the BFF) that reaches one OpenShell gateway through the OpenShell Go SDK, and a React UI built with PatternFly 6. It ships as a container image and a Helm chart, and runs either on your own machine next to a local gateway or on a cluster next to a gateway installed there.
 
 ## Features
 
@@ -13,7 +13,26 @@ A web admin UI for [OpenShell](https://github.com/NVIDIA/OpenShell), the open-so
 
 ## Install
 
-The dashboard is installed with its Helm chart, in the namespace of the gateway it manages. You need:
+The dashboard runs where its gateway is, in one of two ways. Both are supported; pick the one that matches your gateway. [docs/install.md](docs/install.md) compares them.
+
+### On your machine, next to a local gateway
+
+If you installed OpenShell on your workstation, its installer started a gateway there and gave the `openshell` CLI a client certificate for it. The dashboard uses the same certificate, with no Kubernetes and no sign-in, and listens on `127.0.0.1` only. On Linux:
+
+```sh
+MTLS="$HOME/.config/openshell/gateways/openshell/mtls"
+docker run --rm --network host --user "$(id -u):$(id -g)" -v "$MTLS:/mtls:ro" \
+  -e LISTEN_ADDRESS=127.0.0.1 -e AUTH_DISABLED=true \
+  -e OPENSHELL_GATEWAY_URL=https://127.0.0.1:17670 \
+  -e GATEWAY_CA_CERT=/mtls/ca.crt -e GATEWAY_CLIENT_CERT=/mtls/tls.crt -e GATEWAY_CLIENT_KEY=/mtls/tls.key \
+  quay.io/ai-openshell/console:0.1
+```
+
+Then open `http://localhost:8080`. On macOS, where a container cannot reach the gateway's loopback address, build the dashboard from a release and run it as a program: [Run it on your machine](docs/install-local.md) has both, with Podman and troubleshooting.
+
+### On Kubernetes or OpenShift, behind sign-in
+
+For a gateway installed on a cluster from its Helm chart, the dashboard's Helm chart installs it in the gateway's namespace, with oauth2-proxy in front to sign users in through an OIDC provider. You need:
 
 - A Kubernetes cluster with a Gateway API controller, and a Gateway whose HTTPS listener admits routes from the namespace `openshell`. On OpenShift the chart can create a Route instead.
 - An OpenShell gateway `0.1.x`, installed from its Helm chart as release `openshell` in the namespace `openshell`.
@@ -62,7 +81,7 @@ helm upgrade --install console \
 
 `<dashboard version>` is the newest dashboard release whose first two numbers match your gateway's: a `0.1.N` for a gateway `0.1.x` ([Compatibility](#compatibility), [releases](https://github.com/ai-openshell/console/releases)).
 
-Then open `https://dashboard.example.com` and sign in. The [install guide](docs/install.md) has every step: Keycloak, the gateway's settings, OpenShift, sign-out and workspace membership.
+Then open `https://dashboard.example.com` and sign in. [Install on Kubernetes or OpenShift](docs/install-kubernetes.md) has every step: Keycloak, the gateway's settings, OpenShift, sign-out and workspace membership.
 
 ## Compatibility
 
@@ -98,7 +117,9 @@ gateway does not return a total count.
 
 ## Documentation
 
-- [Install](docs/install.md): the full guide, with Keycloak, OpenShift and troubleshooting
+- [Install](docs/install.md): the two ways to run it, side by side
+  - [Run it on your machine](docs/install-local.md): next to a local gateway, with the container image or a build of a release
+  - [Install on Kubernetes or OpenShift](docs/install-kubernetes.md): the Helm chart, with Keycloak, OpenShift and troubleshooting
 - [Authentication](docs/authentication.md): how sign-in works and what the identity provider must issue
 - [Configuration](docs/configuration.md): BFF flags and environment variables, feature flags, TLS
 - [Compatibility](docs/compatibility.md): gateway release lines and the compatibility notice
