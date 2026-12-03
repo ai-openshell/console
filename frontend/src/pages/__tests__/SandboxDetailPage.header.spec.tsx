@@ -256,10 +256,14 @@ describe('SandboxDetailPage header', () => {
       );
 
     // Gateway 0.1.9 with the Docker driver removes a sandbox whose image
-    // could not be pulled when it is asked to stop it, and answers 404.
-    it('says the sandbox is gone when the gateway finds none to stop', () => {
+    // could not be pulled when it is asked to stop it, and answers 404. The
+    // stop hook marks the failure once a read has found no sandbox either.
+    it('says the sandbox is gone when a stop and a read both find none', () => {
       failStopWith(
-        Object.assign(new Error('sandbox not found'), { status: 404 }),
+        Object.assign(new Error('sandbox not found'), {
+          status: 404,
+          sandboxGone: true,
+        }),
       );
       renderPage(makeSandbox({ phase: 'ERROR' }));
       fireEvent.click(screen.getByTestId('sandbox-stop-button'));
@@ -270,6 +274,20 @@ describe('SandboxDetailPage header', () => {
       expect(title).toMatch(/image could not be pulled/);
       expect(variant).toBe(AlertVariant.warning);
       expect(mockAddDanger).not.toHaveBeenCalled();
+    });
+
+    // A 404 the read did not bear out: the gateway still holds the sandbox.
+    it('does not say the sandbox is gone on a 404 alone', () => {
+      failStopWith(
+        Object.assign(new Error('sandbox not found'), { status: 404 }),
+      );
+      renderPage(makeSandbox({ phase: 'ERROR' }));
+      fireEvent.click(screen.getByTestId('sandbox-stop-button'));
+
+      expect(mockAddDanger).toHaveBeenCalledWith(
+        'Failed to stop sandbox: sandbox not found',
+      );
+      expect(mockAddAlert).not.toHaveBeenCalled();
     });
 
     it("shows any other refusal in the gateway's words", () => {

@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import { post } from '../client';
+import { get, post } from '../client';
 import { sandboxKeys } from '../queryKeys';
 import { useStopSandbox } from '../sandboxes';
 
@@ -72,6 +72,10 @@ it('re-reads them after a stop that failed, without waiting for it', async () =>
     status: 404,
   });
   (post as jest.Mock).mockRejectedValue(notFound);
+  // The read that confirms the 404 finds no sandbox either.
+  (get as jest.Mock).mockRejectedValue(
+    Object.assign(new Error('sandbox not found'), { status: 404 }),
+  );
   let reads = 0;
   const readSandbox = jest.fn(() => {
     reads += 1;
@@ -96,4 +100,78 @@ it('re-reads them after a stop that failed, without waiting for it', async () =>
   ).toBe('fetching');
 
   client.clear();
+});
+
+// A stop's 404 is not proof that the sandbox is gone: a compute driver that
+// finds no container can answer it for a sandbox the gateway still holds. So
+// the hook reads the sandbox before it says so.
+describe('a stop the gateway answers with "not found"', () => {
+  const stopNotFound = () =>
+    Object.assign(new Error('sandbox not found'), { status: 404 });
+
+  const stopAndFail = async (): Promise<unknown> => {
+    const { client, result } = mountWithStop(() =>
+      Promise.resolve({ metadata: { name: 'agent' } }),
+    );
+    await waitFor(() => expect(result.current.sandbox.isSuccess).toBe(true));
+    const onError = jest.fn();
+    act(() => {
+      result.current.stop.mutate('agent', { onError });
+    });
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    client.clear();
+    return onError.mock.calls[0][0];
+  };
+
+  it('is a sandbox that is gone when a read finds none either', async () => {
+    const failure = stopNotFound();
+    (post as jest.Mock).mockRejectedValue(failure);
+    (get as jest.Mock).mockRejectedValue(stopNotFound());
+
+    const error = await stopAndFail();
+
+    expect(get).toHaveBeenCalledWith(
+      '/api/v1/workspaces/team-a/sandboxes/agent',
+    );
+    expect(error).toBe(failure);
+    expect(error).toMatchObject({ status: 404, sandboxGone: true });
+  });
+
+  it('is a stop that failed when the read still finds the sandbox', async () => {
+    const failure = stopNotFound();
+    (post as jest.Mock).mockRejectedValue(failure);
+    (get as jest.Mock).mockResolvedValue({ metadata: { name: 'agent' } });
+
+    const error = await stopAndFail();
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(error).toBe(failure);
+    expect(error).not.toHaveProperty('sandboxGone');
+  });
+
+  it('is a stop that failed when the read fails another way', async () => {
+    const failure = stopNotFound();
+    (post as jest.Mock).mockRejectedValue(failure);
+    (get as jest.Mock).mockRejectedValue(
+      Object.assign(new Error('gateway unavailable'), { status: 502 }),
+    );
+
+    const error = await stopAndFail();
+
+    expect(error).toBe(failure);
+    expect(error).not.toHaveProperty('sandboxGone');
+  });
+
+  it('reads nothing after any other failure of a stop', async () => {
+    const failure = Object.assign(new Error('sandbox must be Ready to stop'), {
+      status: 409,
+    });
+    (post as jest.Mock).mockRejectedValue(failure);
+
+    const error = await stopAndFail();
+
+    expect(get).not.toHaveBeenCalled();
+    expect(error).toBe(failure);
+    expect(error).not.toHaveProperty('sandboxGone');
+  });
 });

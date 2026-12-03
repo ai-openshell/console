@@ -20,8 +20,9 @@ import type { Sandbox, SandboxPhase } from '../types';
 //
 // One stop was measured to remove the sandbox: of a sandbox in ERROR because
 // its image could not be pulled, which never had a container. The gateway
-// answers 404 and the sandbox is gone. The pages then say that it no longer
-// exists (stopFoundNoSandbox below) and re-read at once.
+// answers 404 and a read of the sandbox right after finds none. The pages
+// then say that it no longer exists (stopFoundNoSandbox below) and re-read at
+// once.
 export const canStopSandbox = (phase: SandboxPhase): boolean =>
   phase === 'READY' ||
   phase === 'COMPLETED' ||
@@ -29,12 +30,16 @@ export const canStopSandbox = (phase: SandboxPhase): boolean =>
   phase === 'SUSPENDING' ||
   phase === 'SUSPENDED';
 
-// Whether a stop that failed found no sandbox: the gateway's 404. It is what
-// the stop above answers, and what a stop of a sandbox somebody else has just
-// deleted answers. Either way the sandbox is gone, and the pages say that
-// instead of "failed to stop".
+// Whether a stop that failed found no sandbox, and a read of the sandbox
+// found none either (`sandboxGone`, set by useStopSandbox). That is the stop
+// above, and a stop of a sandbox somebody else has just deleted. Either way
+// the sandbox is gone, and the pages say that instead of "failed to stop".
+//
+// The stop's 404 alone is not enough: a compute driver that finds no
+// container can answer it for a sandbox the gateway still holds, and that is
+// a stop that failed.
 export const stopFoundNoSandbox = (error: unknown): boolean =>
-  (error as { status?: number } | null)?.status === 404;
+  (error as { sandboxGone?: boolean } | null)?.sandboxGone === true;
 
 // Start. Offered from STOPPED only, which is less than the gateway takes:
 //

@@ -42,9 +42,9 @@ export default {
     resuming: 'Resuming sandbox {{name}}',
     suspendFailed: 'Failed to suspend sandbox {{name}}: {{message}}',
     resumeFailed: 'Failed to resume sandbox {{name}}: {{message}}',
-    // The gateway answered a stop with "not found". On some compute drivers
-    // that is what a stop does to a sandbox in ERROR that never got a
-    // container.
+    // The gateway answered a stop with "not found", and a read of the
+    // sandbox found none either. On some compute drivers that is what a stop
+    // does to a sandbox in ERROR that never got a container.
     stopRemoved:
       'Sandbox {{name}} no longer exists. A stop removes a sandbox that never started, such as one whose image could not be pulled; it may also have been deleted elsewhere.',
   },

@@ -102,13 +102,20 @@ describe('lifecycle actions', () => {
 });
 
 describe('stopFoundNoSandbox', () => {
-  const failure = (status: number) =>
-    Object.assign(new Error('sandbox not found'), { status });
+  const failure = (status: number, extra: object = {}) =>
+    Object.assign(new Error('sandbox not found'), { status, ...extra });
 
-  // What gateway 0.1.9 answers, with the Docker driver, when it removes a
-  // sandbox whose image could not be pulled instead of stopping it.
-  it('reads a 404 as a sandbox that is gone', () => {
-    expect(stopFoundNoSandbox(failure(404))).toBe(true);
+  // What useStopSandbox hands on when gateway 0.1.9, with the Docker driver,
+  // has removed a sandbox whose image could not be pulled instead of stopping
+  // it: the stop's 404, marked once a read found no sandbox either.
+  it('reads a 404 that a read bore out as a sandbox that is gone', () => {
+    expect(stopFoundNoSandbox(failure(404, { sandboxGone: true }))).toBe(true);
+  });
+
+  // A driver that finds no container can answer 404 for a sandbox the gateway
+  // still holds.
+  it('reads a 404 alone as a stop that failed', () => {
+    expect(stopFoundNoSandbox(failure(404))).toBe(false);
   });
 
   it.each([409, 500, 502])('reads a %d as a stop that failed', (status) => {

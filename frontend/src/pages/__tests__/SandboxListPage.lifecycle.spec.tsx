@@ -197,12 +197,16 @@ describe('SandboxListPage lifecycle actions', () => {
   });
 
   // Gateway 0.1.9 with the Docker driver removes a sandbox whose image could
-  // not be pulled when it is asked to stop it, and answers 404.
-  it('says the sandbox is gone when the gateway finds none to stop', () => {
+  // not be pulled when it is asked to stop it, and answers 404. The stop hook
+  // marks the failure once a read has found no sandbox either.
+  it('says the sandbox is gone when a stop and a read both find none', () => {
     mockMutate.stop.mockImplementationOnce(
       (_name: string, options: MutateOptions) =>
         options.onError?.(
-          Object.assign(new Error('sandbox not found'), { status: 404 }),
+          Object.assign(new Error('sandbox not found'), {
+            status: 404,
+            sandboxGone: true,
+          }),
         ),
     );
     openActions('ERROR');
@@ -215,6 +219,23 @@ describe('SandboxListPage lifecycle actions', () => {
     expect(variant).toBe(AlertVariant.warning);
     expect(mockAddDanger).not.toHaveBeenCalled();
     expect(mockAddSuccess).not.toHaveBeenCalled();
+  });
+
+  // A 404 the read did not bear out: the gateway still holds the sandbox.
+  it('does not say the sandbox is gone on a 404 alone', () => {
+    mockMutate.stop.mockImplementationOnce(
+      (_name: string, options: MutateOptions) =>
+        options.onError?.(
+          Object.assign(new Error('sandbox not found'), { status: 404 }),
+        ),
+    );
+    openActions('ERROR');
+    choose('Stop');
+
+    expect(mockAddDanger).toHaveBeenCalledWith(
+      'Failed to stop sandbox agent-1: sandbox not found',
+    );
+    expect(mockAddAlert).not.toHaveBeenCalled();
   });
 
   it("shows any other refusal of a stop in the gateway's words", () => {

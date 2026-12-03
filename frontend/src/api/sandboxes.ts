@@ -16,6 +16,7 @@ import {
   post,
   sessionExpiredError,
 } from './client';
+import type { ApiError } from './client';
 import { policyKeys, sandboxKeys } from './queryKeys';
 import { pagedPath } from './pagination';
 import type { ListPage, PageRequest } from './pagination';
@@ -326,10 +327,45 @@ export const useDeleteSandbox = (workspace: string) => {
   });
 };
 
+// A stop the gateway answered with "not found", confirmed by a read of the
+// sandbox that found none either.
+export type SandboxGoneError = ApiError & { sandboxGone: true };
+
+const statusOf = (error: unknown): number | undefined =>
+  (error as { status?: number } | null)?.status;
+
+// Sends a stop and, when the gateway answers it with "not found", reads the
+// sandbox before saying what that means. A 404 from a stop is not proof that
+// the sandbox is gone: a compute driver that finds no container can answer
+// it for a sandbox the gateway still holds. So the failure is marked as
+// `sandboxGone` only when the read finds no sandbox either. A read that
+// finds it, or that fails any other way, leaves the stop's own failure as it
+// was.
+const stopSandboxAndConfirm = async (
+  workspace: string,
+  name: string,
+): Promise<Sandbox> => {
+  try {
+    return await stopSandbox(workspace, name);
+  } catch (stopError) {
+    if (statusOf(stopError) !== 404) {
+      throw stopError;
+    }
+    try {
+      await getSandbox(workspace, name);
+    } catch (readError) {
+      if (statusOf(readError) === 404) {
+        throw Object.assign(stopError as ApiError, { sandboxGone: true });
+      }
+    }
+    throw stopError;
+  }
+};
+
 export const useStopSandbox = (workspace: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => stopSandbox(workspace, name),
+    mutationFn: (name: string) => stopSandboxAndConfirm(workspace, name),
     // After a stop that failed, too. The gateway can answer a stop with "not
     // found" and have removed the sandbox: measured on 0.1.9 with the Docker
     // driver, for a sandbox in ERROR whose image could not be pulled. The
