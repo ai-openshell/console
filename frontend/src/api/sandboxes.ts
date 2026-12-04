@@ -16,6 +16,7 @@ import {
   post,
   sessionExpiredError,
 } from './client';
+import type { ApiError } from './client';
 import { policyKeys, sandboxKeys } from './queryKeys';
 import { pagedPath } from './pagination';
 import type { ListPage, PageRequest } from './pagination';
@@ -99,6 +100,31 @@ export const startSandbox = (
 ): Promise<Sandbox> =>
   post<Sandbox>(
     `/api/v1/workspaces/${encodeURIComponent(workspace)}/sandboxes/${encodeURIComponent(name)}/start`,
+  );
+
+export const suspendSandbox = (
+  workspace: string,
+  name: string,
+): Promise<Sandbox> =>
+  post<Sandbox>(
+    `/api/v1/workspaces/${encodeURIComponent(workspace)}/sandboxes/${encodeURIComponent(name)}/suspend`,
+  );
+
+// ResumeSandboxRequest.restart_if_restore_fails: whether the sandbox may boot
+// cleanly when its memory state cannot be restored. Left out, a resume that
+// cannot restore fails and the sandbox stays suspended.
+export type ResumeSandboxOptions = {
+  restartIfRestoreFails?: boolean;
+};
+
+export const resumeSandbox = (
+  workspace: string,
+  name: string,
+  options?: ResumeSandboxOptions,
+): Promise<Sandbox> =>
+  post<Sandbox>(
+    `/api/v1/workspaces/${encodeURIComponent(workspace)}/sandboxes/${encodeURIComponent(name)}/resume`,
+    options,
   );
 
 export const useSandboxes = (workspace: string, labelSelector?: string) =>
@@ -301,12 +327,56 @@ export const useDeleteSandbox = (workspace: string) => {
   });
 };
 
+// A stop the gateway answered with "not found", confirmed by a read of the
+// sandbox that found none either.
+export type SandboxGoneError = ApiError & { sandboxGone: true };
+
+const statusOf = (error: unknown): number | undefined =>
+  (error as { status?: number } | null)?.status;
+
+// Sends a stop and, when the gateway answers it with "not found", reads the
+// sandbox before saying what that means. A 404 from a stop is not proof that
+// the sandbox is gone: a compute driver that finds no container can answer
+// it for a sandbox the gateway still holds. So the failure is marked as
+// `sandboxGone` only when the read finds no sandbox either. A read that
+// finds it, or that fails any other way, leaves the stop's own failure as it
+// was.
+const stopSandboxAndConfirm = async (
+  workspace: string,
+  name: string,
+): Promise<Sandbox> => {
+  try {
+    return await stopSandbox(workspace, name);
+  } catch (stopError) {
+    if (statusOf(stopError) !== 404) {
+      throw stopError;
+    }
+    try {
+      await getSandbox(workspace, name);
+    } catch (readError) {
+      if (statusOf(readError) === 404) {
+        throw Object.assign(stopError as ApiError, { sandboxGone: true });
+      }
+    }
+    throw stopError;
+  }
+};
+
 export const useStopSandbox = (workspace: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (name: string) => stopSandbox(workspace, name),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: sandboxKeys.scope(workspace) }),
+    mutationFn: (name: string) => stopSandboxAndConfirm(workspace, name),
+    // After a stop that failed, too. The gateway can answer a stop with "not
+    // found" and have removed the sandbox: measured on 0.1.9 with the Docker
+    // driver, for a sandbox in ERROR whose image could not be pulled. The
+    // list and the page must then stop showing it, not keep it until the next
+    // poll. As after a delete, the mutation does not wait for the re-read: the
+    // re-read of a sandbox that is gone can only fail.
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: sandboxKeys.scope(workspace),
+      });
+    },
   });
 };
 
@@ -314,6 +384,26 @@ export const useStartSandbox = (workspace: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => startSandbox(workspace, name),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: sandboxKeys.scope(workspace) }),
+  });
+};
+
+export const useSuspendSandbox = (workspace: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => suspendSandbox(workspace, name),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: sandboxKeys.scope(workspace) }),
+  });
+};
+
+// Resumes the way `openshell sandbox resume` does: from the memory state the
+// sandbox kept, and not at all when that cannot be restored.
+export const useResumeSandbox = (workspace: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => resumeSandbox(workspace, name),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: sandboxKeys.scope(workspace) }),
   });

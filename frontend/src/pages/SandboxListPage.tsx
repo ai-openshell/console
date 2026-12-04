@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  AlertVariant,
   Bullseye,
   Button,
   Dropdown,
@@ -39,8 +40,10 @@ import { sandboxKeys } from '../api/queryKeys';
 import {
   deleteSandbox,
   useSandboxPage,
+  useResumeSandbox,
   useStartSandbox,
   useStopSandbox,
+  useSuspendSandbox,
 } from '../api/sandboxes';
 import { useAlerts } from '../app/AlertContext';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
@@ -61,7 +64,10 @@ import {
 import { useCursorSelection } from '../hooks/useCursorSelection';
 import { useI18n } from '../i18n';
 import { describeDeletions, type ResourceNoun } from '../utils/deletion';
-import { hasPolicyRevision } from '../utils/sandboxLifecycle';
+import {
+  hasPolicyRevision,
+  stopFoundNoSandbox,
+} from '../utils/sandboxLifecycle';
 import { combineSandboxLabelSelector } from '../utils/sandboxLabelSelector';
 import type { Sandbox } from '../types';
 
@@ -133,6 +139,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   const [nameFilter, setNameFilter] = useState('');
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const { t: tCommon } = useI18n('common');
+  const { t: tSandboxes } = useI18n('sandboxes');
   const [viewMode, setViewMode] = useState<ViewMode>(getInitialViewMode);
   const scope = `${workspace}\0${labelSelector}\0${typeLabel}`;
   const {
@@ -218,6 +225,8 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   const { addAlert, addSuccess, addDanger } = useAlerts();
   const stopSandbox = useStopSandbox(workspace);
   const startSandbox = useStartSandbox(workspace);
+  const suspendSandbox = useSuspendSandbox(workspace);
+  const resumeSandbox = useResumeSandbox(workspace);
   const bulkDelete = useBulkDelete(
     (name) => deleteSandbox(workspace, name),
     sandboxKeys.scope(workspace),
@@ -526,9 +535,16 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                       onSuccess: () =>
                         addSuccess(`Stopping sandbox ${sandbox.metadata.name}`),
                       onError: (err) =>
-                        addDanger(
-                          `Failed to stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
-                        ),
+                        stopFoundNoSandbox(err)
+                          ? addAlert(
+                              tSandboxes('lifecycle.stopRemoved', {
+                                name: sandbox.metadata.name,
+                              }),
+                              AlertVariant.warning,
+                            )
+                          : addDanger(
+                              `Failed to stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
+                            ),
                     })
                   }
                   onStart={() =>
@@ -538,6 +554,40 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                       onError: (err) =>
                         addDanger(
                           `Failed to start sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
+                        ),
+                    })
+                  }
+                  onSuspend={() =>
+                    suspendSandbox.mutate(sandbox.metadata.name, {
+                      onSuccess: () =>
+                        addSuccess(
+                          tSandboxes('lifecycle.suspending', {
+                            name: sandbox.metadata.name,
+                          }),
+                        ),
+                      onError: (err) =>
+                        addDanger(
+                          tSandboxes('lifecycle.suspendFailed', {
+                            name: sandbox.metadata.name,
+                            message: (err as Error).message,
+                          }),
+                        ),
+                    })
+                  }
+                  onResume={() =>
+                    resumeSandbox.mutate(sandbox.metadata.name, {
+                      onSuccess: () =>
+                        addSuccess(
+                          tSandboxes('lifecycle.resuming', {
+                            name: sandbox.metadata.name,
+                          }),
+                        ),
+                      onError: (err) =>
+                        addDanger(
+                          tSandboxes('lifecycle.resumeFailed', {
+                            name: sandbox.metadata.name,
+                            message: (err as Error).message,
+                          }),
                         ),
                     })
                   }
