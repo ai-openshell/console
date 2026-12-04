@@ -1,6 +1,6 @@
 # Development
 
-How to run the dashboard from a checkout, test it, and find your way around the code. To install it on a cluster, see [install.md](install.md).
+How to run the dashboard from a checkout, test it, and find your way around the code. To run a released dashboard instead, on your machine or on a cluster, see [Install](install.md).
 
 ## Prerequisites
 
@@ -9,6 +9,8 @@ How to run the dashboard from a checkout, test it, and find your way around the 
 - For `make lint`, [golangci-lint](https://github.com/golangci/golangci-lint) v2 built with Go 1.26.7 or newer; an older build stops before it lints. CI runs v2.12.2.
 
 ## Run it locally
+
+This runs the dashboard from your checkout, with hot reload, against a gateway the stack starts for you. To use a released dashboard with the gateway OpenShell installed on your machine, see [Run it on your machine](install-local.md) instead.
 
 ```sh
 make setup      # once: the frontend and Go dependencies

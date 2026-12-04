@@ -54,7 +54,7 @@ kc set-password -r openshell --username user1 --new-password "$USER_PASSWORD"
 
 ## Differences from the install guide's steps
 
-The commands above cover step 1 of the [install guide](../../../docs/install.md); the redirect URIs in the realm file are for the host `dashboard.example.com`. In the steps after it:
+The commands above cover step 1 of the [install guide](../../../docs/install-kubernetes.md); the redirect URIs in the realm file are for the host `dashboard.example.com`. In the steps after it:
 
 - The issuer, in the gateway's values and in `values.yaml`, is the URL above.
 - The gateway and the dashboard both need the CA, as a ConfigMap: `kubectl -n openshell create configmap keycloak-ca --from-file=ca.crt`. Then add `--set server.oidc.caConfigMapName=keycloak-ca` to the gateway's `helm` command, and `caConfigMapName: keycloak-ca` under `oidc` in `values.yaml`.

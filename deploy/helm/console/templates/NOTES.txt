@@ -21,5 +21,5 @@ Gateway Service existence was checked in the release namespace.
 Sign-out ends only the dashboard session. The identity provider's session stays,
 so the next visit signs the same user in again without a password. Set
 oidc.backendLogoutURL to the provider's logout URL (derived from the issuer for
-provider keycloak-oidc), or see "Sign-out" in docs/install.md.
+provider keycloak-oidc), or see "Sign-out" in docs/install-kubernetes.md.
 {{- end }}

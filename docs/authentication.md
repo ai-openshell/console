@@ -1,6 +1,8 @@
 # Authentication
 
-The dashboard signs nobody in and decides nothing about access: an auth proxy in front of it signs users in, the BFF passes each user's token on, and the OpenShell gateway decides. [The install guide](install.md) sets this up with Keycloak.
+The dashboard signs nobody in and decides nothing about access: an auth proxy in front of it signs users in, the BFF passes each user's token on, and the OpenShell gateway decides. [The Kubernetes install guide](install-kubernetes.md) sets this up with Keycloak.
+
+On your own machine, next to a local gateway, the dashboard runs without the proxy and without sign-in instead: `AUTH_DISABLED=true`, listening on `127.0.0.1`, with the `openshell` CLI's client certificate as its identity at the gateway ([Run it on your machine](install-local.md)). The rest of this page is about the first case.
 
 ```text
 browser
@@ -33,7 +35,7 @@ The auth proxy and the gateway use the same issuer. In the **access token** that
 - The gateway's roles claim holds the gateway's admin role or user role.
 - `sub` identifies the user. Workspace memberships are keyed by it.
 
-Never point the gateway's roles claim at `aud`: the audience says who a token is for, not what its user may do. [Step 2 of the install guide](install.md#2-check-a-token) checks a token before installing.
+Never point the gateway's roles claim at `aud`: the audience says who a token is for, not what its user may do. [Step 2 of the install guide](install-kubernetes.md#2-check-a-token) checks a token before installing.
 
 ## Keycloak
 
@@ -54,7 +56,7 @@ Keep `oidc.provider: oidc`, the default, and leave `oidc.allowedRoles` unset: th
 - The session is oauth2-proxy's cookie, Secure and HttpOnly. The BFF keeps none.
 - oauth2-proxy refreshes the access token every `authProxy.cookie.refresh` (default `2m`). Keep that below the provider's access-token lifetime, or the gateway refuses an expired token while the UI still looks signed in.
 - On a 401 the UI reloads the page once, so the auth proxy can sign the user in again.
-- Signing out sends the browser to `LOGOUT_URL` (`dashboard.logoutURL` in the chart, default `/oauth2/sign_out?rd=/oauth2/sign_in`), which ends the proxy's session. With provider `keycloak-oidc` the proxy also ends the Keycloak session; for other providers see [Sign-out](install.md#sign-out).
+- Signing out sends the browser to `LOGOUT_URL` (`dashboard.logoutURL` in the chart, default `/oauth2/sign_out?rd=/oauth2/sign_in`), which ends the proxy's session. With provider `keycloak-oidc` the proxy also ends the Keycloak session; for other providers see [Sign-out](install-kubernetes.md#sign-out).
 
 ## The proxy is the only path to the BFF
 

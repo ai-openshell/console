@@ -158,7 +158,7 @@ Every setting is a CLI flag with an environment variable, read in `cmd/server/ma
 | Env var | Flag | Default | Description |
 | --------- | ------ | --------- | ------------- |
 | `OPENSHELL_GATEWAY_URL` | `-gateway-url` | `localhost:50051` | Gateway gRPC endpoint. `grpcs://` or `https://` for TLS; `grpc://`, `http://` or no scheme for plaintext |
-| `AUTH_DISABLED` | `-auth-disabled` | `false` | Local development only: every request is a synthetic `dev-user`, and no token is forwarded to the gateway |
+| `AUTH_DISABLED` | `-auth-disabled` | `false` | Only for a dashboard nobody else can reach (a workstation on `127.0.0.1` next to a local gateway, or development): every request is a synthetic `dev-user`, and no token is forwarded to the gateway |
 | `GATEWAY_RELEASE_LINE` | `-gateway-release-line` | compiled in | Gateway release line this build is for, written `major.minor` (`0.1`). A gateway whose version starts with those two numbers is `supported` (any patch, pre-release, dev build or rebuild), any other line is `unsupported`, and a gateway with no usable version is `unknown` (ADR 0005, decision 9). The default is `models.BuiltInGatewayReleaseLine`, the line of the release `deploy/ci/gateway-pins.json` names; `node scripts/gateway-range.mjs --check` fails in CI when the two disagree. Override it only for tests and local development: no image or chart sets it, and a value that is not a line turns the status into `unknown`. The verdict only informs; the BFF never blocks on it |
 
 `GET /gateway/compatibility` serves the verdict to every signed-in user, with the version read from the gateway's unauthenticated health check. It also rides on `GET /gateway`, which the gateway answers for platform admins only.
