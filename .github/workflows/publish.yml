@@ -23,7 +23,8 @@
 #                    X.Y.Z and X.Y; it carries the gateway release line as a
 #                    label, and the BFF inside has it compiled in
 #
-# The third is the Helm chart, packaged at the same version.
+# The third is the Helm chart, packaged at the same version. Last, the notes'
+# Artifacts section gets the image's digest (record-artifacts).
 #
 # docs/releasing.md walks through the whole pipeline.
 name: Release
@@ -238,3 +239,30 @@ jobs:
           helm package deploy/helm/console --version "$VERSION" \
             --app-version "$VERSION" --destination "$RUNNER_TEMP"
           helm push "$RUNNER_TEMP/console-${VERSION}.tgz" "$registry"
+
+  # Names the released image by digest in the release's notes. cut-release.mjs
+  # wrote them before the image was tagged, so their Artifacts section names it
+  # by tag only. The digest is read from quay.io, where the image is public, so
+  # this job needs no robot and is not in the `release` environment; it holds
+  # only the permission to edit the release.
+  record-artifacts:
+    needs: [publish, tag-image, publish-chart]
+    if: needs.publish.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ needs.publish.outputs.sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Name the image by digest in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect "quay.io/ai-openshell/console:${VERSION}" --format '{{json .Manifest}}' | jq -r '.digest')"
+          node scripts/release/record-artifacts.mjs --tag "v${VERSION}" --digest "$digest"
