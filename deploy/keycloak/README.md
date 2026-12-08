@@ -1,6 +1,6 @@
 # Keycloak realm for OpenShell Dashboard
 
-[`openshell-realm.json`](openshell-realm.json) is a Keycloak realm import for the [install guide](../../docs/install.md). It creates the realm `openshell` with the objects below. To create them by hand instead, use the middle column.
+[`openshell-realm.json`](openshell-realm.json) is a Keycloak realm import for the [install guide](../../docs/install-kubernetes.md). It creates the realm `openshell` with the objects below. To create them by hand instead, use the middle column.
 
 | Object | Settings that matter | Why |
 |---|---|---|
@@ -24,4 +24,4 @@ The file has been imported into Keycloak 26.8. Either of:
 - In the admin console: *Create realm*, then *Resource file*, and choose the file.
 - At start: put the file in `/opt/keycloak/data/import/` and start Keycloak with `--import-realm`.
 
-Afterwards, set the redirect URIs of client `console` for your host and copy its client secret: [step 1 of the install guide](../../docs/install.md#1-set-up-keycloak).
+Afterwards, set the redirect URIs of client `console` for your host and copy its client secret: [step 1 of the install guide](../../docs/install-kubernetes.md#1-set-up-keycloak).

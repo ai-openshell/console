@@ -10,6 +10,14 @@ Browser ──HTTPS──► oauth2-proxy ──HTTP──► BFF ──gRPC─�
 
 The proxy and the BFF are two containers in one pod: the BFF listens on `127.0.0.1`, and the Service exposes the proxy's port only.
 
+On a workstation, next to the gateway the OpenShell installer starts there, the BFF runs alone ([Run it on your machine](install-local.md)):
+
+```
+Browser ──HTTP──► BFF ──gRPC, mutual TLS──► OpenShell gateway
+   on this        on 127.0.0.1,             authenticates the CLI's
+   machine        no sign-in                client certificate
+```
+
 **Frontend** (`frontend/`). React, TypeScript and PatternFly 6. `src/app/` is the shell: routes, layout and session. A page under `src/pages/` takes what it shows as props and loads its data through the hooks in `src/api/`, and every request goes through `src/api/client.ts`.
 
 **BFF** (`backend/`). A Go HTTP server that serves the REST API under `/api/v1` and the built UI. Routes are declared in `pkg/server/app.go`, with one handler struct per resource in `pkg/handlers/`. Handlers call the interfaces in `pkg/services/`, and `pkg/models/` converts between the SDK's types and the JSON the UI reads. The BFF keeps no state.

@@ -15,7 +15,7 @@ The dashboard is one process, the BFF, which also serves the built UI. Configure
 | `-tls-cert` | `TLS_CERT_FILE` | | Server certificate for HTTPS |
 | `-tls-key` | `TLS_KEY_FILE` | | Its private key |
 | `-static-dir` | `STATIC_DIR` | | Directory of the built UI; empty serves the API only |
-| `-auth-disabled` | `AUTH_DISABLED` | `false` | `true` turns sign-in off, for local development only: requests run as `dev-user` and no token goes to the gateway |
+| `-auth-disabled` | `AUTH_DISABLED` | `false` | `true` turns sign-in off: requests run as `dev-user` and no token goes to the gateway. Only for a dashboard that nobody else can reach: on your own machine, listening on `127.0.0.1` ([Run it on your machine](install-local.md)), or in development |
 | `-auth-token-header` | `AUTH_TOKEN_HEADER` | `x-forwarded-access-token` | Header the auth proxy puts the access token in |
 | `-auth-user-header` | `AUTH_USER_HEADER` | `x-auth-request-user` | Header the auth proxy puts the user name in |
 | `-admin-role` | `ADMIN_ROLE` | `admin` | Role the UI shows the admin navigation for. The gateway decides access |
@@ -61,7 +61,7 @@ PORT=8443        # any free port
 
 ## Connecting to a gateway outside the chart
 
-**A local gateway.** Installed as [OpenShell's installation page](https://github.com/NVIDIA/OpenShell/blob/main/docs/about/installation.mdx) describes, a gateway listens on `127.0.0.1`, port 17670, and serves TLS. The `openshell` CLI keeps a gateway's client certificates in `~/.config/openshell/gateways/<name>/mtls/`. For a gateway named `openshell`:
+**A local gateway.** Installed as [OpenShell's installation page](https://github.com/NVIDIA/OpenShell/blob/main/docs/about/installation.mdx) describes, a gateway listens on loopback, port 17670 (`https://localhost:17670` with Homebrew, `https://127.0.0.1:17670` with the Linux packages), and serves TLS. [Run it on your machine](install-local.md) runs a released dashboard against it; the variables below are the same for `make dev`. The `openshell` CLI keeps a gateway's client certificates in `~/.config/openshell/gateways/<name>/mtls/`. For a gateway named `openshell`:
 
 ```sh
 export OPENSHELL_GATEWAY_URL=https://localhost:17670
