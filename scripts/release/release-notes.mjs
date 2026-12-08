@@ -10,7 +10,7 @@
 //                 release line the release is for, the gateway release it is
 //                 built on and tested against, and the SDK.
 //   the artifacts an "Artifacts" section: the image and the chart the release
-//                 publishes, with a helm install line. The notes are written
+//                 publishes, with what its values need and an install line. The notes are written
 //                 before either exists, so they name the image by its tag;
 //                 once the image is tagged, publish.yml's record-artifacts
 //                 job adds its digest (record-artifacts.mjs, withImageDigest).
@@ -157,6 +157,8 @@ export function supportedGatewaysNotes({ declared, previous, previousTag, readme
 
 export const IMAGE = 'quay.io/ai-openshell/console';
 export const CHART = 'oci://quay.io/ai-openshell/charts/console';
+// The guide as of the release, so the steps match the chart it names.
+const installGuide = (version) => `https://github.com/ai-openshell/console/blob/v${version}/docs/install-kubernetes.md`;
 const ARTIFACTS_HEADING = '### Artifacts';
 
 /**
@@ -174,8 +176,16 @@ export function artifactsNotes({ version, imageDigest = null }) {
     `- Image: ${image}${imageDigest ? '' : ' (the digest is added here once the image is tagged)'}`,
     `- Helm chart: \`${CHART}\`, version \`${version}\``,
     '',
+    // The chart does not install with its defaults: it needs the OIDC issuer the
+    // gateway trusts and a Secret holding the client and cookie secrets, so the
+    // command names a values file and the text says what goes in it.
+    `The chart needs your values before it installs: \`oidc.issuer\`, the same issuer as the gateway's ` +
+      `\`server.oidc.issuer\`, and a Secret \`console-oidc\` with the keys \`client-secret\` and ` +
+      `\`cookie-secret\`. [Installing on Kubernetes](${installGuide(version)}) has every step.`,
+    '',
     '```sh',
-    `helm install console ${CHART} --version ${version}`,
+    `helm upgrade --install console ${CHART} \\`,
+    `  --version ${version} --namespace openshell -f values.yaml`,
     '```',
   ].join('\n');
 }

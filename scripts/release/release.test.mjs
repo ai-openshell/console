@@ -184,7 +184,11 @@ test('the notes end with where the release is published: the image by tag and th
   assert.ok(artifacts > gateways, notes);
   assert.ok(notes.includes('- Image: `quay.io/ai-openshell/console:0.1.6` (the digest is added'), notes);
   assert.ok(notes.includes('- Helm chart: `oci://quay.io/ai-openshell/charts/console`, version `0.1.6`'), notes);
-  assert.ok(notes.includes('helm install console oci://quay.io/ai-openshell/charts/console --version 0.1.6'), notes);
+  assert.ok(notes.includes('helm upgrade --install console oci://quay.io/ai-openshell/charts/console \\\n  --version 0.1.6 --namespace openshell -f values.yaml'), notes);
+  // The chart refuses its defaults, so the notes say what the values must hold.
+  assert.ok(notes.includes('`oidc.issuer`'), notes);
+  assert.ok(notes.includes('`console-oidc` with the keys `client-secret` and `cookie-secret`'), notes);
+  assert.ok(notes.includes('(https://github.com/ai-openshell/console/blob/v0.1.6/docs/install-kubernetes.md)'), notes);
   assert.equal(RELEASE_IMAGE, 'quay.io/ai-openshell/console');
   assert.equal(CHART, 'oci://quay.io/ai-openshell/charts/console');
 });
