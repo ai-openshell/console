@@ -415,7 +415,7 @@ const CreateSandboxModal: React.FC<CreateSandboxModalProps> = ({
                     <HelperTextItem>
                       A Kubernetes RuntimeClass to run the sandbox with, for
                       example kata. The Docker and VM compute drivers refuse a
-                      sandbox that names one.
+                      sandbox that names one, and the Podman driver ignores it.
                     </HelperTextItem>
                   </HelperText>
                 </FormHelperText>

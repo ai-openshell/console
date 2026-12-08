@@ -392,7 +392,7 @@ export type CreateSandboxRequest = {
   // gets one.
   tty?: boolean;
   // For the Kubernetes compute driver. The Docker and VM drivers refuse a
-  // sandbox that names one.
+  // sandbox that names one; the Podman driver ignores it.
   runtimeClassName?: string;
   // Keyed by compute driver name. The gateway refuses it unless its
   // administrator enabled allow_driver_config.

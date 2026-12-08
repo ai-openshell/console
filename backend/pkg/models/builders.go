@@ -28,7 +28,8 @@ type ServiceExposure struct {
 //
 // RuntimeClassName and DriverConfig are fields of the sandbox's inline
 // template. RuntimeClassName is for the Kubernetes compute driver; the Docker
-// and VM drivers refuse a sandbox that names one. DriverConfig is a JSON
+// and VM drivers refuse a sandbox that names one, and the Podman driver
+// accepts it and ignores it (measured on 0.1.9). DriverConfig is a JSON
 // object keyed by compute driver name, and the gateway refuses it unless its
 // administrator enabled allow_driver_config.
 //
