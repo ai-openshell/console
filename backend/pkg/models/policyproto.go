@@ -62,6 +62,25 @@ func sandboxPolicyFromProto(p *sbv1.SandboxPolicy) *ostypes.SandboxPolicy {
 		Landlock:   landlockPolicyFromProto(p.GetLandlock()),
 		Process:    processPolicyFromProto(p.GetProcess()),
 	}
+	if cedar := p.GetCedarPolicy(); cedar != nil {
+		result.CedarPolicy = &ostypes.CedarPolicy{Source: cedar.GetSource()}
+	}
+	if rules := p.GetProviderCredentialRules(); rules != nil {
+		result.ProviderCredentialRules = make(map[string]ostypes.NetworkPolicyRule, len(rules))
+		for name, rule := range rules {
+			if converted := networkPolicyRuleFromProto(rule); converted != nil {
+				result.ProviderCredentialRules[name] = *converted
+			}
+		}
+	}
+	if endpoints := p.GetEndpointSettings(); endpoints != nil {
+		result.EndpointSettings = make([]ostypes.PolicyNetworkEndpoint, 0, len(endpoints))
+		for _, endpoint := range endpoints {
+			if endpoint != nil {
+				result.EndpointSettings = append(result.EndpointSettings, policyNetworkEndpointFromProto(endpoint))
+			}
+		}
+	}
 	if np := p.GetNetworkPolicies(); np != nil {
 		result.NetworkPolicies = make(map[string]ostypes.NetworkPolicyRule, len(np))
 		for k, v := range np {
@@ -90,6 +109,22 @@ func sandboxPolicyToProto(p *ostypes.SandboxPolicy) *sbv1.SandboxPolicy {
 		Filesystem: filesystemPolicyToProto(p.Filesystem),
 		Landlock:   landlockPolicyToProto(p.Landlock),
 		Process:    processPolicyToProto(p.Process),
+	}
+	if p.CedarPolicy != nil {
+		result.CedarPolicy = &sbv1.CedarPolicy{Source: p.CedarPolicy.Source}
+	}
+	if p.ProviderCredentialRules != nil {
+		result.ProviderCredentialRules = make(map[string]*sbv1.NetworkPolicyRule, len(p.ProviderCredentialRules))
+		for name, v := range p.ProviderCredentialRules {
+			rule := v
+			result.ProviderCredentialRules[name] = networkPolicyRuleToProto(&rule)
+		}
+	}
+	if p.EndpointSettings != nil {
+		result.EndpointSettings = make([]*sbv1.NetworkEndpoint, len(p.EndpointSettings))
+		for i := range p.EndpointSettings {
+			result.EndpointSettings[i] = policyNetworkEndpointToProto(&p.EndpointSettings[i])
+		}
 	}
 	if p.NetworkPolicies != nil {
 		result.NetworkPolicies = make(map[string]*sbv1.NetworkPolicyRule, len(p.NetworkPolicies))
