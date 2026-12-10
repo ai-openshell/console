@@ -1,5 +1,5 @@
-github.com/ai-openshell/sdk-go v0.1.11 h1:hgZzgdK1+ixC/hiLNj491xX098L4nCTPzog/Mw2tH4s=
-github.com/ai-openshell/sdk-go v0.1.11/go.mod h1:HKJ4TQhsn0PpiI1YGB6UesF9e2rcZZF2BJqTn+VV0mI=
+github.com/ai-openshell/sdk-go v0.1.12 h1:RZpbLHF92OmRxt7XxBQjoepTxrXAD1Ak/4NbhbEMD6A=
+github.com/ai-openshell/sdk-go v0.1.12/go.mod h1:HKJ4TQhsn0PpiI1YGB6UesF9e2rcZZF2BJqTn+VV0mI=
 github.com/go-chi/chi/v5 v5.3.1 h1:3j4HZLGZQ3JpMCrPJF/Jl3mYJfWLKBfNJ6quurUGCf8=
 github.com/go-chi/chi/v5 v5.3.1/go.mod h1:R+tYY2hNuVUUjxoPtqUdgBqevM9s9njzkTLutVsOCto=
 github.com/golang/protobuf v1.5.4 h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=
