@@ -3,7 +3,7 @@ module github.com/ai-openshell/console/backend
 go 1.26.7
 
 require (
-	github.com/ai-openshell/sdk-go v0.1.11
+	github.com/ai-openshell/sdk-go v0.1.12
 	github.com/go-chi/chi/v5 v5.3.1
 	github.com/gorilla/websocket v1.5.3
 	google.golang.org/grpc v1.85.0
