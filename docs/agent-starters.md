@@ -11,6 +11,12 @@ agent needs. **New agent** on the Sandboxes page does the same in one go,
 and can also add the provider. How agents are kept on the gateway's own
 objects is in [ADR 0006](adrs/0006-agent-templates.md).
 
+![Create template, with the OpenCode starter chosen](agent-starters/create-template-starter.jpg)
+
+![Launching a sandbox from an agent template](agent-starters/launch-from-template.jpg)
+
+![An agent's terminal, with what it was blocked from](agent-starters/terminal-blocked.jpg)
+
 ## What has been tested
 
 A starter is *verified* when a sandbox launched from its template reached
