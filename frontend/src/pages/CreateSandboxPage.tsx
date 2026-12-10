@@ -715,7 +715,8 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                                 <HelperText>
                                   <HelperTextItem>
                                     A Kubernetes RuntimeClass, such as kata. The
-                                    Docker and VM drivers reject it.
+                                    Docker and VM drivers reject it, and the
+                                    Podman driver ignores it.
                                   </HelperTextItem>
                                 </HelperText>
                               </FormHelperText>
