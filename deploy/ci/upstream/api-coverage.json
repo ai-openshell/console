@@ -18,7 +18,7 @@
   "  python3 deploy/ci/upstream/follow.py api-coverage --upstream     # is anything of the pinned release unclassified?",
   "The Follow upstream workflow reads it to say, of each thing a new release adds, whether the dashboard has it."
  ],
- "release": "0.1.9",
+ "release": "0.1.12",
  "groups": [
   {
    "id": "workspaces",
@@ -92,6 +92,19 @@
     "OpenShell.DetachSandboxProvider",
     "OpenShell.ListSandboxProviders",
     "OpenShell.GetSandboxProviderStatus"
+   ]
+  },
+  {
+   "id": "secrets",
+   "title": "Workspace secrets",
+   "about": "New in OpenShell 0.1.12 (RFC 0024): workspace-scoped values OpenShell never injects into a sandbox or returns from a read; one with refresh_use may supply provider refresh material. RevealSecret and SetSecretRefreshUse are for mTLS operators and are not listed.",
+   "rpcs": [
+    "OpenShell.CreateSecret",
+    "OpenShell.GetSecret",
+    "OpenShell.ListSecrets",
+    "OpenShell.UpdateSecret",
+    "OpenShell.DeleteSecret",
+    "OpenShell.InlineProviderRefreshSecrets"
    ]
   },
   {
@@ -256,7 +269,16 @@
   "openshell.v1.UpdateProviderRequest": "providers",
   "openshell.v1.UpdateSandboxRequest": "sandboxes",
   "openshell.v1.WatchSandboxRequest": "runtime",
-  "openshell.v1.WatchServiceRoutesRequest": "runtime"
+  "openshell.v1.WatchServiceRoutesRequest": "runtime",
+  "openshell.sandbox.v1.CedarPolicy": "policy",
+  "openshell.v1.CreateSecretRequest": "secrets",
+  "openshell.v1.DeleteSecretRequest": "secrets",
+  "openshell.v1.GetSecretRequest": "secrets",
+  "openshell.v1.InlineProviderRefreshSecretsRequest": "secrets",
+  "openshell.v1.ListSecretsRequest": "secrets",
+  "openshell.v1.SecretLabels": "secrets",
+  "openshell.v1.SecretRefreshUse": "secrets",
+  "openshell.v1.UpdateSecretRequest": "secrets"
  },
  "rpcs": {
   "OpenShell.AddWorkspaceMember": {
@@ -645,11 +667,11 @@
    "where": "frontend/src/pages/MemberListPage.tsx:195"
   },
   "OpenShell.ResumeSandbox": {
-   "bff": "none",
-   "note": "No route or UI: a sandbox suspended with the CLI cannot be resumed from the dashboard.",
+   "bff": "POST /api/v1/workspaces/{workspace}/sandboxes/{name}/resume",
+   "note": "Offered in SUSPENDED only (frontend/src/utils/sandboxLifecycle.ts:70).",
    "sdk": "SandboxSuspendResume().Resume",
-   "ui": "none",
-   "where": "backend/pkg/server/app.go:221"
+   "ui": "action",
+   "where": "frontend/src/pages/SandboxDetailPage.tsx:206"
   },
   "OpenShell.RevokeSshSession": {
    "bff": "none",
@@ -667,24 +689,24 @@
   },
   "OpenShell.StartSandbox": {
    "bff": "POST /api/v1/workspaces/{workspace}/sandboxes/{name}/start",
-   "note": "Offered only for STOPPED and COMPLETED (frontend/src/utils/sandboxLifecycle.ts:12); gateway 0.1.9 also starts a Suspended sandbox (discarding its memory state) and one in Error after a failed main process.",
+   "note": "Offered from STOPPED only (frontend/src/utils/sandboxLifecycle.ts:57): the gateway also takes COMPLETED, SUSPENDED and an ERROR after a failed main process, but a start straight from COMPLETED or a failed main process fails on the Docker driver (hard fact 1).",
    "sdk": "Sandboxes().Start",
    "ui": "action",
-   "where": "frontend/src/pages/SandboxDetailPage.tsx:193"
+   "where": "frontend/src/pages/SandboxDetailPage.tsx:259"
   },
   "OpenShell.StopSandbox": {
    "bff": "POST /api/v1/workspaces/{workspace}/sandboxes/{name}/stop",
-   "note": "Offered only in READY (frontend/src/utils/sandboxLifecycle.ts:9); gateway 0.1.9 also stops Completed, Error, Suspending and Suspended sandboxes, and tells the caller to stop an Error sandbox before starting it.",
+   "note": "Offered in READY, COMPLETED, ERROR, SUSPENDING and SUSPENDED (frontend/src/utils/sandboxLifecycle.ts:27), the phases the gateway takes it in; not during an automatic restart, which the phase alone does not tell from any other STARTING.",
    "sdk": "Sandboxes().Stop",
    "ui": "action",
-   "where": "frontend/src/pages/SandboxDetailPage.tsx:212"
+   "where": "frontend/src/pages/SandboxDetailPage.tsx:278"
   },
   "OpenShell.SuspendSandbox": {
-   "bff": "none",
-   "note": "No route, handler, API function or button; SUSPENDING/SUSPENDED are not in the frontend SandboxPhase type and render as an unstyled grey label with Stop disabled and no Start.",
+   "bff": "POST /api/v1/workspaces/{workspace}/sandboxes/{name}/suspend",
+   "note": "Offered in READY only (frontend/src/utils/sandboxLifecycle.ts:65) and to everyone: no compute driver upstream ships at 0.1.12 advertises openshell.compute.suspend-resume, so the gateway refuses it (409) and the page shows the refusal.",
    "sdk": "SandboxSuspendResume().Suspend",
-   "ui": "none",
-   "where": "backend/pkg/server/app.go:220"
+   "ui": "action",
+   "where": "frontend/src/pages/SandboxDetailPage.tsx:229"
   },
   "OpenShell.UndoDraftChunk": {
    "bff": "POST /api/v1/workspaces/{workspace}/sandboxes/{name}/drafts/{chunk}/undo",
@@ -741,6 +763,48 @@
    "sdk": "generated client only",
    "ui": "none",
    "where": "backend/pkg/server/app.go:247"
+  },
+  "OpenShell.CreateSecret": {
+   "bff": "none",
+   "note": "No SDK method in 0.1.12, no route, no UI; issue #143 (open, no PR) proposes the workspace secrets page.",
+   "sdk": "generated client only",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "OpenShell.DeleteSecret": {
+   "bff": "none",
+   "note": "",
+   "sdk": "generated client only",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "OpenShell.GetSecret": {
+   "bff": "none",
+   "note": "Never returns the value.",
+   "sdk": "generated client only",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "OpenShell.InlineProviderRefreshSecrets": {
+   "bff": "none",
+   "note": "Copies the workspace secrets one credential's refresh refers to into the provider's own material and drops the references. Nothing to do in the dashboard until it can set material_secrets.",
+   "sdk": "generated client only",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "OpenShell.ListSecrets": {
+   "bff": "none",
+   "note": "",
+   "sdk": "generated client only",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "OpenShell.UpdateSecret": {
+   "bff": "none",
+   "note": "Replaces the value or the description; the allowed token endpoints change only through SetSecretRefreshUse, which is for mTLS operators.",
+   "sdk": "generated client only",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
   }
  },
  "fields": {
@@ -3496,25 +3560,25 @@
    "where": "frontend/src/components/CreateSandboxModal.tsx:286"
   },
   "openshell.v1.ResumeSandboxRequest.name": {
-   "bff": "no",
-   "note": "No BFF route for suspend or resume.",
+   "bff": "yes",
+   "note": "From the route.",
    "sdk": "yes",
-   "ui": "none",
-   "where": "backend/pkg/server/app.go:221"
+   "ui": "plumbing",
+   "where": "backend/pkg/handlers/sandboxes_handler.go:175"
   },
   "openshell.v1.ResumeSandboxRequest.restart_if_restore_fails": {
-   "bff": "no",
-   "note": "No BFF route for suspend or resume.",
+   "bff": "yes",
+   "note": "The BFF takes `restartIfRestoreFails` and the API function passes it, but the Resume button sends none, so it is always false, as the CLI's `sandbox resume` sends.",
    "sdk": "yes",
-   "ui": "none",
-   "where": "backend/pkg/server/app.go:221"
+   "ui": "fixed",
+   "where": "frontend/src/api/sandboxes.ts:117"
   },
   "openshell.v1.ResumeSandboxRequest.workspace_scope": {
-   "bff": "no",
-   "note": "No BFF route for suspend or resume.",
+   "bff": "yes",
+   "note": "From the route.",
    "sdk": "yes",
-   "ui": "none",
-   "where": "backend/pkg/server/app.go:221"
+   "ui": "plumbing",
+   "where": "backend/pkg/handlers/sandboxes_handler.go:175"
   },
   "openshell.v1.RevokeSshSessionRequest.allow_missing": {
    "bff": "no",
@@ -3867,18 +3931,18 @@
    "where": "backend/pkg/handlers/sandboxes_handler.go:125"
   },
   "openshell.v1.SuspendSandboxRequest.name": {
-   "bff": "no",
-   "note": "No BFF route for suspend or resume.",
+   "bff": "yes",
+   "note": "From the route.",
    "sdk": "yes",
-   "ui": "none",
-   "where": "backend/pkg/server/app.go:220"
+   "ui": "plumbing",
+   "where": "backend/pkg/handlers/sandboxes_handler.go:151"
   },
   "openshell.v1.SuspendSandboxRequest.workspace_scope": {
-   "bff": "no",
-   "note": "No BFF route for suspend or resume.",
+   "bff": "yes",
+   "note": "From the route.",
    "sdk": "yes",
-   "ui": "none",
-   "where": "backend/pkg/server/app.go:220"
+   "ui": "plumbing",
+   "where": "backend/pkg/handlers/sandboxes_handler.go:151"
   },
   "openshell.v1.TcpForwardFrame.data": {
    "bff": "no",
@@ -4278,6 +4342,272 @@
    "sdk": "n/a",
    "ui": "none",
    "where": "backend/pkg/server/app.go:247"
+  },
+  "openshell.sandbox.v1.CedarPolicy.source": {
+   "bff": "yes",
+   "note": "Cedar source text; see SandboxPolicy.cedar_policy.",
+   "sdk": "yes",
+   "ui": "none",
+   "where": "frontend/src/utils/policyFile.ts:474"
+  },
+  "openshell.sandbox.v1.GetSandboxConfigRequest.supported_capabilities": {
+   "bff": "no",
+   "note": "Not a gap: the policy capabilities of a sandbox-authenticated caller; a person reading a sandbox's settings sends none.",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/handlers/settings_handler.go:107"
+  },
+  "openshell.sandbox.v1.SandboxPolicy.cedar_policy": {
+   "bff": "yes",
+   "note": "The BFF carries it both ways since 02af550 (backend/pkg/models/policyproto.go:65), but the policy document refuses the key as not in upstream's schema (ROOT_FIELDS, frontend/src/utils/policyFile.ts:474), so a person cannot write one, and the Policy tab does not show it.",
+   "sdk": "yes",
+   "ui": "none",
+   "where": "frontend/src/utils/policyFile.ts:474"
+  },
+  "openshell.sandbox.v1.SandboxPolicy.endpoint_settings": {
+   "bff": "yes",
+   "note": "Endpoints a Cedar policy inspects without granting access; needs cedar_policy. Carried by the BFF, refused by the policy document, shown nowhere.",
+   "sdk": "yes",
+   "ui": "none",
+   "where": "frontend/src/utils/policyFile.ts:474"
+  },
+  "openshell.sandbox.v1.SandboxPolicy.provider_credential_rules": {
+   "bff": "yes",
+   "note": "Gateway-managed credential injection rules. The BFF carries it both ways since 02af550 (backend/pkg/models/policyproto.go:65); the policy document refuses the key, and nothing shows it.",
+   "sdk": "yes",
+   "ui": "none",
+   "where": "frontend/src/utils/policyFile.ts:474"
+  },
+  "openshell.v1.ConfigureProviderRefreshRequest.material_secrets": {
+   "bff": "no",
+   "note": "Refresh material taken from a workspace secret by name. SDK 0.1.12's Refresh().Configure does not carry it and the dashboard has no secrets (issue #143), so material is always typed into the form.",
+   "sdk": "no",
+   "ui": "none",
+   "where": "frontend/src/components/provider/ConfigureRefreshModal.tsx:182"
+  },
+  "openshell.v1.CreateSecretRequest.description": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.CreateSecretRequest.labels": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.CreateSecretRequest.name": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.CreateSecretRequest.refresh_use": {
+   "bff": "no",
+   "note": "Absent: a reveal-only secret.",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.CreateSecretRequest.request_id": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.CreateSecretRequest.value": {
+   "bff": "no",
+   "note": "Secret; write-only.",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.CreateSecretRequest.workspace_scope": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.DeleteSecretRequest.allow_missing": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.DeleteSecretRequest.name": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.DeleteSecretRequest.request_id": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.DeleteSecretRequest.workspace_scope": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.ExposeServiceRequest.backend_http_version": {
+   "bff": "fixed",
+   "note": "Always omitted, which the gateway reads as HTTP/1.1: SDK 0.1.12's Services().Expose has no option for it, so an HTTP/2 (gRPC) backend cannot be exposed from the dashboard, and re-exposing one the CLI set resets it.",
+   "sdk": "no",
+   "ui": "fixed",
+   "where": "backend/pkg/handlers/services_handler.go:60"
+  },
+  "openshell.v1.GetSecretRequest.name": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.GetSecretRequest.workspace_scope": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.InlineProviderRefreshSecretsRequest.credential_key": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.InlineProviderRefreshSecretsRequest.provider": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.InlineProviderRefreshSecretsRequest.request_id": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.InlineProviderRefreshSecretsRequest.workspace_scope": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.ListSecretsRequest.label_selector": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.ListSecretsRequest.page_size": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.ListSecretsRequest.page_token": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.ListSecretsRequest.workspace_scope": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.SecretLabels.labels": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.SecretRefreshUse.allowed_endpoints": {
+   "bff": "no",
+   "note": "Token endpoints the value may be sent to during refresh.",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.TcpForwardInit.direct_ssh_sandbox_id": {
+   "bff": "no",
+   "note": "SSH as the authenticated caller, without a session token, where GetSandbox advertises x-openshell-direct-ssh: 1. SDK 0.1.12's SSH().Tunnel does not use it; the dashboard has no forwarding at all.",
+   "sdk": "no",
+   "ui": "none",
+   "where": "frontend/src/components/ConnectCard.tsx:152"
+  },
+  "openshell.v1.UpdateSecretRequest.description": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.UpdateSecretRequest.expected_resource_version": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.UpdateSecretRequest.labels": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.UpdateSecretRequest.name": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.UpdateSecretRequest.request_id": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.UpdateSecretRequest.value": {
+   "bff": "no",
+   "note": "Secret; write-only.",
+   "sdk": "no",
+   "ui": "none",
+   "where": "backend/pkg/server/app.go:263"
+  },
+  "openshell.v1.UpdateSecretRequest.workspace_scope": {
+   "bff": "no",
+   "note": "",
+   "sdk": "no",
+   "ui": "plumbing",
+   "where": "backend/pkg/server/app.go:263"
   }
  }
 }

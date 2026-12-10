@@ -1,7 +1,7 @@
 # API coverage
 
 How much of the OpenShell gateway's user-facing API the dashboard offers, at
-the release this branch pins (OpenShell 0.1.9), and how the project is told
+the release this branch pins (OpenShell 0.1.12), and how the project is told
 when upstream adds something.
 
 The goal is that a person can do in the dashboard close to everything the
@@ -12,33 +12,34 @@ gateway's API lets a signed-in person do. This page measures the distance.
   operator RPCs are left out), and every field of every message a client can
   send. For each: does the Go SDK carry it, does the BFF have a route for it,
   and how does the UI offer it.
-- **How.** The list comes from upstream's protos at tag `v0.1.9`, read by
+- **How.** The list comes from upstream's protos at tag `v0.1.12`, read by
   `deploy/ci/upstream/protoapi.py`. The answers were read from the code, with
   the place recorded for each one. They live in
   [`deploy/ci/upstream/api-coverage.json`](../deploy/ci/upstream/api-coverage.json)
   (the ledger); the counts and the tables on this page are generated from it.
 - **What "run" and "read" mean below.** *Measured* is a request sent to a
   gateway. *Read* is the dashboard's code and upstream's source at the tag,
-  nothing sent. Most of this page is read. Audited 2026-11-20.
+  nothing sent. Most of this page is read. Audited 2026-11-20 at 0.1.9; the
+  ledger was moved to 0.1.12 on 2026-12-10.
 
 ## Summary
 
 <!-- api-coverage:summary:begin (generated from deploy/ci/upstream/api-coverage.json; do not edit) -->
 
-At OpenShell 0.1.9 the gateway has **69** RPCs a signed-in person may call. The dashboard offers **39**
-of them as something a person can do, shows 18 more read-only, and has nothing for **12**.
+At OpenShell 0.1.12 the gateway has **75** RPCs a signed-in person may call. The dashboard offers **41**
+of them as something a person can do, shows 18 more read-only, and has nothing for **16**.
 
-The messages a client can send have **505** fields. 152 are plumbing the dashboard fills in
-(the workspace of the route, page tokens, concurrency tokens). Of the other **353**:
+The messages a client can send have **543** fields. 170 are plumbing the dashboard fills in
+(the workspace of the route, page tokens, concurrency tokens). Of the other **373**:
 
 | A person sets it | Fields | Share |
 |---|---|---|
-| with an input in a form | 122 | 35% |
-| by pressing a button | 20 | 6% |
-| only by writing YAML or JSON, or choosing a file | 106 | 30% |
-| never: the dashboard always sends one value | 14 | 4% |
+| with an input in a form | 122 | 33% |
+| by pressing a button | 20 | 5% |
+| only by writing YAML or JSON, or choosing a file | 106 | 28% |
+| never: the dashboard always sends one value | 16 | 4% |
 | never: it is shown only | 11 | 3% |
-| never: **the dashboard cannot send it** | 80 | 23% |
+| never: **the dashboard cannot send it** | 98 | 26% |
 
 <!-- api-coverage:summary:end -->
 
@@ -57,18 +58,16 @@ write the gateway's YAML or JSON by hand, and a quarter cannot be sent at all.
    uninspected-credentials opt-out. What is still missing (the credential's
    auth style, `binaries`, and a compat test of the form's own body) is in
    [the next section](#the-provider-profile-form).
-2. **A sandbox's life after create is stop, start and delete.**
-   - `SuspendSandbox` and `ResumeSandbox` (new in 0.1.6) have no route and no
-     button. The SDK has both.
-   - The `SUSPENDING` and `SUSPENDED` phases are not in the frontend's phase
-     type (`frontend/src/types/index.ts:54`), so a sandbox suspended from the
-     CLI shows a grey unknown label with Stop disabled, and only Delete works.
+2. **A sandbox cannot be changed after create.**
    - `UpdateSandbox` (new in 0.1.9: change the image, command, environment,
-     labels or annotations of a stopped sandbox) has no route. A wrong image
-     means delete and create again.
-   - Stop is offered for `READY` only and Start for `STOPPED` and `COMPLETED`
-     only (`frontend/src/utils/sandboxLifecycle.ts:9`). The gateway takes both
-     in more phases, so a sandbox in `ERROR` can only be deleted.
+     labels or annotations of a stopped sandbox) has no SDK method and no
+     route. A wrong image means delete and create again.
+   - Stop, start, suspend and resume are offered since PR 151, in the phases
+     the gateway takes them (`frontend/src/utils/sandboxLifecycle.ts`). Start
+     is offered from `STOPPED` only: a start straight from `COMPLETED` or a
+     failed main process fails on the Docker driver (measured), so a stop
+     comes first. Suspend is offered to everyone and refused by every driver
+     upstream ships at 0.1.12, which the page shows.
 3. **Policy can be added to in a form, and changed only as a document.** The
    rule view adds an endpoint, appends a method-and-path rule and removes
    things. Nothing edits an existing endpoint or rule, and `remove_binary` is
@@ -82,13 +81,20 @@ write the gateway's YAML or JSON by hand, and a quarter cannot be sent at all.
    - The YAML policy reader knows three MCP revisions
      (`frontend/src/utils/policyFile.ts:108`) and refuses `2026-07-28`, which
      the gateway accepts. The JSON form passes it. Read.
+   - The three policy fields new in 0.1.10 (`cedar_policy`,
+     `provider_credential_rules`, `endpoint_settings`) travel through the BFF
+     both ways, but the policy document refuses them as unknown keys
+     (`frontend/src/utils/policyFile.ts:474`) and nothing shows them. Read.
 4. **A service is always exposed in one authorization mode, and re-exposing
    resets it.** `ExposeServiceRequest.authorization_mode` is always `STRIP`:
    the BFF's body has no field (`backend/pkg/handlers/services_handler.go:18`).
    `BEARER_PASSTHROUGH` cannot be chosen, the mode is not shown, and because
    expose is create-or-update, exposing an existing name again from the
    dashboard turns a passthrough endpoint back to strip without saying so.
-   The same holds for services exposed at sandbox create. Read.
+   The same holds for services exposed at sandbox create. Likewise
+   `backend_http_version` (new in 0.1.12) is always omitted, which means
+   HTTP/1.1: the SDK's `Services().Expose` has no option for it, so a gRPC
+   backend cannot be exposed from the dashboard. Read.
 5. **Providers after create.** An expiry, once set, cannot be removed
    (`clear_credential_expiration_keys` has no path through the BFF). A stored
    credential cannot be removed. Labels cannot be set. Nothing shows whether a
@@ -96,24 +102,32 @@ write the gateway's YAML or JSON by hand, and a quarter cannot be sent at all.
    wrapper, no route). Attach, detach and update send no resource version,
    though the BFF and the gateway both take one, so two people editing at once
    overwrite each other silently.
-6. **Sandbox create.** The restart policy is always `NEVER`
+6. **Workspace secrets (new in 0.1.12) are not there at all.** Five RPCs
+   (create, get, list, update, delete) and `InlineProviderRefreshSecrets`
+   have no SDK method in 0.1.12, so no route and no page, and the refresh
+   form cannot point material at a secret (`material_secrets`). Issue 143
+   proposes the page. RevealSecret and SetSecretRefreshUse are for mTLS
+   operators and stay out of the dashboard.
+7. **Sandbox create.** The restart policy is always `NEVER`
    (`backend/pkg/models/sdk_converters.go:207`). A template's `user_namespaces`,
    labels, annotations, environment, `agent_socket` and resource requests have
    no input. The template form's environment field splits on commas, so
    `NO_PROXY=a,b` cannot be entered. A GPU can be asked for only with a count.
-7. **Logs.** The Minimum level filter runs in the browser against a list that
+8. **Logs.** The Minimum level filter runs in the browser against a list that
    has no `OCSF` level (`frontend/src/components/sandbox/SandboxLogsTab.tsx:45`),
    so choosing any level hides every OCSF line, the lines that say what the
    policy denied. While the live stream is up, level, source, line count and
    since never reach the gateway: they filter the last 2000 lines already
    fetched. Platform events, which say why a sandbox is not ready, are never
    requested. Read.
-8. **A command can be run only in the terminal.** There is no one-shot command
+9. **A command can be run only in the terminal.** There is no one-shot command
    without a TTY and no timeout (`execution_timeout`); the CLI has
    `sandbox exec --no-tty --timeout`.
-9. **Left to the CLI on purpose.** SSH sessions, TCP forwarding and rootfs
+10. **Left to the CLI on purpose.** SSH sessions, TCP forwarding and rootfs
    staging need something on the person's own machine (a local listener, a
    path on the gateway's host). The Connect card prints the commands instead.
+   So does the direct SSH target new in 0.1.12
+   (`TcpForwardInit.direct_ssh_sandbox_id`), which the SDK does not use yet.
    The ledger records them as not offered; they are a boundary, not a defect.
 
 Smaller things the audit turned up, none blocking:
@@ -122,13 +136,12 @@ Smaller things the audit turned up, none blocking:
   gateway cannot recognise a retried mutation.
 - **There are four direct gRPC calls, not three.**
   `backend/pkg/clients/rawlogs.go` calls `WatchSandbox` on the generated
-  client and is listed nowhere. SDK 0.1.9 has `SandboxLogsWatch().WatchLogs`,
+  client and is listed nowhere. SDK 0.1.9 and newer have `SandboxLogsWatch().WatchLogs`,
   which closes the gap it was added for, so by ADR 0003, decision 4, it is due
   for deletion.
-- **Two rules are stale.** Hard fact 1 in `.claude/rules/openshell-api.md`
-  says there is no suspend and no Suspended state. The Streaming RPCs
-  paragraph of the same file says `WatchSandbox` is deferred in favour of
-  polling.
+- **One rule is stale.** The Streaming RPCs paragraph of
+  `.claude/rules/openshell-api.md` says `WatchSandbox` is deferred in favour
+  of polling.
 - **Provider labels.** The SDK's `Providers().List` drops `label_selector`,
   which the gateway honours; two comments in the dashboard say the gateway has
   no such filter.
@@ -265,9 +278,8 @@ python3 deploy/ci/upstream/follow.py api-diff --from 0.1.5 --to 0.1.6    # fetch
 python3 deploy/ci/upstream/follow.py api-diff --from 0.1.5 --to 0.1.6 --repo ~/Documents/OpenShell   # or reads a clone
 ```
 
-What it says for 0.1.5 → 0.1.6, the release that was missed. The Dashboard
-column is today's: suspend and resume are still not offered, and the two
-phases are still named nowhere in the source.
+What it said for 0.1.5 → 0.1.6, the release that was missed, on 2026-11-20.
+PR 151 has since offered suspend and resume and named both phases.
 
 > OpenShell 0.1.5 → 0.1.6: 2 new RPCs, 2 new fields in what it returns, 2 new enum values, 2 new messages.
 >
@@ -282,10 +294,11 @@ phases are still named nowhere in the source.
 > | `SandboxPhase` | `SANDBOX_PHASE_SUSPENDED` | The workload is frozen and its memory state is retained by the isolation backend. | `SandboxStatus.phase` | not named anywhere in `frontend/src` or `backend/pkg` |
 
 For 0.1.6 → 0.1.9 it reports `UpdateSandbox`, `GetServiceRouteSnapshot` and
-`WatchServiceRoutes`. For the pre-release now upstream (0.1.10-pre.3) it
-reports six new RPCs, the workspace secrets (`CreateSecret`, `GetSecret`,
-`ListSecrets`, `UpdateSecret`, `DeleteSecret`,
-`InlineProviderRefreshSecrets`), and seven new fields.
+`WatchServiceRoutes`. For 0.1.9 → 0.1.12, the three bumps that merged before
+it did, it reports six new RPCs, the workspace secrets (`CreateSecret`,
+`GetSecret`, `ListSecrets`, `UpdateSecret`, `DeleteSecret`,
+`InlineProviderRefreshSecrets`), the Cedar policy fields, and the new service,
+forwarding and refresh fields.
 
 What it does not do:
 
@@ -425,10 +438,10 @@ page tokens, concurrency and idempotency tokens) and **not offered**.
 | `GetSandbox` | Sandboxes().Get | GET /api/v1/workspaces/{workspace}/sandboxes/{name} | action | `frontend/src/pages/SandboxDetailPage.tsx:74` | Polled by the sandbox detail page. |
 | `ListSandboxes` | Sandboxes().List (paged) / ListAll | GET /api/v1/workspaces/{workspace}/sandboxes; GET /api/v1/sandboxes (all workspaces) | action | `frontend/src/pages/SandboxListPage.tsx:168` |  |
 | `DeleteSandbox` | Sandboxes().Delete | DELETE /api/v1/workspaces/{workspace}/sandboxes/{name} | action | `frontend/src/pages/SandboxDetailPage.tsx:257` | Also row and bulk delete on the list page. |
-| `StopSandbox` | Sandboxes().Stop | POST /api/v1/workspaces/{workspace}/sandboxes/{name}/stop | action | `frontend/src/pages/SandboxDetailPage.tsx:212` | Offered only in READY (frontend/src/utils/sandboxLifecycle.ts:9); gateway 0.1.9 also stops Completed, Error, Suspending and Suspended sandboxes, and tells the caller to stop an Error sandbox before starting it. |
-| `StartSandbox` | Sandboxes().Start | POST /api/v1/workspaces/{workspace}/sandboxes/{name}/start | action | `frontend/src/pages/SandboxDetailPage.tsx:193` | Offered only for STOPPED and COMPLETED (frontend/src/utils/sandboxLifecycle.ts:12); gateway 0.1.9 also starts a Suspended sandbox (discarding its memory state) and one in Error after a failed main process. |
-| `SuspendSandbox` | SandboxSuspendResume().Suspend | none | **not offered** | `backend/pkg/server/app.go:220` | No route, handler, API function or button; SUSPENDING/SUSPENDED are not in the frontend SandboxPhase type and render as an unstyled grey label with Stop disabled and no Start. |
-| `ResumeSandbox` | SandboxSuspendResume().Resume | none | **not offered** | `backend/pkg/server/app.go:221` | No route or UI: a sandbox suspended with the CLI cannot be resumed from the dashboard. |
+| `StopSandbox` | Sandboxes().Stop | POST /api/v1/workspaces/{workspace}/sandboxes/{name}/stop | action | `frontend/src/pages/SandboxDetailPage.tsx:278` | Offered in READY, COMPLETED, ERROR, SUSPENDING and SUSPENDED (frontend/src/utils/sandboxLifecycle.ts:27), the phases the gateway takes it in; not during an automatic restart, which the phase alone does not tell from any other STARTING. |
+| `StartSandbox` | Sandboxes().Start | POST /api/v1/workspaces/{workspace}/sandboxes/{name}/start | action | `frontend/src/pages/SandboxDetailPage.tsx:259` | Offered from STOPPED only (frontend/src/utils/sandboxLifecycle.ts:57): the gateway also takes COMPLETED, SUSPENDED and an ERROR after a failed main process, but a start straight from COMPLETED or a failed main process fails on the Docker driver (hard fact 1). |
+| `SuspendSandbox` | SandboxSuspendResume().Suspend | POST /api/v1/workspaces/{workspace}/sandboxes/{name}/suspend | action | `frontend/src/pages/SandboxDetailPage.tsx:229` | Offered in READY only (frontend/src/utils/sandboxLifecycle.ts:65) and to everyone: no compute driver upstream ships at 0.1.12 advertises openshell.compute.suspend-resume, so the gateway refuses it (409) and the page shows the refusal. |
+| `ResumeSandbox` | SandboxSuspendResume().Resume | POST /api/v1/workspaces/{workspace}/sandboxes/{name}/resume | action | `frontend/src/pages/SandboxDetailPage.tsx:206` | Offered in SUSPENDED only (frontend/src/utils/sandboxLifecycle.ts:70). |
 | `SandboxUpdates.UpdateSandbox` | generated client only | none | **not offered** | `backend/pkg/server/app.go:218` | Separate gRPC service (pb.NewSandboxUpdatesClient) with no SDK wrapper; nothing in the dashboard changes a sandbox's image, command, environment, labels or annotations after create. |
 | `BeginRootfsTarStaging` | generated client only | none | **not offered** | `backend/pkg/server/app.go:216` | Used by the CLI's `sandbox create --from <rootfs tar>` for the VM driver on local gateways only; the client must then write the archive to a path on the gateway host, which a browser cannot do. |
 | `CreateSandboxTemplate` | SandboxTemplates().Create | POST /api/v1/workspaces/{workspace}/templates | form field | `frontend/src/components/CreateTemplateModal.tsx:150` | Button shown to workspace admins only (TemplatesTab.tsx:212). |
@@ -532,9 +545,9 @@ page tokens, concurrency and idempotency tokens) and **not offered**.
 
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
-| `name` | yes | no | **not offered** | `backend/pkg/server/app.go:221` | No BFF route for suspend or resume. |
-| `restart_if_restore_fails` | yes | no | **not offered** | `backend/pkg/server/app.go:221` | No BFF route for suspend or resume. |
-| `workspace_scope` | yes | no | **not offered** | `backend/pkg/server/app.go:221` | No BFF route for suspend or resume. |
+| `name` | yes | yes | plumbing | `backend/pkg/handlers/sandboxes_handler.go:175` | From the route. |
+| `restart_if_restore_fails` | yes | yes | fixed value | `frontend/src/api/sandboxes.ts:117` | The BFF takes `restartIfRestoreFails` and the API function passes it, but the Resume button sends none, so it is always false, as the CLI's `sandbox resume` sends. |
+| `workspace_scope` | yes | yes | plumbing | `backend/pkg/handlers/sandboxes_handler.go:175` | From the route. |
 
 ### `SandboxCommandUpdate`
 
@@ -649,8 +662,8 @@ page tokens, concurrency and idempotency tokens) and **not offered**.
 
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
-| `name` | yes | no | **not offered** | `backend/pkg/server/app.go:220` | No BFF route for suspend or resume. |
-| `workspace_scope` | yes | no | **not offered** | `backend/pkg/server/app.go:220` | No BFF route for suspend or resume. |
+| `name` | yes | yes | plumbing | `backend/pkg/handlers/sandboxes_handler.go:151` | From the route. |
+| `workspace_scope` | yes | yes | plumbing | `backend/pkg/handlers/sandboxes_handler.go:151` | From the route. |
 
 ### `UpdateSandboxRequest`
 
@@ -731,6 +744,7 @@ page tokens, concurrency and idempotency tokens) and **not offered**.
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
 | `authorization_mode` | yes | fixed | fixed value | `backend/pkg/handlers/services_handler.go:60` | Always SERVICE_AUTHORIZATION_MODE_STRIP: the BFF passes no ExposeServiceOptions and its body has no field for it, so BEARER_PASSTHROUGH is unreachable and re-exposing an endpoint the CLI set to it resets it to STRIP. |
+| `backend_http_version` | no | fixed | fixed value | `backend/pkg/handlers/services_handler.go:60` | Always omitted, which the gateway reads as HTTP/1.1: SDK 0.1.12's Services().Expose has no option for it, so an HTTP/2 (gRPC) backend cannot be exposed from the dashboard, and re-exposing one the CLI set resets it. |
 | `domain` | yes | yes | fixed value | `frontend/src/components/sandbox/SandboxServicesTab.tsx:83` | The form always sends true; gateway 0.1.9 still stores true whatever is sent (grpc/service.rs). |
 | `name` | yes | yes | form field | `frontend/src/components/sandbox/SandboxServicesTab.tsx:208` | Optional; empty is the sandbox's unnamed endpoint. |
 | `request_id` | no | no | plumbing | `backend/pkg/handlers/services_handler.go:60` | Idempotency key. Never sent: no SDK wrapper sets it, so the gateway cannot recognise a retried request. |
@@ -791,6 +805,7 @@ page tokens, concurrency and idempotency tokens) and **not offered**.
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
 | `authorization_token` | yes | no | **not offered** | `frontend/src/components/ConnectCard.tsx:152` | Set only by the SDK's SSH().Tunnel, to the session token it has just created. |
+| `direct_ssh_sandbox_id` | no | no | **not offered** | `frontend/src/components/ConnectCard.tsx:152` | SSH as the authenticated caller, without a session token, where GetSandbox advertises x-openshell-direct-ssh: 1. SDK 0.1.12's SSH().Tunnel does not use it; the dashboard has no forwarding at all. |
 | `sandbox` | yes | no | **not offered** | `frontend/src/components/ConnectCard.tsx:152` |  |
 | `service_id` | yes | no | **not offered** | `frontend/src/components/ConnectCard.tsx:152` |  |
 | `ssh` | yes | no | **not offered** | `frontend/src/components/ConnectCard.tsx:152` |  |
@@ -864,6 +879,7 @@ Requests with nothing for a person to author: `ExecSandboxWindowResize` (`cols`,
 | `credential_key` | yes | yes | form field | `frontend/src/components/provider/ConfigureRefreshModal.tsx:134` | Select of the keys the provider holds plus those its profile declares. |
 | `expiration_time` | yes | yes | form field | `frontend/src/components/provider/ConfigureRefreshModal.tsx:230` | datetime-local input with no guard against a past time (the provider edit form has one), and the gateway writes it as the credential's expiry. |
 | `material` | yes | yes | form field | `frontend/src/components/provider/ConfigureRefreshModal.tsx:182` | Key/value rows, prefilled from the profile's declared refresh material. |
+| `material_secrets` | no | no | **not offered** | `frontend/src/components/provider/ConfigureRefreshModal.tsx:182` | Refresh material taken from a workspace secret by name. SDK 0.1.12's Refresh().Configure does not carry it and the dashboard has no secrets (issue #143), so material is always typed into the form. |
 | `provider` | yes | yes | plumbing | `frontend/src/pages/ProviderDetailPage.tsx:85` | From the route's {name}. |
 | `request_id` | no | no | plumbing | `backend/pkg/handlers/providers_handler.go:278` | Idempotency key. Never sent: no SDK wrapper sets it, so the gateway cannot recognise a retried request. |
 | `secret_material_keys` | yes | yes | form field | `frontend/src/components/provider/ConfigureRefreshModal.tsx:201` | Secret checkbox per material row. |
@@ -987,6 +1003,89 @@ Requests with nothing for a person to author: `ExecSandboxWindowResize` (`cols`,
 | `provider` | yes | yes | form field | `frontend/src/components/provider/ProviderFormModal.tsx:276` | Carries the name and whichever of credentials, config and expiries the form changed; metadata.resource_version is not sent. |
 | `request_id` | no | no | plumbing | `backend/pkg/handlers/providers_handler.go:232` | Idempotency key. Never sent: no SDK wrapper sets it, so the gateway cannot recognise a retried request. |
 | `workspace_scope` | yes | yes | plumbing | `frontend/src/components/provider/ProviderFormModal.tsx:127` | Named workspace from the route's {workspace}. |
+
+## Workspace secrets
+
+New in OpenShell 0.1.12 (RFC 0024): workspace-scoped values OpenShell never injects into a sandbox or returns from a read; one with refresh_use may supply provider refresh material. RevealSecret and SetSecretRefreshUse are for mTLS operators and are not listed.
+
+| RPC | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `CreateSecret` | generated client only | none | **not offered** | `backend/pkg/server/app.go:263` | No SDK method in 0.1.12, no route, no UI; issue #143 (open, no PR) proposes the workspace secrets page. |
+| `GetSecret` | generated client only | none | **not offered** | `backend/pkg/server/app.go:263` | Never returns the value. |
+| `ListSecrets` | generated client only | none | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `UpdateSecret` | generated client only | none | **not offered** | `backend/pkg/server/app.go:263` | Replaces the value or the description; the allowed token endpoints change only through SetSecretRefreshUse, which is for mTLS operators. |
+| `DeleteSecret` | generated client only | none | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `InlineProviderRefreshSecrets` | generated client only | none | **not offered** | `backend/pkg/server/app.go:263` | Copies the workspace secrets one credential's refresh refers to into the provider's own material and drops the references. Nothing to do in the dashboard until it can set material_secrets. |
+
+### `CreateSecretRequest`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `description` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `labels` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `name` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `refresh_use` | no | no | **not offered** | `backend/pkg/server/app.go:263` | Absent: a reveal-only secret. |
+| `request_id` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+| `value` | no | no | **not offered** | `backend/pkg/server/app.go:263` | Secret; write-only. |
+| `workspace_scope` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+
+### `DeleteSecretRequest`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `allow_missing` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `name` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `request_id` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+| `workspace_scope` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+
+### `GetSecretRequest`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `name` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `workspace_scope` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+
+### `InlineProviderRefreshSecretsRequest`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `credential_key` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `provider` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `request_id` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+| `workspace_scope` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+
+### `ListSecretsRequest`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `label_selector` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `page_size` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+| `page_token` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+| `workspace_scope` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+
+### `SecretLabels`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `labels` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+
+### `SecretRefreshUse`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `allowed_endpoints` | no | no | **not offered** | `backend/pkg/server/app.go:263` | Token endpoints the value may be sent to during refresh. |
+
+### `UpdateSecretRequest`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `description` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `expected_resource_version` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+| `labels` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `name` | no | no | **not offered** | `backend/pkg/server/app.go:263` |  |
+| `request_id` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
+| `value` | no | no | **not offered** | `backend/pkg/server/app.go:263` | Secret; write-only. |
+| `workspace_scope` | no | no | plumbing | `backend/pkg/server/app.go:263` |  |
 
 ## Provider profiles
 
@@ -1229,6 +1328,12 @@ The `NetworkEndpoint` rows describe the sandbox policy editors: the rule view (a
 | `sandbox` | yes | yes | plumbing | `backend/pkg/handlers/drafts_handler.go:318` | From the route. |
 | `workspace_scope` | yes | yes | plumbing | `backend/pkg/handlers/drafts_handler.go:318` | From the route. |
 
+### `CedarPolicy`
+
+| Field | SDK | BFF | UI | Where | Note |
+|---|---|---|---|---|---|
+| `source` | yes | yes | **not offered** | `frontend/src/utils/policyFile.ts:474` | Cedar source text; see SandboxPolicy.cedar_policy. |
+
 ### `ClearDraftChunksRequest`
 
 | Field | SDK | BFF | UI | Where | Note |
@@ -1275,6 +1380,7 @@ The `NetworkEndpoint` rows describe the sandbox policy editors: the rule view (a
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
 | `name` | yes | yes | plumbing | `backend/pkg/handlers/settings_handler.go:107` | From the route. |
+| `supported_capabilities` | no | no | plumbing | `backend/pkg/handlers/settings_handler.go:107` | Not a gap: the policy capabilities of a sandbox-authenticated caller; a person reading a sandbox's settings sends none. |
 | `workspace_scope` | yes | yes | plumbing | `backend/pkg/handlers/settings_handler.go:107` | From the route. |
 
 ### `GetSandboxPolicyStatusRequest`
@@ -1491,11 +1597,14 @@ The `NetworkEndpoint` rows describe the sandbox policy editors: the rule view (a
 
 | Field | SDK | BFF | UI | Where | Note |
 |---|---|---|---|---|---|
+| `cedar_policy` | yes | yes | **not offered** | `frontend/src/utils/policyFile.ts:474` | The BFF carries it both ways since 02af550 (backend/pkg/models/policyproto.go:65), but the policy document refuses the key as not in upstream's schema (ROOT_FIELDS, frontend/src/utils/policyFile.ts:474), so a person cannot write one, and the Policy tab does not show it. |
+| `endpoint_settings` | yes | yes | **not offered** | `frontend/src/utils/policyFile.ts:474` | Endpoints a Cedar policy inspects without granting access; needs cedar_policy. Carried by the BFF, refused by the policy document, shown nowhere. |
 | `filesystem` | yes | yes | document only | `frontend/src/utils/policyFile.ts:1112` | Read-only card on the Policy tab; set only in the create or global policy document. |
 | `landlock` | yes | yes | document only | `frontend/src/utils/policyFile.ts:1122` | Read-only card on the Policy tab; set only in the create or global policy document. |
 | `network_middlewares` | yes | yes | document only | `frontend/src/utils/policyFile.ts:1150` | Not shown anywhere but the document view. |
 | `network_policies` | yes | yes | form field | `frontend/src/components/PolicyRuleEditor/index.tsx:377` | Sandbox scope by form (merge operations) or document; global policy by document only. |
 | `process` | yes | yes | document only | `frontend/src/utils/policyFile.ts:1135` | Read-only card on the Policy tab; set only in the create or global policy document. |
+| `provider_credential_rules` | yes | yes | **not offered** | `frontend/src/utils/policyFile.ts:474` | Gateway-managed credential injection rules. The BFF carries it both ways since 02af550 (backend/pkg/models/policyproto.go:65); the policy document refuses the key, and nothing shows it. |
 | `version` | yes | yes | document only | `frontend/src/utils/policyFile.ts:1098` | A YAML policy file must say version 1. |
 
 ### `SettingValue`
