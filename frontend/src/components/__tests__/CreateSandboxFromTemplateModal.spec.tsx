@@ -1,13 +1,20 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import CreateSandboxFromTemplateModal from '../CreateSandboxFromTemplateModal';
-import type { CreateSandboxFromTemplateRequest } from '../../types';
+import { STARTER_AGENTS, templateForStarter } from '../../agents/agents';
+import type {
+  CreateSandboxFromTemplateRequest,
+  SandboxTemplate,
+} from '../../types';
 
 const mockMutate = jest.fn();
+// The template being launched, as the gateway returns it.
+let mockTemplate: SandboxTemplate | undefined;
 const mockAddSuccess = jest.fn();
 let mockRole = { isWorkspaceAdmin: true };
 
 jest.mock('../../api/templates', () => ({
+  useTemplate: jest.fn(() => ({ data: mockTemplate })),
   useCreateSandboxFromTemplate: jest.fn(() => ({
     mutate: mockMutate,
     reset: jest.fn(),
@@ -73,6 +80,7 @@ const sentRequest = (): CreateSandboxFromTemplateRequest => {
 describe('CreateSandboxFromTemplateModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTemplate = undefined;
     mockRole = { isWorkspaceAdmin: true };
   });
 
@@ -223,5 +231,68 @@ describe('CreateSandboxFromTemplateModal', () => {
     expect(
       screen.queryByTestId('from-template-approval-mode'),
     ).not.toBeInTheDocument();
+  });
+});
+
+// console#160: launching from an agent template says what it runs and what
+// it needs, and creates no provider or credential.
+describe('CreateSandboxFromTemplateModal for an agent template', () => {
+  const opencode = STARTER_AGENTS.find((starter) => starter.id === 'opencode')!;
+  const asTemplate = (): SandboxTemplate => {
+    const request = templateForStarter(opencode);
+    return {
+      metadata: {
+        id: 't',
+        name: request.name,
+        labels: request.labels,
+        annotations: request.annotations,
+        createdAtMs: 0,
+        resourceVersion: 1,
+      },
+      spec: request.spec,
+    };
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('says the command, the tested prerequisites and where it was verified', () => {
+    mockTemplate = asTemplate();
+    renderModal();
+    const note = screen.getByTestId('from-template-agent');
+    expect(note).toHaveTextContent(
+      "OpenCode: start it from the sandbox's terminal with opencode",
+    );
+    expect(note).toHaveTextContent('/usr/lib/node_modules/opencode-ai/**');
+    expect(
+      screen.getByTestId('from-template-agent-verified'),
+    ).toHaveTextContent('Tested on gateway 0.1.12 with the docker driver');
+    expect(note).toHaveTextContent('Nothing here creates a provider');
+  });
+
+  it('marks the sandbox as the agent, so that its page offers to start it', () => {
+    mockTemplate = asTemplate();
+    renderModal();
+    submit();
+    expect(sentRequest()).toMatchObject({
+      labels: { 'console.openshell.ai/agent': 'opencode' },
+      annotations: {
+        'console.openshell.ai/display-name': 'OpenCode',
+        'console.openshell.ai/command': '["opencode"]',
+      },
+    });
+  });
+
+  it('says nothing for a template that is not an agent', () => {
+    mockTemplate = {
+      metadata: { id: 't', name: 'gpu', createdAtMs: 0, resourceVersion: 1 },
+      spec: { workload: { image: 'img' } },
+    };
+    renderModal();
+    expect(screen.queryByTestId('from-template-agent')).toBeNull();
+    submit();
+    expect(sentRequest().labels).toBeUndefined();
+    expect(sentRequest().annotations).toBeUndefined();
   });
 });

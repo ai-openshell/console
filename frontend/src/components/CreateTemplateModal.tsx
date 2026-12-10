@@ -7,10 +7,14 @@ import {
   FormGroup,
   FormHelperText,
   FormSection,
+  FormSelect,
+  FormSelectOption,
   Grid,
   GridItem,
   HelperText,
   HelperTextItem,
+  List,
+  ListItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -19,6 +23,13 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 
+import {
+  AGENT_ANNOTATIONS,
+  AGENT_LABEL,
+  AGENT_LABEL_VALUE,
+  STARTER_AGENTS,
+  starterFor,
+} from '../agents/agents';
 import { useCreateTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
 import { parseLabels, resolveImage } from '../hooks/useCreateSandboxForm';
@@ -47,6 +58,9 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
   const createTemplate = useCreateTemplate(workspace);
   const { addSuccess } = useAlerts();
   const [name, setName] = useState('');
+  // The starter the fields were filled from, if any. Everything it filled can
+  // be changed before saving: what is saved is an ordinary template.
+  const [starterId, setStarterId] = useState('');
   // What the template is for, in a sentence. A template has no description
   // of its own, so it is kept as an annotation, which Create sandbox shows on
   // the template's card.
@@ -93,6 +107,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
 
   const reset = () => {
     setName('');
+    setStarterId('');
     setDescription('');
     setImage('');
     setEnvText('');
@@ -112,6 +127,29 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
     createTemplate.reset();
     onClose();
   };
+
+  const applyStarter = (id: string) => {
+    setStarterId(id);
+    const starter = starterFor(id);
+    if (!starter) return;
+    setName(starter.id);
+    setDescription(starter.description);
+    setImage(starter.image);
+    setLabelsText(`${AGENT_LABEL}=${AGENT_LABEL_VALUE}`);
+    setAnnotationRows([
+      { key: AGENT_ANNOTATIONS.displayName, value: starter.displayName },
+      {
+        key: AGENT_ANNOTATIONS.command,
+        value: JSON.stringify(starter.command),
+      },
+      ...(starter.profile
+        ? [{ key: AGENT_ANNOTATIONS.profiles, value: starter.profile }]
+        : []),
+      { key: AGENT_ANNOTATIONS.starter, value: starter.id },
+    ]);
+    setAdvancedExpanded(true);
+  };
+  const chosenStarter = starterFor(starterId);
 
   const submit = () => {
     if (!isValid || env === null || labels === null) {
@@ -188,6 +226,71 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             submit();
           }}
         >
+          <FormGroup label="Start from" fieldId="template-starter">
+            <FormSelect
+              id="template-starter"
+              data-testid="template-starter-select"
+              value={starterId}
+              onChange={(_event, value) => applyStarter(value)}
+            >
+              <FormSelectOption value="" label="A blank template" />
+              {STARTER_AGENTS.map((starter) => (
+                <FormSelectOption
+                  key={starter.id}
+                  value={starter.id}
+                  isDisabled={Boolean(starter.blocked)}
+                  label={`${starter.displayName}${
+                    starter.blocked
+                      ? ' (not available yet)'
+                      : starter.verified
+                        ? ''
+                        : ' (not verified)'
+                  }`}
+                />
+              ))}
+            </FormSelect>
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem data-testid="template-starter-help">
+                  {chosenStarter
+                    ? chosenStarter.verified
+                      ? `Tested on gateway ${chosenStarter.verified.gateway} with the ${chosenStarter.verified.drivers.join(', ')} driver (${chosenStarter.verified.date}). Review the fields, then create.`
+                      : 'Not verified end to end yet. Review the fields, then create.'
+                    : 'Optional. A starter fills in an agent the console knows; you can change every field before saving.'}
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
+          </FormGroup>
+          {STARTER_AGENTS.filter((starter) => starter.blocked).map(
+            (starter) => (
+              <Alert
+                key={starter.id}
+                variant="info"
+                isInline
+                isPlain
+                title={`${starter.displayName} isn't available yet`}
+                data-testid={`template-starter-blocked-${starter.id}`}
+              >
+                {starter.blocked}
+              </Alert>
+            ),
+          )}
+          {chosenStarter && chosenStarter.prerequisites.length > 0 && (
+            <Alert
+              variant="info"
+              isInline
+              title="To run it, a sandbox from this template needs"
+              data-testid="template-starter-prerequisites"
+            >
+              <List>
+                {chosenStarter.prerequisites.map((item) => (
+                  <ListItem key={item}>{item}</ListItem>
+                ))}
+              </List>
+              The template holds no credential: these are attached when a
+              sandbox is created from it.
+            </Alert>
+          )}
           <FormGroup label="Name" isRequired fieldId="template-name">
             <TextInput
               id="template-name"

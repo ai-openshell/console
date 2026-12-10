@@ -2,6 +2,7 @@ import {
   AGENT_ANNOTATIONS,
   AGENT_LABEL,
   STARTER_AGENTS,
+  offeredStarters,
   agentCommandOf,
   agentFromStarter,
   agentFromTemplate,
@@ -28,7 +29,7 @@ const asTemplate = (
 
 describe('agent templates', () => {
   it('reads back, from the template a starter is added as, the agent it was', () => {
-    for (const starter of STARTER_AGENTS) {
+    for (const starter of offeredStarters()) {
       const request = templateForStarter(starter);
       expect(request.labels).toEqual({ [AGENT_LABEL]: 'agent' });
       expect(agentFromTemplate(asTemplate(request))).toEqual(
@@ -104,4 +105,20 @@ describe('the starters and upstream profiles', () => {
       expect(paths).toContain(installed[starter.command[0]]);
     },
   );
+});
+
+describe('which starters are offered', () => {
+  it('leaves out a blocked starter, and says why it is blocked', () => {
+    const ids = offeredStarters().map((starter) => starter.id);
+    expect(ids).not.toContain('hermes-agent');
+    expect(
+      STARTER_AGENTS.find((starter) => starter.id === 'hermes-agent')?.blocked,
+    ).toContain('openshell#5229');
+  });
+
+  it('records the prerequisites of every starter it offers as verified', () => {
+    for (const starter of offeredStarters().filter((s) => s.verified)) {
+      expect(starter.prerequisites.length).toBeGreaterThan(0);
+    }
+  });
 });

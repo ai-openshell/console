@@ -123,6 +123,15 @@ export type StarterAgent = {
   profile?: string;
   // Where to find the credential, said under its fields.
   credentialHint?: string;
+  // What a person must have or do for the agent to work, said where the
+  // agent is launched. Tested, not supposed.
+  prerequisites: string[];
+  // Where the starter was run end to end, a request to its model included.
+  // A starter without one is offered as not verified (console#160: do not
+  // label an unverified starter as ready to use).
+  verified?: { gateway: string; drivers: string[]; date: string };
+  // Why it cannot be offered at all yet, if it cannot.
+  blocked?: string;
 };
 
 // OpenShell's community base image. It holds Claude Code, Codex, Copilot and
@@ -140,6 +149,11 @@ export const STARTER_AGENTS: StarterAgent[] = [
     command: ['claude'],
     profile: 'claude-code',
     credentialHint: 'An Anthropic API key, from console.anthropic.com.',
+    prerequisites: [
+      'Attach a provider of the claude-code profile. It holds the Anthropic key; the sandbox only sees a placeholder.',
+      'Claude Code 2.1.156 also reaches platform.claude.com, which the profile does not name: allow that proposal the first time it is blocked.',
+    ],
+    verified: { gateway: '0.1.9', drivers: ['docker'], date: '2026-12-03' },
   },
   {
     id: 'codex',
@@ -150,6 +164,9 @@ export const STARTER_AGENTS: StarterAgent[] = [
     profile: 'codex',
     credentialHint:
       'The values in ~/.codex/auth.json on a machine where you ran codex login.',
+    prerequisites: [
+      'Attach a provider of the codex profile, holding the OAuth values from ~/.codex/auth.json.',
+    ],
   },
   {
     id: 'copilot',
@@ -159,6 +176,9 @@ export const STARTER_AGENTS: StarterAgent[] = [
     command: ['copilot'],
     profile: 'copilot',
     credentialHint: 'A GitHub token with Copilot access.',
+    prerequisites: [
+      'Attach a provider of the copilot profile, holding a GitHub token with Copilot access.',
+    ],
   },
   {
     id: 'opencode',
@@ -167,8 +187,28 @@ export const STARTER_AGENTS: StarterAgent[] = [
       'The open-source coding agent. Works with any model provider, including one you host.',
     image: COMMUNITY_BASE,
     command: ['opencode'],
+    prerequisites: [
+      "Attach a provider for the model endpoint whose profile lists OpenCode's binaries: /usr/bin/opencode and /usr/lib/node_modules/opencode-ai/** (the connection comes from /usr/lib/node_modules/opencode-ai/bin/.opencode). Upstream's openai and anthropic example profiles list only curl, so they do not let OpenCode through.",
+      'For an endpoint of your own, point OpenCode at it in /sandbox/.config/opencode/opencode.json, with apiKey "{env:<the profile\'s env var>}": the gateway swaps in the real key.',
+      'OpenCode also tries models.dev, which stays blocked; it works without it.',
+    ],
+    verified: { gateway: '0.1.12', drivers: ['docker'], date: '2026-12-10' },
+  },
+  {
+    id: 'hermes-agent',
+    displayName: 'Hermes Agent',
+    description: "Nous Research's agent framework.",
+    image: '',
+    command: ['hermes'],
+    prerequisites: [],
+    blocked:
+      "No sandbox image yet: Nous Research publishes no Hermes image (its Dockerfile builds an s6 service image, not a CLI for a sandbox), and upstream's example profile is still a proposal (openshell#5229). A Podman permission error has been reported there.",
   },
 ];
+
+// The starters that can be offered: those not blocked.
+export const offeredStarters = (): StarterAgent[] =>
+  STARTER_AGENTS.filter((starter) => !starter.blocked);
 
 export const starterFor = (id: string | undefined): StarterAgent | undefined =>
   STARTER_AGENTS.find((starter) => starter.id === id);

@@ -34,6 +34,7 @@ jest.mock('../../api/sandboxes', () => ({
 }));
 
 jest.mock('../../api/templates', () => ({
+  useTemplate: jest.fn(() => ({ data: undefined })),
   useCreateSandboxFromTemplate: jest.fn(() => ({
     mutate: mockCreateFromTemplate,
     reset: mockCreateFromTemplateReset,

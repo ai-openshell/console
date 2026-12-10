@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  Content,
   ExpandableSection,
   Form,
   FormGroup,
@@ -12,6 +13,8 @@ import {
   FormSelectOption,
   HelperText,
   HelperTextItem,
+  List,
+  ListItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -21,7 +24,14 @@ import {
 
 import { useProviders } from '../api/providers';
 import { useApplyApprovalMode } from '../api/sandboxSettings';
-import { useCreateSandboxFromTemplate } from '../api/templates';
+import {
+  AGENT_ANNOTATIONS,
+  SANDBOX_AGENT_LABEL,
+  agentFromTemplate,
+  shellWords,
+  starterFor,
+} from '../agents/agents';
+import { useCreateSandboxFromTemplate, useTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
 import { useI18n } from '../i18n';
 import { POLICY_REQUIRED, parseLabels } from '../hooks/useCreateSandboxForm';
@@ -49,6 +59,12 @@ const CreateSandboxFromTemplateModal: React.FC<
   const createFromTemplate = useCreateSandboxFromTemplate(workspace);
   const { addSuccess } = useAlerts();
   const [name, setName] = useState('');
+  // A template that is an agent says what it runs and what it needs; a
+  // starter's also says what was tested. None of it is created here: the
+  // providers are the workspace's, chosen below.
+  const template = useTemplate(workspace, templateName);
+  const agent = template.data ? agentFromTemplate(template.data) : undefined;
+  const starter = starterFor(agent?.starterId);
   const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
   const [policyTemplateId, setPolicyTemplateId] = useState(
     policyTemplates[0].id,
@@ -125,6 +141,26 @@ const CreateSandboxFromTemplateModal: React.FC<
     onClose();
   };
 
+  // What a sandbox of an agent carries, so that its page offers to start
+  // the agent: what the person typed wins over it.
+  const agentLabels = (typed: Record<string, string>) => {
+    const all = agent
+      ? { [SANDBOX_AGENT_LABEL]: agent.templateName, ...typed }
+      : typed;
+    return Object.keys(all).length > 0 ? all : undefined;
+  };
+  const agentAnnotations = (typed: Record<string, string>) => {
+    const all =
+      agent && agent.command.length > 0
+        ? {
+            [AGENT_ANNOTATIONS.displayName]: agent.displayName,
+            [AGENT_ANNOTATIONS.command]: JSON.stringify(agent.command),
+            ...typed,
+          }
+        : typed;
+    return Object.keys(all).length > 0 ? all : undefined;
+  };
+
   const submit = () => {
     if (!isValid || !parsedPolicy || labels === null) {
       return;
@@ -136,9 +172,8 @@ const CreateSandboxFromTemplateModal: React.FC<
         templateName,
         providers: selectedProviders.length > 0 ? selectedProviders : undefined,
         policy: parsedPolicy,
-        labels: Object.keys(labels).length > 0 ? labels : undefined,
-        annotations:
-          Object.keys(annotations).length > 0 ? annotations : undefined,
+        labels: agentLabels(labels),
+        annotations: agentAnnotations(annotations),
         ...launch.payload,
       },
       {
@@ -198,6 +233,38 @@ const CreateSandboxFromTemplateModal: React.FC<
         description="The template sets the image, environment and resources. You add providers, a policy and a command."
       />
       <ModalBody>
+        {agent && (
+          <Alert
+            variant="info"
+            isInline
+            className="pf-v6-u-mb-md"
+            title={
+              agent.command.length > 0
+                ? `${agent.displayName}: start it from the sandbox's terminal with ${shellWords(agent.command)}`
+                : agent.displayName
+            }
+            data-testid="from-template-agent"
+          >
+            {starter?.prerequisites.length ? (
+              <List>
+                {starter.prerequisites.map((item) => (
+                  <ListItem key={item}>{item}</ListItem>
+                ))}
+              </List>
+            ) : agent.profiles.length > 0 ? (
+              <Content component="p">
+                Attach a provider of the {agent.profiles.join(', ')} profile.
+              </Content>
+            ) : null}
+            <Content component="p" data-testid="from-template-agent-verified">
+              {starter?.verified
+                ? `Tested on gateway ${starter.verified.gateway} with the ${starter.verified.drivers.join(', ')} driver (${starter.verified.date}).`
+                : 'Not verified end to end by the console.'}{' '}
+              Nothing here creates a provider or a credential: attach one the
+              workspace has.
+            </Content>
+          </Alert>
+        )}
         <Form
           onSubmit={(event) => {
             event.preventDefault();

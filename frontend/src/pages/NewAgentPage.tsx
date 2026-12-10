@@ -38,7 +38,7 @@ import { Link } from 'react-router-dom';
 import {
   AGENT_ANNOTATIONS,
   AGENT_SELECTOR,
-  STARTER_AGENTS,
+  offeredStarters,
   agentFromStarter,
   agentFromTemplate,
   credentialEnvVar,
@@ -205,9 +205,12 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
       return agent ? [{ agent, isStarter: false }] : [];
     });
     const taken = new Set(list.map((template) => template.metadata.name));
-    const starters = STARTER_AGENTS.filter(
-      (starter) => !taken.has(starter.id),
-    ).map((starter) => ({ agent: agentFromStarter(starter), isStarter: true }));
+    const starters = offeredStarters()
+      .filter((starter) => !taken.has(starter.id))
+      .map((starter) => ({
+        agent: agentFromStarter(starter),
+        isStarter: true,
+      }));
     return [...agents, ...starters];
   }, [templates.data]);
 

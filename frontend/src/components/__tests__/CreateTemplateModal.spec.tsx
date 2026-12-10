@@ -191,3 +191,54 @@ describe('CreateTemplateModal', () => {
     });
   });
 });
+
+// console#160: a starter fills the fields of an ordinary template, and the
+// admin can change any of them before it is saved.
+describe('CreateTemplateModal starters', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('fills the fields from a starter, says what was tested, and saves an ordinary template', () => {
+    renderModal();
+    type('template-starter-select', 'opencode');
+    expect(screen.getByTestId('template-name-input')).toHaveValue('opencode');
+    expect(screen.getByTestId('template-starter-help')).toHaveTextContent(
+      'Tested on gateway 0.1.12 with the docker driver',
+    );
+    expect(
+      screen.getByTestId('template-starter-prerequisites'),
+    ).toHaveTextContent('The template holds no credential');
+    // The admin renames it before saving.
+    type('template-name-input', 'opencode-team');
+    submit();
+
+    const request = sentRequest();
+    expect(request.name).toBe('opencode-team');
+    expect(request.labels).toEqual({ 'console.openshell.ai/kind': 'agent' });
+    expect(request.annotations).toMatchObject({
+      'console.openshell.ai/command': '["opencode"]',
+      'console.openshell.ai/starter': 'opencode',
+      description: expect.stringContaining('open-source coding agent'),
+    });
+    expect(request.spec.workload?.image).toBe(
+      'ghcr.io/nvidia/openshell-community/sandboxes/base:latest',
+    );
+    // No credential goes into the template.
+    expect(request.spec.workload?.environment).toBeUndefined();
+  });
+
+  it('offers Hermes only as not available yet, and says why', () => {
+    renderModal();
+    const option = screen.getByRole('option', {
+      name: 'Hermes Agent (not available yet)',
+    }) as HTMLOptionElement;
+    expect(option.disabled).toBe(true);
+    expect(
+      screen.getByTestId('template-starter-blocked-hermes-agent'),
+    ).toHaveTextContent('openshell#5229');
+    expect(
+      screen.getByRole('option', { name: 'Codex (not verified)' }),
+    ).toBeInTheDocument();
+  });
+});
