@@ -61,6 +61,16 @@ def _rpc_shape(rpc):
     )
 
 
+def _access(auth):
+    """The parts of an authorization rule that decide who may call the RPC.
+
+    Gateway 0.1.10 added `audit` to the rule of every write RPC. It says what
+    the gateway records about a call, not who may make one, so a change to it
+    alone is not a change that can break a caller.
+    """
+    return dict((key, value) for key, value in auth.items() if key != "audit")
+
+
 def _who(auth):
     """Who may call an RPC, in the words of its authorization rule."""
     mode = auth.get("auth_mode", "")
@@ -118,7 +128,7 @@ def diff(old, new):
         changes = []
         if _rpc_shape(before) != _rpc_shape(after):
             changes.append("`%s` is now `%s`" % (_rpc_shape(before), _rpc_shape(after)))
-        if before["auth"] != after["auth"]:
+        if _access(before["auth"]) != _access(after["auth"]):
             changes.append("may be called by %s (was %s)" % (_who(after["auth"]), _who(before["auth"])))
         if changes:
             out["rpcs_changed"].append({"rpc": key, "changes": changes})
