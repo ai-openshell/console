@@ -1,5 +1,6 @@
 """What changed in the gateway's API between two releases, and how it is reported."""
 
+import copy
 import os
 import shutil
 import tempfile
@@ -47,6 +48,13 @@ class Diff(unittest.TestCase):
         changed = dict((item["rpc"], item["changes"]) for item in self.changes["rpcs_changed"])
         self.assertEqual(list(changed), ["OpenShell.StopSandbox"])
         self.assertIn("workspace admin", changed["OpenShell.StopSandbox"][0])
+
+    def test_an_audit_key_added_to_a_rule_is_not_a_change(self):
+        old = surface(protos.OLD)
+        new = copy.deepcopy(old)
+        for rpc in new["rpcs"].values():
+            rpc["auth"]["audit"] = "update"
+        self.assertEqual(apidiff.diff(old, new)["rpcs_changed"], [])
 
     def test_a_new_field_says_whether_a_client_can_send_it(self):
         added = dict((item["field"], item) for item in self.changes["fields_added"])
