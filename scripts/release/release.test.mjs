@@ -16,7 +16,17 @@ import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { changesNotes, isCiCommit, lineDeclaredBy, releaseNotes, supportedGatewaysNotes } from './release-notes.mjs';
+import {
+  CHART,
+  IMAGE as RELEASE_IMAGE,
+  artifactsNotes,
+  changesNotes,
+  isCiCommit,
+  lineDeclaredBy,
+  releaseNotes,
+  supportedGatewaysNotes,
+  withImageDigest,
+} from './release-notes.mjs';
 import { releaseAt } from './released-version.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -165,6 +175,54 @@ test('the notes of a release are its changes, then the gateways it supports', ()
   assert.ok(first.startsWith('### Changes\n\nNo earlier release exists'), first);
   assert.ok(first.includes('### Supported OpenShell gateways'), first);
   assert.ok(first.includes('see Compatibility in the README'), first);
+});
+
+test('the notes end with where the release is published: the image by tag and the chart', () => {
+  const notes = releaseNotes({ tag: 'v0.1.6', previousTag: 'v0.1.5', commits, declared, previous, repoUrl: REPO_URL });
+  const gateways = notes.indexOf('### Supported OpenShell gateways');
+  const artifacts = notes.indexOf('### Artifacts');
+  assert.ok(artifacts > gateways, notes);
+  assert.ok(notes.includes('- Image: `quay.io/ai-openshell/console:0.1.6` (the digest is added'), notes);
+  assert.ok(notes.includes('- Helm chart: `oci://quay.io/ai-openshell/charts/console`, version `0.1.6`'), notes);
+  assert.ok(notes.includes('helm upgrade --install console oci://quay.io/ai-openshell/charts/console \\\n  --version 0.1.6 --namespace openshell -f values.yaml'), notes);
+  // The chart refuses its defaults, so the notes say what the values must hold.
+  assert.ok(notes.includes('`oidc.issuer`'), notes);
+  assert.ok(notes.includes('`console-oidc` with the keys `client-secret` and `cookie-secret`'), notes);
+  assert.ok(notes.includes('(https://github.com/ai-openshell/console/blob/v0.1.6/docs/install-kubernetes.md)'), notes);
+  assert.equal(RELEASE_IMAGE, 'quay.io/ai-openshell/console');
+  assert.equal(CHART, 'oci://quay.io/ai-openshell/charts/console');
+});
+
+const IMAGE_DIGEST = `sha256:${'ab'.repeat(32)}`;
+
+test('once the image is tagged, the Artifacts section names it by digest and nothing else changes', () => {
+  const notes = releaseNotes({ tag: 'v0.1.6', previousTag: 'v0.1.5', commits, declared, previous, repoUrl: REPO_URL });
+  const recorded = withImageDigest(notes, { version: '0.1.6', imageDigest: IMAGE_DIGEST });
+  assert.ok(recorded.includes(`- Image: \`quay.io/ai-openshell/console:0.1.6@${IMAGE_DIGEST}\``), recorded);
+  assert.ok(!recorded.includes('the digest is added'), recorded);
+  assert.equal(recorded.slice(0, notes.indexOf('### Artifacts')), notes.slice(0, notes.indexOf('### Artifacts')));
+  // Running it again, as a re-run of the job would, changes nothing.
+  assert.equal(withImageDigest(recorded, { version: '0.1.6', imageDigest: IMAGE_DIGEST }), recorded);
+});
+
+test('a release cut before the Artifacts section existed gets it at the end', () => {
+  const old = '### Changes since v0.1.3\n\n- fix: y\n\n### Supported OpenShell gateways\n\n**0.1.x**\n';
+  const recorded = withImageDigest(old, { version: '0.1.4', imageDigest: IMAGE_DIGEST });
+  assert.ok(recorded.startsWith(old.trimEnd() + '\n\n### Artifacts\n'), recorded);
+  assert.ok(recorded.endsWith('```\n'), recorded);
+});
+
+test('a section after Artifacts, added by hand, is kept', () => {
+  const body = `${artifactsNotes({ version: '0.1.6' })}\n\n### Known issues\n\n- none\n`;
+  const recorded = withImageDigest(body, { version: '0.1.6', imageDigest: IMAGE_DIGEST });
+  assert.ok(recorded.endsWith('### Known issues\n\n- none\n'), recorded);
+  assert.ok(recorded.includes(`@${IMAGE_DIGEST}`), recorded);
+});
+
+test('anything but a sha256 digest is refused, so a failed lookup cannot write "null" into the notes', () => {
+  for (const digest of [null, 'null', '', 'sha256:short', `md5:${'ab'.repeat(32)}`]) {
+    assert.throws(() => withImageDigest('x', { version: '0.1.6', imageDigest: digest }), /not an image digest/, String(digest));
+  }
 });
 
 test('the first release of a new line says the line changed, next to the changes since the old one', () => {

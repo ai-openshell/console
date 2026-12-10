@@ -1,6 +1,6 @@
 // What the notes of a release say.
 //
-// Two parts, in this order:
+// Three parts, in this order:
 //
 //   the changes   the title of every commit since the previous release, as it
 //                 was merged. With a squash merge that is the pull request's
@@ -9,6 +9,11 @@
 //   the gateways  a "Supported OpenShell gateways" section: the gateway
 //                 release line the release is for, the gateway release it is
 //                 built on and tested against, and the SDK.
+//   the artifacts an "Artifacts" section: the image and the chart the release
+//                 publishes, with what its values need and an install line. The notes are written
+//                 before either exists, so they name the image by its tag;
+//                 once the image is tagged, publish.yml's record-artifacts
+//                 job adds its digest (record-artifacts.mjs, withImageDigest).
 //
 // cut-release.mjs reads the repository and calls releaseNotes(). The line
 // comes from scripts/gateway-range.mjs at release time, so the claim is the
@@ -150,6 +155,68 @@ export function supportedGatewaysNotes({ declared, previous, previousTag, readme
   return lines.join('\n');
 }
 
+export const IMAGE = 'quay.io/ai-openshell/console';
+export const CHART = 'oci://quay.io/ai-openshell/charts/console';
+// The guide as of the release, so the steps match the chart it names.
+const installGuide = (version) => `https://github.com/ai-openshell/console/blob/v${version}/docs/install-kubernetes.md`;
+const ARTIFACTS_HEADING = '### Artifacts';
+
+/**
+ * Where a release is published: its image and its chart.
+ *
+ * @param {object} input
+ * @param {string} input.version              X.Y.Z, without the v
+ * @param {string | null} [input.imageDigest] sha256:…, once the image is tagged
+ */
+export function artifactsNotes({ version, imageDigest = null }) {
+  const image = imageDigest ? `\`${IMAGE}:${version}@${imageDigest}\`` : `\`${IMAGE}:${version}\``;
+  return [
+    ARTIFACTS_HEADING,
+    '',
+    `- Image: ${image}${imageDigest ? '' : ' (the digest is added here once the image is tagged)'}`,
+    `- Helm chart: \`${CHART}\`, version \`${version}\``,
+    '',
+    // The chart does not install with its defaults: it needs the OIDC issuer the
+    // gateway trusts and a Secret holding the client and cookie secrets, so the
+    // command names a values file and the text says what goes in it.
+    `The chart needs your values before it installs: \`oidc.issuer\`, the same issuer as the gateway's ` +
+      `\`server.oidc.issuer\`, and a Secret \`console-oidc\` with the keys \`client-secret\` and ` +
+      `\`cookie-secret\`. [Installing on Kubernetes](${installGuide(version)}) has every step.`,
+    '',
+    '```sh',
+    `helm upgrade --install console ${CHART} \\`,
+    `  --version ${version} --namespace openshell -f values.yaml`,
+    '```',
+  ].join('\n');
+}
+
+/**
+ * A release body with its Artifacts section naming the image by digest.
+ *
+ * The section the notes were written with is replaced; a body without one
+ * (a release cut before the section existed) gets it at the end. Everything
+ * else in the body is left as it is, so a hand edit to the notes survives.
+ */
+export function withImageDigest(body, { version, imageDigest }) {
+  if (!/^sha256:[0-9a-f]{64}$/.test(imageDigest ?? '')) {
+    throw new Error(`not an image digest: ${imageDigest}`);
+  }
+  const section = artifactsNotes({ version, imageDigest });
+  const lines = (body ?? '').replace(/\s+$/, '').split('\n');
+  const start = lines.findIndex((line) => line.trim() === ARTIFACTS_HEADING);
+  if (start === -1) {
+    const text = lines.join('\n');
+    return `${text ? `${text}\n\n` : ''}${section}\n`;
+  }
+  let end = lines.findIndex((line, i) => i > start && /^#{1,3} /.test(line));
+  if (end === -1) {
+    end = lines.length;
+  }
+  const before = lines.slice(0, start).join('\n').replace(/\s+$/, '');
+  const after = lines.slice(end).join('\n');
+  return `${before ? `${before}\n\n` : ''}${section}\n${after ? `\n${after}\n` : ''}`;
+}
+
 /**
  * The whole body of a release.
  *
@@ -173,6 +240,8 @@ export function releaseNotes({ tag, previousTag, commits, declared, previous, re
       // same line, and stays right for this version after main has moved on.
       readmeUrl: repoUrl ? `${repoUrl}/blob/${tag}/README.md#compatibility` : null,
     }),
+    '',
+    artifactsNotes({ version: tag.replace(/^v/, '') }),
     '',
   ].join('\n');
 }
