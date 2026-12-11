@@ -38,16 +38,16 @@ const DraftHistorySection: React.FC<DraftHistorySectionProps> = ({
         </Bullseye>
       )}
       {history.isError && (
-        <Alert variant="danger" isInline title="Failed to load history">
+        <Alert variant="danger" isInline title="Couldn't load the history">
           {(history.error as Error).message}
         </Alert>
       )}
       {history.data && history.data.length === 0 && (
-        <Content component="p">No draft history entries yet.</Content>
+        <Content component="p">No proposal history yet.</Content>
       )}
       {history.data && history.data.length > 0 && (
         <Table
-          aria-label="Draft history"
+          aria-label="Proposal history"
           variant="compact"
           data-testid="draft-history-list"
         >

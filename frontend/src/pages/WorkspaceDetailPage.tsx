@@ -104,7 +104,7 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
       <PageSection>
         <Alert
           variant="danger"
-          title={`Failed to load workspace ${workspace}`}
+          title={`Couldn't load workspace ${workspace}`}
           actionLinks={
             <Button variant="link" onClick={() => workspaceQuery.refetch()}>
               Retry
@@ -122,7 +122,7 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
       <PageSection>
         {refreshFailed && (
           <RefreshErrorAlert
-            title={`Workspace ${workspace} could not be refreshed`}
+            title={`Couldn't refresh workspace ${workspace}`}
             error={workspaceQuery.error}
             onRetry={() => workspaceQuery.refetch()}
             className="pf-v6-u-mb-md"

@@ -187,7 +187,7 @@ describe.each(FORMS)(
     it('says what format the policy is in', () => {
       render(element());
       expect(help()).toHaveTextContent(
-        'A policy file in YAML, the format `openshell sandbox create --policy` reads and `openshell policy get --full` prints, or the policy as JSON.',
+        'Paste or load a YAML or JSON policy file.',
       );
     });
 
@@ -353,9 +353,7 @@ describe.each(FORMS)(
       const before = text().value;
       chooseFile('policy.png', 'not a policy');
       await waitFor(() =>
-        expect(help()).toHaveTextContent(
-          'A policy file is a .yaml, .yml or .json file.',
-        ),
+        expect(help()).toHaveTextContent('Load a .yaml, .yml or .json file.'),
       );
       expect(text().value).toBe(before);
     });

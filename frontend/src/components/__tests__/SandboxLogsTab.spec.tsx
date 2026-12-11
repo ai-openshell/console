@@ -230,7 +230,7 @@ describe('SandboxLogsTab', () => {
     expect(lastRequest().filters.sinceDurationMs).toBeUndefined();
     expect(sinceBox()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('logs-since-note')).toHaveTextContent(
-      'Since takes a whole number and a unit: 30s, 5m or 1h. It is not applied.',
+      "Enter a whole number and a unit, such as 30s, 5m or 1h. The Since filter isn't applied.",
     );
   });
 
@@ -1008,10 +1008,10 @@ describe('SandboxLogsTab when a request fails', () => {
     expect(screen.getByTestId('logs-load-error')).toHaveTextContent(
       'bad gateway',
     );
-    expect(screen.getByText('Failed to load logs')).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load logs")).toBeInTheDocument();
     expect(screen.queryByTestId('logs-refresh-error')).not.toBeInTheDocument();
     expect(screen.getByTestId('logs-text')).toHaveTextContent(
-      'The logs could not be loaded.',
+      "Couldn't load the logs.",
     );
 
     // A filter can still be changed, and is asked for.
@@ -1170,7 +1170,7 @@ describe('SandboxLogsTab transport presentation', () => {
     const alert = screen.getByTestId('logs-load-error');
     expect(alert).toHaveTextContent('Initial polling failure');
     expect(screen.getByTestId('logs-text')).toHaveTextContent(
-      'The logs could not be loaded.',
+      "Couldn't load the logs.",
     );
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 

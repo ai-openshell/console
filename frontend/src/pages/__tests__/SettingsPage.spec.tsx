@@ -139,14 +139,25 @@ describe('SettingsPage', () => {
       row('proposal_approval_mode').getByText('manual'),
     ).toBeInTheDocument();
     expect(row('ocsf_schema_version').getByText('""')).toBeInTheDocument();
+    // A key upstream registers says what being unset means.
     expect(
-      row('agent_policy_proposals_enabled').getByText('—'),
-    ).toBeInTheDocument();
+      screen.getByTestId('setting-unset-agent_policy_proposals_enabled'),
+    ).toHaveTextContent(
+      'Not set (false: only denied connections make proposals)',
+    );
   });
 
   // What gateway 0.1.2 answers when nothing was ever set: its four registered
-  // keys, each without a value. The dashboard has no list of its own, so this
-  // is where the keys a gateway takes are learned from.
+  // keys, each without a value. The keys a gateway takes are learned from
+  // here; the dashboard only describes the ones upstream registers.
+  it('shows an unset key it does not know as the gateway sends it', () => {
+    renderPage({
+      settingsRevision: 1,
+      settings: [{ key: 'some_future_key' }],
+    });
+    expect(row('some_future_key').getByText('—')).toBeInTheDocument();
+  });
+
   it('lists the keys the gateway knows when none of them is set', () => {
     renderPage({
       settingsRevision: 28,
@@ -164,7 +175,10 @@ describe('SettingsPage', () => {
       'ocsf_schema_version',
       'proposal_approval_mode',
     ]) {
-      expect(row(key).getByText('—')).toBeInTheDocument();
+      expect(screen.getByTestId(`setting-unset-${key}`)).toHaveTextContent(
+        /^Not set \(/,
+      );
+      expect(screen.getByTestId(`setting-description-${key}`)).toBeVisible();
       expect(screen.getByTestId(`edit-${key}`)).toBeInTheDocument();
     }
     expect(
@@ -199,7 +213,9 @@ describe('SettingsPage', () => {
     fireEvent.click(screen.getByTestId('edit-agent_policy_proposals_enabled'));
 
     expect(
-      screen.getByText(/the gateway does not report its type/i),
+      screen.getByText(
+        /gateway doesn't report it while the setting has no value/i,
+      ),
     ).toBeInTheDocument();
     fireEvent.change(
       screen.getByTestId('edit-value-agent_policy_proposals_enabled-type'),
@@ -327,7 +343,7 @@ describe('SettingsPage confirmation before a setting is written', () => {
       'Set proposal_approval_mode = auto globally?',
     );
     expect(dialog).toHaveTextContent(
-      'This will apply to all sandboxes on this gateway.',
+      'This applies to every sandbox on this gateway.',
     );
   });
 
@@ -516,7 +532,7 @@ describe('SettingsPage delete', () => {
     expect(mockDelete).not.toHaveBeenCalled();
     expect(
       screen.getByText(
-        'Delete the global setting "proposal_approval_mode"? This will unset the value for all sandboxes on this gateway.',
+        'This unsets the global setting "proposal_approval_mode" for every sandbox on this gateway.',
       ),
     ).toBeInTheDocument();
   });
@@ -548,7 +564,7 @@ describe('SettingsPage delete', () => {
 
     expect(mockDelete.mock.calls[0][0]).toBe('agent_policy_proposals_enabled');
     expect(mockAddAlert).toHaveBeenCalledWith(
-      'Setting "agent_policy_proposals_enabled" was not set, so nothing was deleted',
+      'Setting "agent_policy_proposals_enabled" wasn\'t set, so nothing was deleted',
     );
     expect(mockAddSuccess).not.toHaveBeenCalled();
   });
@@ -585,7 +601,7 @@ describe('SettingsPage when the settings cannot be read', () => {
     render(<SettingsPage />);
 
     expect(
-      screen.getByText('Failed to load gateway settings'),
+      screen.getByText("Couldn't load gateway settings"),
     ).toBeInTheDocument();
     expect(
       screen.getByText('OpenShell gateway is unreachable'),
@@ -612,7 +628,7 @@ describe('SettingsPage when the settings cannot be read', () => {
     rerender(<SettingsPage />);
 
     const notice = screen.getByTestId('settings-refresh-error');
-    expect(notice).toHaveTextContent('The settings could not be refreshed');
+    expect(notice).toHaveTextContent("Couldn't refresh the settings");
     expect(notice).toHaveTextContent('OpenShell gateway is unreachable');
     expect(notice).toHaveTextContent(
       'What is shown was loaded earlier and may be out of date.',

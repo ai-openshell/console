@@ -152,7 +152,7 @@ describe('buildAttentionItems: proposals that could not be read', () => {
     expect(items[0]).toMatchObject({
       key: 'drafts-unavailable',
       variant: 'info',
-      title: 'Proposed rules unavailable',
+      title: "Couldn't read this sandbox's pending proposals",
     });
   });
 

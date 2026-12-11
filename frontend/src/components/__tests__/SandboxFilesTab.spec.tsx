@@ -147,20 +147,20 @@ describe('SandboxFilesTab', () => {
   it('says what it cannot do', () => {
     renderTab();
     expect(screen.getByTestId('files-intro')).toHaveTextContent(
-      'There is no file browser here',
+      "There's no file browser",
     );
     const limits = screen.getByTestId('files-limits');
     fireEvent.click(within(limits).getByRole('button'));
     [
-      'Uploads are not filtered',
-      'Permissions, timestamps and empty folders are not kept',
-      'a symbolic link is not kept as a link',
-      'can be up to 64 MiB',
+      "Uploads aren't filtered",
+      "Permissions, timestamps and empty folders aren't kept",
+      "a symbolic link isn't kept as a link",
+      'up to 64 MiB',
       'can be left incomplete in the sandbox',
       "stops when you leave the sandbox's page",
-      'It is not unpacked for you',
+      "It isn't unpacked",
       "held in the browser's memory",
-      'any path the sandbox user can read can be downloaded',
+      'you can download any path the sandbox user can read',
     ].forEach((text) => expect(limits).toHaveTextContent(text));
   });
 
@@ -382,7 +382,7 @@ describe('SandboxFilesTab', () => {
       clickUpload();
 
       const alert = await screen.findByTestId('file-upload-error');
-      expect(alert).toHaveTextContent('1 file could not be uploaded');
+      expect(alert).toHaveTextContent("Couldn't upload 1 file");
       expect(alert).toHaveTextContent('project/locked.txt: Permission denied');
       expect(mockUpload).toHaveBeenCalledTimes(3);
       expect(screen.getByTestId('file-upload-status')).toHaveTextContent(
@@ -437,7 +437,7 @@ describe('SandboxFilesTab', () => {
 
       const alert = await screen.findByTestId('file-upload-error');
       expect(alert).toHaveTextContent(
-        'huge.iso: Larger than the 64 MiB one file can be',
+        'huge.iso: Larger than the 64 MiB limit for one file',
       );
       expect(mockUpload).toHaveBeenCalledTimes(1);
       expect(mockUpload.mock.calls[0][2]).toBe(atLimit);
@@ -663,10 +663,10 @@ describe('SandboxFilesTab', () => {
       await pickFiles([hugeFile()]);
 
       expect(itemFor('huge.iso')).toHaveTextContent(
-        'Larger than the 64 MiB one file can be',
+        'Larger than the 64 MiB limit for one file',
       );
       expect(screen.getByTestId('file-upload-error')).toHaveTextContent(
-        'huge.iso: Larger than the 64 MiB one file can be',
+        'huge.iso: Larger than the 64 MiB limit for one file',
       );
       expect(screen.getByTestId('file-upload-button')).toBeDisabled();
       expect(screen.getByTestId('file-upload-button')).toHaveTextContent(
@@ -682,7 +682,7 @@ describe('SandboxFilesTab', () => {
         'Upload 1 file',
       );
       expect(screen.getByTestId('file-upload-status')).toHaveTextContent(
-        '1 file to upload, 1 cannot be sent',
+        "1 file to upload, 1 can't be sent",
       );
     });
 
@@ -704,7 +704,7 @@ describe('SandboxFilesTab', () => {
       );
       // It is still said, where it can be read, that the file did not go.
       expect(screen.getByTestId('file-upload-error')).toHaveTextContent(
-        '1 file could not be uploaded',
+        "Couldn't upload 1 file",
       );
     });
 
@@ -735,9 +735,9 @@ describe('SandboxFilesTab', () => {
     it('says a file or a directory can be downloaded, and how a directory arrives', () => {
       renderTab();
       const card = screen.getByTestId('file-download-card');
-      expect(card).toHaveTextContent('Download a file or a directory');
+      expect(card).toHaveTextContent('Download file or directory');
       expect(card).toHaveTextContent(
-        'a directory as a .tar archive of its contents',
+        'A directory downloads as a .tar archive of its contents',
       );
       expect(screen.getByTestId('file-download-button')).toBeDisabled();
     });
@@ -772,8 +772,10 @@ describe('SandboxFilesTab', () => {
 
       const result = await screen.findByTestId('file-download-result');
       expect(result).toHaveTextContent('Downloaded project.tar (20 KiB)');
-      expect(result).toHaveTextContent('this is a tar archive of its contents');
-      expect(result).toHaveTextContent('extract it into a folder of its own');
+      expect(result).toHaveTextContent(
+        "This is a tar archive of the directory's contents",
+      );
+      expect(result).toHaveTextContent('extract it into its own folder');
     });
 
     it('shows why a download failed and claims nothing was saved', async () => {

@@ -58,7 +58,7 @@ const SandboxSpecDetails: React.FC<SandboxSpecDetailsProps> = ({ sandbox }) => {
             {formatCommand(command)}
           </span>
         ) : (
-          'Login shell of the image'
+          "The image's login shell"
         )}
       </Row>
       <Row term="Terminal (TTY)" testId="sandbox-tty">

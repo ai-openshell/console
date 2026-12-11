@@ -152,7 +152,7 @@ describe('CreateSandboxModal options', () => {
     expect(screen.getByTestId('sandbox-tty')).toBeDisabled();
     expect(
       screen.getByText(
-        'Applies to a command. The default login shell always gets a terminal.',
+        'Only applies when you set a command. The login shell always gets one.',
       ),
     ).toBeInTheDocument();
 
@@ -173,7 +173,7 @@ describe('CreateSandboxModal options', () => {
     renderModal();
     type('sandbox-command-input', 'python -m http.server 8080');
     expect(screen.getByTestId('sandbox-command-unsplit')).toHaveTextContent(
-      'This is one argument that contains spaces',
+      'This is one argument with spaces in it',
     );
 
     type('sandbox-command-input', 'python\n-m\nhttp.server\n8080');
@@ -201,7 +201,7 @@ describe('CreateSandboxModal options', () => {
 
   it.each([
     ['{not json', /^Invalid JSON: /],
-    ['["kubernetes"]', /must be a JSON object keyed by driver name/],
+    ['["kubernetes"]', /Enter a JSON object keyed by compute driver name/],
   ])('refuses %s as a driver config', (text, message) => {
     renderModal();
     type('sandbox-image-input', 'base');
@@ -238,7 +238,7 @@ describe('CreateSandboxModal options', () => {
     type('sandbox-expose-port-0', '70000');
 
     expect(screen.getByTestId('sandbox-expose-help')).toHaveTextContent(
-      'Port must be a whole number from 1 to 65535',
+      'Enter a port number from 1 to 65535',
     );
     expect(screen.getByTestId('create-sandbox-submit')).toBeDisabled();
   });

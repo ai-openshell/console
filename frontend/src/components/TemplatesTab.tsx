@@ -112,7 +112,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ workspace }) => {
     return (
       <Alert
         variant="danger"
-        title="Failed to load templates"
+        title="Couldn't load templates"
         actionLinks={
           <Button variant="link" onClick={() => templates.refetch()}>
             Retry
@@ -128,7 +128,7 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ workspace }) => {
 
   const refreshNote = refreshFailed && (
     <RefreshErrorAlert
-      title="The templates could not be refreshed"
+      title="Couldn't refresh templates"
       error={templates.error}
       onRetry={() => templates.refetch()}
       className="pf-v6-u-mb-md"

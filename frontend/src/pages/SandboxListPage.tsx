@@ -87,7 +87,7 @@ const describeDeleteTargets = (names: string[]): string => {
   const unlisted = names.length - NAMED_DELETE_TARGETS;
   return `${names.length} sandboxes will be permanently deleted: ${listed}${
     unlisted > 0 ? ` and ${unlisted} more` : ''
-  }. This cannot be undone.`;
+  }. This can't be undone.`;
 };
 
 type ViewMode = 'list' | 'cards';
@@ -257,7 +257,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load sandboxes"
+        title="Couldn't load sandboxes"
         actionLinks={
           <Button variant="link" onClick={() => sandboxes.refetch()}>
             Retry
@@ -464,7 +464,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           title={
             page > 1
               ? 'Could not load this page'
-              : 'The label selector could not be applied'
+              : "Couldn't apply the label selector"
           }
           data-testid="sandbox-label-selector-error"
         >
@@ -543,7 +543,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                               AlertVariant.warning,
                             )
                           : addDanger(
-                              `Failed to stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
+                              `Couldn't stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
                             ),
                     })
                   }
@@ -553,7 +553,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                         addSuccess(`Starting sandbox ${sandbox.metadata.name}`),
                       onError: (err) =>
                         addDanger(
-                          `Failed to start sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
+                          `Couldn't start sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
                         ),
                     })
                   }
@@ -672,7 +672,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
     <>
       {refreshFailed && !pageFailed && (
         <RefreshErrorAlert
-          title="The sandboxes could not be refreshed"
+          title="Couldn't refresh sandboxes"
           error={sandboxes.error}
           onRetry={() => sandboxes.refetch()}
           className="pf-v6-u-mb-md"
@@ -694,7 +694,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
         body={
           deleteTargets && deleteTargets.length > 1
             ? describeDeleteTargets(deleteTargets)
-            : `Sandbox "${deleteTargets?.[0] ?? ''}" will be permanently deleted. This cannot be undone.`
+            : `Sandbox "${deleteTargets?.[0] ?? ''}" will be permanently deleted. This can't be undone.`
         }
         confirmName={deleteTargets?.length === 1 ? deleteTargets[0] : undefined}
         isOpen={deleteTargets !== null}

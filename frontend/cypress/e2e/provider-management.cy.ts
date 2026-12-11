@@ -161,7 +161,7 @@ describe('Provider Detail', () => {
     cy.get('[data-testid="provider-discovery-card"]').should('exist');
     cy.get('[data-testid="provider-profile-refresh-card"]').should(
       'contain',
-      'No refresh metadata in profile.',
+      'The profile declares no refresh.',
     );
     cy.get('[data-testid="provider-refresh-card"]').should('exist');
   });

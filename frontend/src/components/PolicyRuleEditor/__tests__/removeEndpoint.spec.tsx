@@ -328,7 +328,7 @@ describe('removing an endpoint in the rules table', () => {
       'Another endpoint of this rule has the same host and port',
     );
     expect(screen.getByTestId('remove-endpoint-rule')).toHaveTextContent(
-      'That leaves the rule api without an endpoint, so the rule is removed as well.',
+      'That leaves rule api with no endpoints, so the rule is removed too.',
     );
   });
 
@@ -337,7 +337,7 @@ describe('removing an endpoint in the rules table', () => {
     askToRemove(0);
 
     expect(screen.getByTestId('remove-endpoint-unremovable')).toHaveTextContent(
-      'names no port',
+      'has no port',
     );
     expect(
       screen.queryByTestId('confirm-remove-endpoint'),
