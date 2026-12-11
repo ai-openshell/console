@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Divider,
   Flex,
   FlexItem,
   FormGroup,
@@ -13,7 +14,7 @@ import {
   SelectOption,
   TextInput,
 } from '@patternfly/react-core';
-import { CheckCircleIcon } from '@patternfly/react-icons';
+import { CheckCircleIcon, PlusCircleIcon } from '@patternfly/react-icons';
 
 import { useI18n } from '../i18n';
 import type { Provider, ProviderProfile } from '../types';
@@ -128,9 +129,6 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
   const profileName = (type: string) =>
     profiles.find((candidate) => candidate.id === type)?.displayName ?? type;
 
-  const newLabel = profile
-    ? t('newAgent.credential.newFor', { profile: profile.displayName })
-    : t('newAgent.credential.newProvider');
   const badge = (
     <Label
       isCompact
@@ -205,7 +203,7 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
                 {value.kind === 'existing'
                   ? value.name
                   : value.kind === 'new'
-                    ? newLabel
+                    ? t('newAgent.credential.creating')
                     : t('newAgent.credential.none')}
               </FlexItem>
               {isRecommended && <FlexItem>{badge}</FlexItem>}
@@ -217,15 +215,20 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
           <SelectOption value={NONE} data-testid="new-agent-no-credential">
             {t('newAgent.credential.none')}
           </SelectOption>
+        </SelectList>
+        {ordered.length > 0 && <Divider />}
+        <SelectList>
           {ordered.map((provider) => (
             <SelectOption
               key={provider.metadata.name}
               value={provider.metadata.name}
-              description={profileName(provider.type)}
+              description={t('newAgent.credential.ofProfile', {
+                profile: profileName(provider.type),
+              })}
               data-testid={`new-agent-existing-${provider.metadata.name}`}
             >
               <Flex
-                justifyContent={{ default: 'justifyContentSpaceBetween' }}
+                spaceItems={{ default: 'spaceItemsSm' }}
                 alignItems={{ default: 'alignItemsCenter' }}
                 flexWrap={{ default: 'nowrap' }}
               >
@@ -234,12 +237,28 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
               </Flex>
             </SelectOption>
           ))}
-          {canCreate && (
-            <SelectOption value={NEW} data-testid="new-agent-add-credential">
-              {newLabel}
-            </SelectOption>
-          )}
         </SelectList>
+        {canCreate && (
+          <>
+            <Divider />
+            <SelectList>
+              <SelectOption
+                value={NEW}
+                icon={<PlusCircleIcon />}
+                description={
+                  profile
+                    ? t('newAgent.credential.ofProfile', {
+                        profile: profile.displayName,
+                      })
+                    : undefined
+                }
+                data-testid="new-agent-add-credential"
+              >
+                {t('newAgent.credential.create')}
+              </SelectOption>
+            </SelectList>
+          </>
+        )}
       </Select>
       {help && (
         <FormHelperText>

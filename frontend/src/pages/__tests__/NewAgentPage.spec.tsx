@@ -235,7 +235,7 @@ describe('NewAgentPage', () => {
     );
     chooseCredential('new-agent-add-credential');
     expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
-      'New Claude Code credential',
+      'New provider',
     );
     type('new-agent-credential-api_key', 'test-key');
     fireEvent.click(screen.getByTestId('new-agent-submit'));

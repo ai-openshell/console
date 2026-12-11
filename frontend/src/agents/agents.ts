@@ -23,10 +23,7 @@ import type {
   ProfileCredential,
   SandboxTemplate,
 } from '../types';
-import {
-  UPSTREAM_PROFILES,
-  UPSTREAM_PROFILE_RELEASE,
-} from './upstreamProfiles';
+import { UPSTREAM_PROFILES } from './upstreamProfiles';
 
 export const AGENT_LABEL = 'console.openshell.ai/kind';
 export const AGENT_LABEL_VALUE = 'agent';
@@ -215,10 +212,6 @@ export const starterFor = (id: string | undefined): StarterAgent | undefined =>
 
 export const upstreamProfileText = (id: string): string | undefined =>
   UPSTREAM_PROFILES[id];
-
-// Where the CLI imports the same profile from.
-export const upstreamProfileUrl = (id: string): string =>
-  `https://raw.githubusercontent.com/NVIDIA/OpenShell/${UPSTREAM_PROFILE_RELEASE}/providers/${id}.yaml`;
 
 // The agent a starter becomes once it is added to a workspace.
 export const agentFromStarter = (starter: StarterAgent): Agent => ({

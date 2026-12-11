@@ -120,11 +120,13 @@ export default {
       'To add your own agent, create a template with the label console.openshell.ai/kind=agent and a command annotation.',
     templatesError: "Couldn't load this workspace's templates.",
     credential: {
-      label: 'Credential',
+      label: 'Provider',
       recommended: 'Recommended',
       // {{profile}} is a provider profile's display name.
-      newFor: 'New {{profile}} credential',
-      newProvider: 'New provider',
+      ofProfile: '{{profile}} profile',
+      create: 'Create new provider',
+      // On the toggle once Create new provider is chosen.
+      creating: 'New provider',
       none: 'None',
       noneHelp: "You can attach one later from the sandbox's Providers tab.",
       // {{agent}} is an agent's display name.
@@ -153,7 +155,7 @@ export default {
       image: 'Image',
       defaultImage: 'Gateway default',
       command: 'Command',
-      credential: 'Credential',
+      credential: 'Provider',
       // {{provider}} is the name of the provider that will be created.
       newProvider: 'New provider {{provider}}',
       none: 'None',
