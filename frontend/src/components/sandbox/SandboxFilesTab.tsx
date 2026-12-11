@@ -37,6 +37,7 @@ import {
   formatBytes,
   uploadRelativePath,
 } from '../../utils/fileTransfer';
+import FieldHelp from '../FieldHelp';
 
 type SandboxFilesTabProps = {
   workspace: string;
@@ -138,7 +139,7 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
         ? {
             ...item,
             status: 'refused',
-            detail: `Larger than the ${formatBytes(MAX_UPLOAD_BYTES)} one file can be`,
+            detail: `Larger than the ${formatBytes(MAX_UPLOAD_BYTES)} limit for one file`,
           }
         : { ...item, status: 'queued' };
     });
@@ -275,7 +276,7 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
 
   let summary = `${plural(toSend, 'file')} to upload`;
   if (refused > 0) {
-    summary += `, ${refused} cannot be sent`;
+    summary += `, ${refused} can't be sent`;
   }
   if (isUploading) {
     summary = `Uploading: ${uploaded + failures.length} of ${plural(items.length, 'file')} done`;
@@ -302,49 +303,48 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
     <Stack hasGutter>
       <StackItem>
         <Content component="p" data-testid="files-intro">
-          Move files between your computer and this sandbox. There is no file
-          browser here: to download something you need to know its path.
+          Move files between your computer and this sandbox. There&apos;s no
+          file browser: to download something, you need its path.
         </Content>
         <ExpandableSection
-          toggleText="What the Files tab does differently from the openshell CLI"
+          toggleText="Differences from the openshell CLI"
           data-testid="files-limits"
         >
           <List>
             <ListItem>
-              Uploads are not filtered. <code>openshell sandbox upload</code>{' '}
-              leaves out what <code>.gitignore</code> ignores in a Git checkout;
-              here every file in a folder you pick is sent.
+              Uploads aren&apos;t filtered: every file in a folder you pick is
+              sent. <code>openshell sandbox upload</code> skips what{' '}
+              <code>.gitignore</code> ignores in a Git checkout.
             </ListItem>
             <ListItem>
-              Only the contents of files are sent. Permissions, timestamps and
-              empty folders are not kept, a symbolic link is not kept as a link,
-              and a file cannot be renamed on the way.
+              Only file contents are sent. Permissions, timestamps and empty
+              folders aren&apos;t kept, a symbolic link isn&apos;t kept as a
+              link, and you can&apos;t rename a file on the way.
             </ListItem>
             <ListItem>
-              Each file is sent on its own and can be up to{' '}
-              {formatBytes(MAX_UPLOAD_BYTES)}. A file whose upload fails part
-              way can be left incomplete in the sandbox.
+              Each file is sent separately, up to{' '}
+              {formatBytes(MAX_UPLOAD_BYTES)}. If an upload fails partway, the
+              file can be left incomplete in the sandbox.
             </ListItem>
             <ListItem>
-              An upload goes on while you look at another tab of this sandbox,
-              and stops when you leave the sandbox&apos;s page: the files on
-              their way are cut off and the rest are not sent.
+              An upload continues while you&apos;re on another tab of this
+              sandbox. It stops when you leave the sandbox&apos;s page: files in
+              progress are cut off and the rest aren&apos;t sent.
             </ListItem>
             <ListItem>
               A directory downloads as one <code>.tar</code> archive of its
-              contents, with symbolic links kept as links. It is not unpacked
-              for you: extract it into a folder of its own.
+              contents, with symbolic links kept as links. It isn&apos;t
+              unpacked: extract it into its own folder.
             </ListItem>
             <ListItem>
-              A download is held in the browser&apos;s memory until it is saved.
-              For very large files and directories, use{' '}
+              A download is held in the browser&apos;s memory until it&apos;s
+              saved. For very large files and directories, use{' '}
               <code>openshell sandbox download</code>.
             </ListItem>
             <ListItem>
-              Paths are absolute, and any path the sandbox user can read can be
-              downloaded. The CLI also takes paths relative to the
-              sandbox&apos;s working directory and downloads only from inside
-              it.
+              Paths are absolute, and you can download any path the sandbox user
+              can read. The CLI also takes paths relative to the sandbox&apos;s
+              working directory, and downloads only from inside it.
             </ListItem>
           </List>
         </ExpandableSection>
@@ -354,7 +354,16 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
           <CardTitle>Upload files and folders</CardTitle>
           <CardBody>
             <Form>
-              <FormGroup label="Destination directory" fieldId="dest-input">
+              <FormGroup
+                label="Destination directory"
+                labelHelp={
+                  <FieldHelp label="Destination directory">
+                    The directory is created if it doesn&apos;t exist. A folder
+                    you upload is written below it with its structure.
+                  </FieldHelp>
+                }
+                fieldId="dest-input"
+              >
                 <TextInput
                   id="dest-input"
                   data-testid="file-upload-dest"
@@ -366,9 +375,8 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
                 <FormHelperText>
                   <HelperText>
                     <HelperTextItem>
-                      An absolute path in the sandbox, created if it does not
-                      exist. A folder is written below it with its structure,
-                      and a file that is already there is replaced.
+                      An absolute path in the sandbox. A file that&apos;s
+                      already there is replaced.
                     </HelperTextItem>
                   </HelperText>
                 </FormHelperText>
@@ -482,7 +490,7 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
                       }}
                       data-testid="file-upload-stop"
                     >
-                      Stop after the files being sent
+                      Stop after current files
                     </Button>
                   </FlexItem>
                 ) : (
@@ -504,7 +512,7 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title={`${plural(failures.length, 'file')} could not be uploaded`}
+                title={`Couldn't upload ${plural(failures.length, 'file')}`}
                 className="pf-v6-u-mt-md"
                 data-testid="file-upload-error"
               >
@@ -536,7 +544,7 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
       </StackItem>
       <StackItem>
         <Card data-testid="file-download-card">
-          <CardTitle>Download a file or a directory</CardTitle>
+          <CardTitle>Download file or directory</CardTitle>
           <CardBody>
             <Form>
               <FormGroup label="Path" isRequired fieldId="download-path">
@@ -550,8 +558,8 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
                 <FormHelperText>
                   <HelperText>
                     <HelperTextItem>
-                      An absolute path in the sandbox. A file downloads as it
-                      is, and a directory as a .tar archive of its contents.
+                      An absolute path in the sandbox. A directory downloads as
+                      a .tar archive of its contents.
                     </HelperTextItem>
                   </HelperText>
                 </FormHelperText>
@@ -570,7 +578,7 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title="Download failed"
+                title="Couldn't download this path"
                 className="pf-v6-u-mt-md"
                 data-testid="file-download-error"
               >
@@ -586,7 +594,7 @@ const SandboxFilesTab: React.FC<SandboxFilesTabProps> = ({
                 data-testid="file-download-result"
               >
                 {downloaded.isArchive &&
-                  'The path is a directory, so this is a tar archive of its contents. The contents are at the top level of the archive: extract it into a folder of its own.'}
+                  "This is a tar archive of the directory's contents. They're at the archive's top level, so extract it into its own folder."}
               </Alert>
             )}
           </CardBody>

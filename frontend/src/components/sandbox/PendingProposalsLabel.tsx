@@ -23,7 +23,7 @@ const PendingProposalsLabel: React.FC<PendingProposalsLabelProps> = ({
   }
   if (summary.unavailable) {
     return (
-      <Tooltip content="The pending rule proposals of this sandbox could not be read.">
+      <Tooltip content="Couldn't read this sandbox's pending proposals.">
         <Label
           variant="outline"
           isCompact

@@ -61,13 +61,15 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
       data-testid="add-l7-rule-modal"
     >
       <ModalHeader
-        title={`Add a request rule to ${ruleName}`}
-        description="Appends an allow or deny rule for requests to this endpoint, the way `openshell policy update --add-allow` and `--add-deny` do."
+        title={`Add request rule to ${ruleName}`}
+        description="Adds an allow or deny rule for requests to this endpoint, like `openshell policy update --add-allow` and `--add-deny`."
       />
       <ModalBody>
         <Content component="p">
-          Applies to <strong>{endpointSummary(endpoint)}</strong>, for{' '}
-          {binaries.length > 0 ? binaries.join(', ') : 'any binary'}.
+          Applies to <strong>{endpointSummary(endpoint)}</strong>
+          {binaries.length > 0
+            ? `, for ${binaries.join(', ')}.`
+            : '. The rule names no binaries, so nothing can connect yet.'}
         </Content>
         {endpoint.access && (
           <Alert
@@ -76,7 +78,7 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
             title="The access preset becomes explicit rules"
             className="pf-v6-u-mb-md"
           >
-            An endpoint has either an access preset or explicit rules. Adding an
+            An endpoint has an access preset or explicit rules, not both. An
             allow rule replaces this endpoint&apos;s preset with the allow rules
             it stands for, plus the new one.
           </Alert>
@@ -104,8 +106,8 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem>
-                    A deny rule narrows what is allowed, and this endpoint
-                    allows nothing yet.
+                    Deny narrows what&apos;s allowed, and this endpoint allows
+                    nothing yet.
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -152,7 +154,7 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
           <Alert
             variant="danger"
             isInline
-            title="Failed to add the rule"
+            title="Couldn't add the rule"
             className="pf-v6-u-mt-md"
           >
             {error}

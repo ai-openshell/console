@@ -97,9 +97,9 @@ describe('CreateWorkspaceModal', () => {
 
   it('says how long a name may be and that labels are fixed at creation', () => {
     render(<CreateWorkspaceModal isOpen onClose={jest.fn()} />);
-    expect(screen.getByText(/at most 19\s+characters/)).toBeInTheDocument();
+    expect(screen.getByText(/up\s+to 19 characters/)).toBeInTheDocument();
     expect(
-      screen.getByText(/cannot\s+be changed after the workspace is created/),
+      screen.getByText(/can't be changed after the workspace is created/),
     ).toBeInTheDocument();
   });
 
@@ -128,7 +128,9 @@ describe('CreateWorkspaceModal', () => {
     render(<CreateWorkspaceModal isOpen onClose={jest.fn()} />);
     addLabel(0, 'env', 'staging');
 
-    expect(screen.getByText('Create failed')).toBeInTheDocument();
+    expect(
+      screen.getByText("Couldn't create the workspace"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText('workspace name exceeds maximum length (20 > 19)'),
     ).toBeInTheDocument();

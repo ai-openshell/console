@@ -174,7 +174,7 @@ describe('SandboxSettingsTab', () => {
       screen.getByTestId('managed-globally-ocsf_json_enabled'),
     ).toHaveTextContent('Managed globally');
     expect(screen.getByTestId('sandbox-settings-scope-note')).toHaveTextContent(
-      'A global setting has to be deleted before the key can be set or deleted on a sandbox',
+      'To set or delete a key here, delete the global setting first',
     );
   });
 
@@ -317,7 +317,7 @@ describe('SandboxSettingsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(mockAddSuccess).not.toHaveBeenCalled();
     expect(mockAddAlert).toHaveBeenCalledWith(
-      'Setting "retries" was not set on this sandbox',
+      'Setting "retries" wasn\'t set on this sandbox',
     );
   });
 
@@ -383,7 +383,7 @@ describe('SandboxSettingsTab', () => {
     });
     render(<SandboxSettingsTab workspace="team-a" sandboxName="agent-1" />);
     expect(
-      screen.getByText('Failed to load sandbox settings'),
+      screen.getByText("Couldn't load sandbox settings"),
     ).toBeInTheDocument();
     expect(screen.getByText('sandbox not found')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Retry'));
@@ -411,7 +411,7 @@ describe('SandboxSettingsTab', () => {
       ).toHaveTextContent('bad gateway');
       expect(screen.getByTestId('sandbox-settings-table')).toBeInTheDocument();
       expect(
-        screen.queryByText('Failed to load sandbox settings'),
+        screen.queryByText("Couldn't load sandbox settings"),
       ).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByText('Retry'));

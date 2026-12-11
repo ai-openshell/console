@@ -103,7 +103,7 @@ const ProviderCredentialsCard: React.FC<ProviderCredentialsCardProps> = ({
             <StackItem>
               <Content component="p">
                 {profile && allowsRuntimeProviderCredentials(profile)
-                  ? 'No credentials stored. This provider type resolves its credentials at runtime: through a token grant, or by the gateway once refresh is configured.'
+                  ? 'No credentials stored. This type resolves them at runtime: by a token grant, or by the gateway once you configure refresh.'
                   : 'No credentials set'}
               </Content>
             </StackItem>

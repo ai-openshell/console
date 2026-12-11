@@ -174,7 +174,7 @@ describe('SandboxSpecDetails', () => {
   it('says what a sandbox without options runs, and that it has no limits', () => {
     renderSpec(plain);
     expect(screen.getByTestId('sandbox-command')).toHaveTextContent(
-      'Login shell of the image',
+      "The image's login shell",
     );
     expect(screen.getByTestId('sandbox-tty')).toHaveTextContent('Yes');
     expect(screen.getByTestId('sandbox-cpu-limit')).toHaveTextContent('-');
@@ -302,7 +302,7 @@ describe('SandboxStatusCards', () => {
     expect(quiet.getByText('No report yet')).toBeInTheDocument();
 
     expect(
-      card.getByText(/They do not check current availability/),
+      card.getByText(/They don't check current availability/),
     ).toBeInTheDocument();
   });
   it('gives the cause of a failed result in its row, and none for the others', () => {

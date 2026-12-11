@@ -6,8 +6,8 @@ import type { PolicyFileFormat } from '../../utils/policyFile';
 // What each of the two formats is, for wherever one is chosen. YAML is the
 // one the CLI reads; the JSON is the gateway's own and the CLI does not.
 export const POLICY_FORMAT_NOTE: Record<PolicyFileFormat, string> = {
-  yaml: 'YAML is the policy file format: what `openshell policy get --full` prints, and what `openshell sandbox create --policy` and `openshell policy set --policy` read.',
-  json: "JSON is the policy as the gateway's API holds it, under its own field names (protojson). The CLI does not read this form; switch to YAML for a file it does.",
+  yaml: 'YAML is the policy file format: `openshell policy get --full` prints it, and `openshell sandbox create --policy` and `openshell policy set --policy` read it.',
+  json: "JSON is the policy as the gateway's API holds it, in its own field names (protojson). The CLI can't read it: switch to YAML for a policy file.",
 };
 
 type PolicyFormatToggleProps = {

@@ -81,7 +81,7 @@ const PolicyPayload: React.FC<PolicyPayloadProps> = ({
             variant="warning"
             isInline
             isPlain
-            title="This policy cannot be written as a policy file"
+            title="This policy can't be written as a policy file"
             data-testid={`${testId}-unwritable`}
           >
             <List isPlain>
@@ -98,7 +98,7 @@ const PolicyPayload: React.FC<PolicyPayloadProps> = ({
         {POLICY_FORMAT_NOTE[format]}
         {format === 'yaml' &&
           hasGatewayMarks(policy) &&
-          ' A policy file has no field for the marks the gateway puts on an endpoint (providerCredentialed, advisorProposed); those are in the JSON only.'}
+          " A policy file can't hold the gateway's endpoint marks (providerCredentialed, advisorProposed): they're in the JSON only."}
       </Content>
     </>
   );

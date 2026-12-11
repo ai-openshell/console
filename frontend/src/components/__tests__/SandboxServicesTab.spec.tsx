@@ -150,10 +150,10 @@ describe('SandboxServicesTab', () => {
     openForm();
 
     expect(
-      screen.getByText(/lowercase DNS label of at most 19 characters/),
+      screen.getByText(/lowercase DNS label, up to 19 characters/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Leave it\s+empty for the sandbox's unnamed service/),
+      screen.getByText(/Leave\s+empty for the sandbox's one unnamed service/),
     ).toBeInTheDocument();
   });
 
@@ -207,7 +207,7 @@ describe('SandboxServicesTab', () => {
       );
       expect(rows()).toHaveLength(2);
       expect(
-        screen.queryByText('Failed to load services'),
+        screen.queryByText("Couldn't load services"),
       ).not.toBeInTheDocument();
 
       fireEvent.click(
@@ -241,7 +241,7 @@ describe('SandboxServicesTab', () => {
         refetch,
       });
       render(tab());
-      expect(screen.getByText('Failed to load services')).toBeInTheDocument();
+      expect(screen.getByText("Couldn't load services")).toBeInTheDocument();
       expect(
         screen.queryByTestId('services-refresh-error'),
       ).not.toBeInTheDocument();

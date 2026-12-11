@@ -36,7 +36,7 @@ const ProviderPolicyCard: React.FC<ProviderPolicyCardProps> = ({ profile }) => {
 
   const endpoints = () => {
     if (!profile) {
-      return 'No provider profile found, so there is no policy metadata for this provider.';
+      return "No provider profile found, so there's no policy to show for this provider.";
     }
     // The endpoints whole, or, from a backend that cannot read them whole,
     // only where each one points.
@@ -89,7 +89,7 @@ const ProviderPolicyCard: React.FC<ProviderPolicyCardProps> = ({ profile }) => {
             <StackItem>
               <Content component="small">
                 The endpoints the provider profile declares, and the binaries
-                that may reach them.
+                that can reach them.
               </Content>
             </StackItem>
           )}

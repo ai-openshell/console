@@ -251,7 +251,7 @@ describe('PolicyRuleEditor: replacing the policy, against a sandbox that moves',
     expect(
       await screen.findByTestId('policy-document-stale'),
     ).toHaveTextContent(
-      'The document was started from revision 3, and the policy is now revision 4.',
+      'You started from revision 3, and the policy is now revision 4.',
     );
     expect(writes()).toEqual([]);
     expect(gateway.policy).toEqual(THEIRS);
