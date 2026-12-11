@@ -79,6 +79,10 @@ const poll = async () => {
 };
 
 const chooseFile = async (name: string, text: string) => {
+  // Import profiles opens on OpenShell's examples; files are the other source.
+  fireEvent.click(
+    within(screen.getByTestId('profile-source-files')).getByRole('button'),
+  );
   const input = document.querySelector(
     'input[type="file"]',
   ) as HTMLInputElement;
@@ -116,7 +120,7 @@ describe('ProfilesPanel while it is polled', () => {
     const notice = await screen.findByTestId('profiles-refresh-error');
     expect(notice).toHaveTextContent('gateway away');
     expect(screen.getByTestId('profiles-table')).toBeInTheDocument();
-    expect(screen.queryByText('Failed to load provider profiles')).toBeNull();
+    expect(screen.queryByText("Couldn't load provider profiles")).toBeNull();
     // And so is the dialog, with its file.
     expect(
       within(screen.getByTestId('profile-files')).getByText('other.yaml'),
@@ -154,7 +158,7 @@ describe('ProfilesPanel while it is polled', () => {
     renderPanel();
 
     expect(
-      await screen.findByText('Failed to load provider profiles'),
+      await screen.findByText("Couldn't load provider profiles"),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('profiles-table')).toBeNull();
     expect(screen.queryByTestId('profiles-refresh-error')).toBeNull();

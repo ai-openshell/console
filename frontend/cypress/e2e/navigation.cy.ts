@@ -7,13 +7,17 @@ describe('Navigation', () => {
   });
 
   it('shows sidebar navigation items', () => {
-    cy.visit('/workspaces');
+    cy.visit('/workspaces/default/sandboxes');
     cy.wait('@authConfig');
     cy.wait('@whoami');
 
     cy.get('nav[aria-label="Primary navigation"]').within(() => {
+      // The workspace's own pages, then the platform's.
+      cy.contains('Sandboxes').should('be.visible');
+      cy.contains('Providers').should('be.visible');
+      cy.contains('Platform').should('be.visible');
       cy.contains('Gateway').should('be.visible');
-      cy.contains('Workspaces').should('be.visible');
+      cy.contains('Platform provider profiles').should('be.visible');
       cy.contains('Global policy').should('be.visible');
       cy.contains('Settings').should('be.visible');
     });
@@ -32,37 +36,34 @@ describe('Navigation', () => {
     cy.contains('h1', 'Gateway').should('be.visible');
   });
 
-  it('navigates to Workspaces page via sidebar', () => {
+  it('goes to the list of workspaces from the workspace switcher', () => {
     cy.visit('/gateway');
     cy.wait('@authConfig');
     cy.wait('@whoami');
 
-    cy.get('nav[aria-label="Primary navigation"]')
-      .contains('Workspaces')
-      .click();
+    cy.get('[data-testid="workspace-switcher"]').click();
+    cy.contains('All workspaces').click();
     cy.wait('@listWorkspaces');
-    cy.url().should('include', '/workspaces');
+    cy.url().should('match', /\/workspaces$/);
     cy.contains('h1', 'Workspaces').should('be.visible');
   });
 
-  it('shows breadcrumbs on workspace detail page', () => {
+  it("opens a workspace on its sandboxes, and names it in the switcher", () => {
     cy.visit('/workspaces/default');
     cy.wait('@authConfig');
     cy.wait('@whoami');
 
-    cy.get('nav[aria-label="Breadcrumb"]').within(() => {
-      cy.contains('Workspaces').should('be.visible');
-      cy.contains('default').should('be.visible');
-    });
+    cy.url().should('include', '/workspaces/default/sandboxes');
+    cy.get('[data-testid="workspace-switcher"]').should('contain', 'default');
   });
 
-  it('breadcrumb Workspaces link navigates back to list', () => {
-    cy.visit('/workspaces/default');
+  it('breadcrumb leads back from a page within a section', () => {
+    cy.visit('/workspaces/default/create-sandbox');
     cy.wait('@authConfig');
     cy.wait('@whoami');
 
-    cy.get('nav[aria-label="Breadcrumb"]').contains('Workspaces').click();
-    cy.url().should('match', /\/workspaces$/);
+    cy.get('nav[aria-label="Breadcrumb"]').contains('Sandboxes').click();
+    cy.url().should('match', /\/workspaces\/default\/sandboxes$/);
   });
 
   it('shows user menu in masthead', () => {

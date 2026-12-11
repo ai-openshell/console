@@ -4,13 +4,12 @@ describe('Provider Profile Management', () => {
   beforeEach(() => {
     interceptAll();
     cy.login();
-    cy.visit('/workspaces/default');
+    cy.visit('/workspaces/default/profiles');
     cy.wait('@authConfig');
     cy.wait('@whoami');
   });
 
   it('displays profiles table in the Profiles tab', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="profiles-table"]').should('be.visible');
     cy.contains('Anthropic Claude').should('exist');
@@ -19,7 +18,6 @@ describe('Provider Profile Management', () => {
   });
 
   it('shows source labels for each profile', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="profiles-table"]').within(() => {
       cy.contains('builtin').should('exist');
@@ -28,13 +26,11 @@ describe('Provider Profile Management', () => {
   });
 
   it('shows create profile button for admins', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="create-profile"]').should('be.visible');
   });
 
   it('opens and closes the create profile modal', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="create-profile"]').click();
     cy.get('.pf-v6-c-modal-box').should('be.visible');
@@ -49,7 +45,6 @@ describe('Provider Profile Management', () => {
   });
 
   it('submit is disabled until required fields are filled', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="create-profile"]').click();
 
@@ -63,7 +58,6 @@ describe('Provider Profile Management', () => {
   });
 
   it('creates a new profile via the modal', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="create-profile"]').click();
 
@@ -91,7 +85,6 @@ describe('Provider Profile Management', () => {
   });
 
   it('expands a profile row to show credential details', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
 
     cy.get('[data-testid="profiles-table"]')
@@ -103,7 +96,6 @@ describe('Provider Profile Management', () => {
   });
 
   it('shows which scope owns a profile', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="profiles-table"]').within(() => {
       cy.contains('Custom LLM').closest('tr').contains('Workspace');
@@ -113,7 +105,6 @@ describe('Provider Profile Management', () => {
   // Every profile can be exported. Only a profile the workspace owns can be
   // updated or deleted through it.
   it('shows update and delete only on the profiles the workspace owns', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
 
     cy.get('[data-testid="profiles-table"]').within(() => {
@@ -140,18 +131,16 @@ describe('Provider Profile Management', () => {
   });
 
   it('opens the import dialog from the toolbar', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="import-profiles"]').click();
     cy.get('.pf-v6-c-modal-box').should('be.visible');
-    cy.contains('Import provider profiles').should('be.visible');
+    cy.contains('Import profiles').should('be.visible');
     cy.get('[data-testid="profile-file-submit"]').should('be.disabled');
     cy.get('.pf-v6-c-modal-box').contains('Cancel').click();
     cy.get('.pf-v6-c-modal-box').should('not.exist');
   });
 
   it('deletes a custom profile', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
 
     cy.get('[data-testid="profiles-table"]').within(() => {
@@ -175,7 +164,6 @@ describe('Provider Profile Management', () => {
   });
 
   it('can add and remove credentials in the create modal', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="create-profile"]').click();
 
@@ -191,7 +179,6 @@ describe('Provider Profile Management', () => {
   });
 
   it('can add and remove endpoints in the create modal', () => {
-    cy.get('[data-testid="tab-profiles"]').click();
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="create-profile"]').click();
 

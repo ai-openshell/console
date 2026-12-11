@@ -455,8 +455,8 @@ const SandboxLogsTab: React.FC<SandboxLogsTabProps> = ({
             <HelperText>
               {sinceIsInvalid ? (
                 <HelperTextItem variant="error">
-                  Since takes a whole number and a unit: 30s, 5m or 1h. It is
-                  not applied.
+                  Enter a whole number and a unit, such as 30s, 5m or 1h. The
+                  Since filter isn&apos;t applied.
                 </HelperTextItem>
               ) : (
                 <HelperTextItem variant="warning">
@@ -568,7 +568,7 @@ const SandboxLogsTab: React.FC<SandboxLogsTabProps> = ({
 
   let viewerText = logText;
   if (loadFailed) {
-    viewerText = 'The logs could not be loaded.';
+    viewerText = "Couldn't load the logs.";
   }
 
   return (

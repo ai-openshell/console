@@ -133,7 +133,7 @@ describe('PolicyPayload', () => {
     choose('yaml');
     expect(text()).not.toMatch(/provider_?credentialed/i);
     expect(screen.getByTestId('payload-format-note')).toHaveTextContent(
-      'A policy file has no field for the marks the gateway puts on an endpoint (providerCredentialed, advisorProposed); those are in the JSON only.',
+      "A policy file can't hold the gateway's endpoint marks (providerCredentialed, advisorProposed): they're in the JSON only.",
     );
   });
 

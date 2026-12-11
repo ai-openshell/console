@@ -50,6 +50,6 @@ make build          # build the container image
 
 ## Roles
 
-- **Platform admin**, across workspaces: gateway overview and settings, creating and deleting workspaces, platform provider profiles, global policy, lists across all workspaces
+- **Platform admin**, across workspaces: gateway overview and settings, creating and deleting workspaces, platform provider profiles, global policy
 - **Workspace admin**, in a workspace: members, providers, provider profiles, sandbox policies and settings
 - **User**, in a workspace: sandboxes, logs, terminal, files

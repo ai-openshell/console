@@ -198,8 +198,11 @@ def readme_block(doc):
 class FakeTools(object):
     """Runs in place of pinmove.run_command, and records what was asked of it."""
 
-    def __init__(self, fail=None, stray=None, origin=None):
+    def __init__(self, fail=None, stray=None, origin=None, moved_tags=None):
         self.calls = []
+        # {tag: commit}: a release tag upstream has moved since the plan read
+        # it, so that fetching it gives another commit.
+        self.moved_tags = moved_tags or {}
         # {SDK version: commit}: what the module metadata says a tag points
         # at, when a test wants it to differ from sdk-go's real tag.
         self.origin = origin or {}
@@ -236,6 +239,17 @@ class FakeTools(object):
             if self.stray:
                 _write(os.path.join(cwd, self.stray), "left behind\n")
             return 0, ""
+        if command[:2] == ["git", "init"]:
+            return 0, ""
+        if command[0] == "git" and command[3] == "fetch":
+            return 0, ""
+        if command[0] == "git" and command[3] == "rev-parse":
+            tag = command[4].split("^", 1)[0]
+            return 0, self.moved_tags.get(tag, commit_of(tag[1:])) + "\n"
+        if command[0] == "node" and command[1].endswith(pinmove.PROFILES_SCRIPT):
+            tag, out = command[3], command[command.index("--out") + 1]
+            _write(out, profiles_for(tag))
+            return 0, ""
         if command[:2] == ["npm", "install"]:
             _write(os.path.join(cwd, "package-lock.json"), package_lock_for(_read(os.path.join(cwd, "package.json"))))
             return 0, ""
@@ -247,6 +261,11 @@ class FakeTools(object):
             _write(readme, text[:begin] + readme_block(doc) + text[end:])
             return 0, ""
         return 127, "FakeTools does not know %r" % (command,)
+
+
+def profiles_for(tag):
+    """What scripts/upstream-profiles.mjs would write for a made-up release."""
+    return "export const UPSTREAM_PROFILE_RELEASE = '%s';\n" % tag
 
 
 def _read(path):
@@ -353,6 +372,7 @@ class Repo(object):
         package = json.dumps({"dependencies": {"react": "18.0.0"}}, indent=2) + "\n"
         self.write("frontend/package.json", package)
         self.write("frontend/package-lock.json", package_lock_for(package))
+        self.write(pinmove.PROFILES, profiles_for("v" + release))
         self.write("app.txt", "one\ntwo\nthree\n")
         # A template for the config schema the pins name, as deploy/ci has.
         self.write("deploy/ci/gateway.e2e.v2.toml.tmpl", "version = 2\n")

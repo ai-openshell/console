@@ -49,11 +49,11 @@ const EditDraftModal: React.FC<EditDraftModalProps> = ({
     try {
       parsed = JSON.parse(editJson);
     } catch {
-      setEditJsonError('Invalid JSON');
+      setEditJsonError('Enter valid JSON');
       return;
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      setEditJsonError('The rule must be a JSON object');
+      setEditJsonError('Enter the rule as a JSON object');
       return;
     }
     onSave(chunk.id, parsed as NetworkPolicyRule);
@@ -66,7 +66,7 @@ const EditDraftModal: React.FC<EditDraftModalProps> = ({
       isOpen
       onEscapePress={onClose}
       onClose={onClose}
-      aria-label="Edit draft chunk"
+      aria-label="Edit proposed rule"
       variant="medium"
       data-testid="edit-chunk-modal"
       appendTo={document.body}
@@ -78,9 +78,9 @@ const EditDraftModal: React.FC<EditDraftModalProps> = ({
         <Stack hasGutter>
           <StackItem>
             <Content component="small">
-              The whole rule, with the gateway&apos;s field names. Saving
-              replaces the proposed rule with this document and the gateway
-              evaluates it again before it can be approved.
+              The whole rule, in the gateway&apos;s field names. Saving replaces
+              the proposed rule, and the gateway evaluates it again before it
+              can be approved.
             </Content>
           </StackItem>
           {editJsonError && (
@@ -93,7 +93,7 @@ const EditDraftModal: React.FC<EditDraftModalProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title="The rule was not saved"
+                title="Couldn't save the rule"
                 data-testid="edit-chunk-error"
               >
                 {error}

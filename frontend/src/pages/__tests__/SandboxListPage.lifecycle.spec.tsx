@@ -70,11 +70,6 @@ jest.mock('../../hooks/useBulkDelete', () => ({
   })),
 }));
 
-jest.mock('../../components/CreateSandboxModal', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
 jest.mock('../../slots', () => ({ useSlots: () => ({}) }));
 
 import { useSandboxPage } from '../../api/sandboxes';
@@ -233,7 +228,7 @@ describe('SandboxListPage lifecycle actions', () => {
     choose('Stop');
 
     expect(mockAddDanger).toHaveBeenCalledWith(
-      'Failed to stop sandbox agent-1: sandbox not found',
+      "Couldn't stop sandbox agent-1: sandbox not found",
     );
     expect(mockAddAlert).not.toHaveBeenCalled();
   });
@@ -249,7 +244,7 @@ describe('SandboxListPage lifecycle actions', () => {
     choose('Stop');
 
     expect(mockAddDanger).toHaveBeenCalledWith(
-      'Failed to stop sandbox agent-1: provisioning timed out',
+      "Couldn't stop sandbox agent-1: provisioning timed out",
     );
     expect(mockAddAlert).not.toHaveBeenCalled();
   });

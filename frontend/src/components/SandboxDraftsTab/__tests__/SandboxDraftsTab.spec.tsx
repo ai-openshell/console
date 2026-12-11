@@ -19,6 +19,8 @@ let mockEditError: Error | null = null;
 let mockEffective: Partial<EffectivePolicy> | undefined;
 // Whether a rejection is on its way.
 let mockRejectPending = false;
+// The sandbox's policy as the tracker of an approval reads it.
+let mockSandboxPolicy: unknown;
 
 const mutation = (mutate: jest.Mock, error: Error | null = null) => ({
   mutate,
@@ -29,6 +31,8 @@ const mutation = (mutate: jest.Mock, error: Error | null = null) => ({
 });
 
 jest.mock('../../../api/policy', () => ({
+  POLICY_PENDING_WATCH_MS: 60_000,
+  useSandboxPolicy: jest.fn(() => ({ data: mockSandboxPolicy })),
   useDraftPolicy: jest.fn(),
   useEffectiveSandboxPolicy: jest.fn(() => ({ data: mockEffective })),
   useDraftHistory: jest.fn(() => ({ data: [], isLoading: false })),
@@ -115,7 +119,7 @@ const inbox: DraftPolicy = {
 
 // Every call of the hook is answered from the status it was given, the way
 // the gateway filters.
-const renderTab = (data: DraftPolicy = inbox) => {
+const renderTab = (data: DraftPolicy = inbox, isCompact = false) => {
   mockUseDraftPolicy.mockImplementation(
     (_workspace: string, _name: string, status?: string) => ({
       isLoading: false,
@@ -125,7 +129,13 @@ const renderTab = (data: DraftPolicy = inbox) => {
         : data,
     }),
   );
-  return render(<SandboxDraftsTab workspace="team-a" sandboxName="sb1" />);
+  return render(
+    <SandboxDraftsTab
+      workspace="team-a"
+      sandboxName="sb1"
+      isCompact={isCompact}
+    />,
+  );
 };
 
 // The status filter is a dropdown, so the four are only on screen once it is
@@ -203,6 +213,21 @@ describe('SandboxDraftsTab', () => {
 
   // The gateway skips a chunk approved without the review token it carries,
   // so a bulk approval that names none approves nothing.
+  // In a workspace's list of many sandboxes: the proposals and Approve all,
+  // and the rest on the sandbox's own tab.
+  it('keeps only the proposals and Approve all when compact', () => {
+    renderTab(inbox, true);
+    expect(screen.getByTestId('approve-all-chunks')).toBeInTheDocument();
+    expect(screen.getByTestId('draft-chunks-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('draft-version')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('include-security-flagged'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('draft-history-toggle'),
+    ).not.toBeInTheDocument();
+  });
+
   it('approves all pending chunks by naming each with its review token', () => {
     renderTab();
     expect(screen.getByTestId('approve-all-chunks')).toHaveTextContent(
@@ -237,13 +262,13 @@ describe('SandboxDraftsTab', () => {
 
   // PatternFly has no success button. Approve is a plain secondary button,
   // not one recoloured through PatternFly's private custom properties.
-  it('draws the approvals as plain secondary buttons', () => {
+  it('makes Allow the primary action of a row, and keeps the bulk approval secondary', () => {
     renderTab();
-    for (const id of ['approve-all-chunks', 'approve-chunk-c1']) {
-      const button = screen.getByTestId(id);
-      expect(button).toHaveClass('pf-m-secondary');
-      expect(button).not.toHaveAttribute('style');
-    }
+    expect(screen.getByTestId('approve-chunk-c1')).toHaveClass('pf-m-primary');
+    expect(screen.getByTestId('approve-chunk-c1')).toHaveTextContent('Allow');
+    expect(screen.getByTestId('approve-all-chunks')).toHaveClass(
+      'pf-m-secondary',
+    );
   });
 
   it('says how many were approved and how many skipped, and why', () => {
@@ -304,7 +329,7 @@ describe('SandboxDraftsTab', () => {
   it('shows the draft version and when the sandbox was last analyzed', () => {
     renderTab();
     const analysedAt = screen.getByTestId('draft-version');
-    expect(analysedAt).toHaveTextContent('Draft version 12');
+    expect(analysedAt).toHaveTextContent('Proposals version 12');
     expect(analysedAt).toHaveTextContent('last analyzed');
     expect(screen.queryByTestId('draft-summary')).not.toBeInTheDocument();
   });
@@ -326,7 +351,7 @@ describe('SandboxDraftsTab', () => {
     );
     expect(summary.closest('.pf-v6-c-alert')).toBeNull();
     expect(within(summary).getByTestId('draft-version')).toHaveTextContent(
-      'Draft version 12',
+      'Proposals version 12',
     );
     // Said once, not in both places.
     expect(screen.getAllByTestId('draft-version')).toHaveLength(1);
@@ -501,10 +526,10 @@ describe('SandboxDraftsTab', () => {
       renderTab();
       const note = screen.getByTestId('drafts-global-policy');
       expect(note).toHaveTextContent(
-        'Proposals cannot be approved while a gateway-global policy is in force',
+        "Proposals can't be approved while a gateway-global policy is in force",
       );
       expect(note).toHaveTextContent('(revision 4)');
-      expect(note).toHaveTextContent('until the global policy is deleted');
+      expect(note).toHaveTextContent('Until the global policy is deleted');
     });
 
     it('still offers what the gateway takes: rejecting, editing and clearing what is pending', () => {
@@ -564,7 +589,7 @@ describe('SandboxDraftsTab', () => {
       );
       expect(screen.getByTestId('draft-chunk-c1')).toBeInTheDocument();
       expect(
-        screen.queryByText('Failed to load draft policy'),
+        screen.queryByText("Couldn't load the proposals"),
       ).not.toBeInTheDocument();
     });
 
@@ -611,11 +636,146 @@ describe('SandboxDraftsTab', () => {
       answerWith({ ...failing, data: undefined });
       render(page());
       expect(
-        screen.getByText('Failed to load draft policy'),
+        screen.getByText("Couldn't load the proposals"),
       ).toBeInTheDocument();
       expect(
         screen.queryByTestId('drafts-refresh-error'),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the day-2 loop', () => {
+    const blocked = chunk({
+      id: 'b1',
+      ruleName: 'allow_pypi_org_443',
+      binary: '/usr/bin/curl',
+      hitCount: 2,
+      reviewToken: 'tok-b1',
+      proposedRule: {
+        name: 'allow_pypi_org_443',
+        endpoints: [
+          { host: 'pypi.org', port: 443, ports: [443], advisorProposed: true },
+        ],
+        binaries: [{ path: '/usr/bin/curl' }],
+      },
+    });
+    const loop: DraftPolicy = { ...inbox, chunks: [blocked] };
+
+    afterEach(() => {
+      mockSandboxPolicy = undefined;
+      mockApprove.mockReset();
+      mockEdit.mockReset();
+      mockIsAdmin = true;
+    });
+
+    it('says which program was blocked from where, and what Allow lets through', () => {
+      renderTab(loop);
+      expect(screen.getByTestId('chunk-headline-b1')).toHaveTextContent(
+        'curl was blocked from pypi.org:443· 2 times',
+      );
+      expect(screen.getByTestId('chunk-scope-b1')).toHaveTextContent(
+        'Allows /usr/bin/curl to reach pypi.org:443, any TCP traffic (not inspected). Other binaries stay blocked.',
+      );
+    });
+
+    it('follows an approval until the sandbox has loaded it', () => {
+      mockApprove.mockImplementation((_args, options) =>
+        options.onSuccess({ version: 2 }),
+      );
+      mockSandboxPolicy = {
+        activeVersion: 1,
+        revisions: [{ version: 2, status: 'PENDING', createdAtMs: 0 }],
+      };
+      const { rerender } = renderTab(loop);
+      fireEvent.click(screen.getByTestId('approve-chunk-b1'));
+      expect(mockApprove.mock.calls[0][0]).toEqual({
+        chunkId: 'b1',
+        reviewToken: 'tok-b1',
+      });
+      expect(screen.getByTestId('allow-tracker-pending')).toHaveTextContent(
+        'Allowing curl → pypi.org:443',
+      );
+
+      mockSandboxPolicy = {
+        activeVersion: 2,
+        revisions: [{ version: 2, status: 'LOADED', createdAtMs: 0 }],
+      };
+      rerender(<SandboxDraftsTab workspace="team-a" sandboxName="sb1" />);
+      expect(screen.getByTestId('allow-tracker-loaded')).toHaveTextContent(
+        'Allowed: curl → pypi.org:443',
+      );
+    });
+
+    it('says why the request is still blocked when the revision fails to load', () => {
+      mockApprove.mockImplementation((_args, options) =>
+        options.onSuccess({ version: 2 }),
+      );
+      mockSandboxPolicy = {
+        activeVersion: 1,
+        revisions: [
+          {
+            version: 2,
+            status: 'FAILED',
+            loadError: 'bad tls',
+            createdAtMs: 0,
+          },
+        ],
+      };
+      renderTab(loop);
+      fireEvent.click(screen.getByTestId('approve-chunk-b1'));
+      expect(screen.getByTestId('allow-tracker-failed')).toHaveTextContent(
+        'bad tls',
+      );
+    });
+
+    it('tells someone who cannot decide who can', () => {
+      mockIsAdmin = false;
+      renderTab(loop);
+      expect(screen.getByTestId('drafts-ask-admin')).toHaveTextContent(
+        'Only a workspace admin of team-a can allow what this sandbox was blocked from',
+      );
+      expect(screen.queryByTestId('approve-chunk-b1')).not.toBeInTheDocument();
+    });
+
+    it('changes a simple proposal in the add-host dialog, keeping the fields it has no field for', () => {
+      renderTab(loop);
+      fireEvent.click(screen.getByTestId('change-chunk-b1'));
+      expect(screen.getByTestId('add-host-host')).toHaveValue('pypi.org');
+      expect(screen.getByTestId('add-host-tcp')).toBeChecked();
+      fireEvent.click(screen.getByTestId('add-host-read-only'));
+      // Programs are a list: one typed and added with Enter.
+      const programs = screen.getByTestId('add-host-programs-input');
+      fireEvent.change(programs, { target: { value: '/usr/bin/git' } });
+      fireEvent.keyDown(programs, { key: 'Enter' });
+      fireEvent.click(screen.getByTestId('add-host-submit'));
+      expect(mockEdit.mock.calls[0][0]).toEqual({
+        chunkId: 'b1',
+        proposedRule: {
+          name: 'allow_pypi_org_443',
+          endpoints: [
+            {
+              host: 'pypi.org',
+              port: 443,
+              ports: [443],
+              advisorProposed: true,
+              protocol: 'rest',
+              enforcement: 'NETWORK_ENFORCEMENT_MODE_ENFORCE',
+              access: 'NETWORK_ACCESS_PRESET_READ_ONLY',
+            },
+          ],
+          binaries: [{ path: '/usr/bin/curl' }, { path: '/usr/bin/git' }],
+        },
+      });
+    });
+
+    it('changes a proposal the dialog cannot show whole as JSON', () => {
+      renderTab({
+        ...inbox,
+        chunks: [chunk({ id: 'r1', proposedRule: richRule })],
+      });
+      fireEvent.click(screen.getByTestId('change-chunk-r1'));
+      expect(screen.queryByTestId('add-host-host')).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
   });
 });

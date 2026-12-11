@@ -1,15 +1,30 @@
-import { useMemo, useState, useCallback } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { COMMUNITY_REGISTRY } from '../constants';
 import { usePolicyText } from './usePolicyText';
 import { useSandboxLaunchOptions } from './useSandboxLaunchOptions';
-import { policyTemplates } from '../components/policy/policyTemplates';
+import {
+  freeRuleName,
+  initialPolicy,
+  pathsOf,
+  policyExtras,
+  rulesOf,
+  withPaths,
+  withRules,
+  type PathAccess,
+} from '../components/policy/policyBuilder';
+import { policyToText } from '../utils/policyFile';
 import {
   parseDriverConfig,
   rowsToRecord,
   type KeyValueRow,
 } from '../utils/sandboxOptions';
-import type { CreateSandboxRequest } from '../types';
+import type {
+  CreateSandboxFromTemplateRequest,
+  CreateSandboxRequest,
+  NetworkPolicyRule,
+  SandboxPolicy,
+} from '../types';
 
 export const resolveImage = (input: string): string => {
   const trimmed = input.trim();
@@ -19,12 +34,13 @@ export const resolveImage = (input: string): string => {
   return trimmed;
 };
 
-// Why a form whose policy was emptied cannot be sent. A policy is the one
+// Why a form whose policy file was emptied cannot be sent. A policy is the one
 // thing a sandbox cannot be created without, and an empty text, or one that
 // is only space, is not one.
 export const POLICY_REQUIRED =
-  'A policy is required. Choose a preset, paste a policy, or load one from a file.';
+  'A policy is required. Write one in the policy file, or load one from a file.';
 
+// Labels written as `team=ml, kind=agent`, as the template forms take them.
 export const parseLabels = (raw: string): Record<string, string> | null => {
   const labels: Record<string, string> = {};
   const trimmed = raw.trim();
@@ -41,49 +57,183 @@ export const parseLabels = (raw: string): Record<string, string> | null => {
   return labels;
 };
 
-export const useCreateSandboxForm = () => {
-  const [name, setName] = useState('');
-  const [image, setImage] = useState('');
-  const [labelsText, setLabelsText] = useState('');
+// What a sandbox starts from: where its image comes from, and with a template
+// its environment and resources too. It is one choice because the gateway
+// takes one or the other: a create names an image (or none, for the gateway's
+// default), or it names a template, which then holds the whole workload.
+export type StartFrom =
+  { kind: 'default' } | { kind: 'template'; name: string } | { kind: 'image' };
+
+// Why "An image of my own" without an image cannot be sent.
+export const IMAGE_REQUIRED = 'Enter an image, or start from the default.';
+
+// The policy as the file shows it to start with: the YAML a person would
+// pass to `openshell sandbox create --policy`.
+const initialPolicyText = (): string =>
+  policyToText(initialPolicy(), 'yaml').text ?? '';
+
+type CreateSandboxFormOptions = {
+  // The image the operator stated as the default (DEFAULT_SANDBOX_IMAGE). It
+  // is sent as the sandbox's image, so that what the form shows is what the
+  // sandbox runs. Without one, no image is sent and the gateway decides.
+  defaultImage?: string;
+  // What the form starts with, when another page hands over a sandbox to
+  // finish here (New agent's Advanced configuration).
+  initial?: CreateSandboxPrefill;
+};
+
+export type CreateSandboxPrefill = {
+  name?: string;
+  // A template the workspace has, or else an image.
+  templateName?: string;
+  image?: string;
+  providers?: string[];
+  labels?: Record<string, string>;
+  annotations?: Record<string, string>;
+};
+
+const rowsOf = (record: Record<string, string> | undefined): KeyValueRow[] =>
+  Object.entries(record ?? {}).map(([key, value]) => ({ key, value }));
+
+export const useCreateSandboxForm = ({
+  defaultImage = '',
+  initial,
+}: CreateSandboxFormOptions = {}) => {
+  const [name, setName] = useState(initial?.name ?? '');
+  const [startFrom, setStartFrom] = useState<StartFrom>(
+    initial?.templateName
+      ? { kind: 'template', name: initial.templateName }
+      : initial?.image
+        ? { kind: 'image' }
+        : { kind: 'default' },
+  );
+  const isFromTemplate = startFrom.kind === 'template';
+  // The image typed for "An image of my own". It is kept while another start
+  // is chosen, so that coming back finds it.
+  const [image, setImage] = useState(
+    initial?.templateName ? '' : (initial?.image ?? ''),
+  );
   const [gpuCount, setGpuCount] = useState('');
   const [cpu, setCpu] = useState('');
   const [memory, setMemory] = useState('');
-  const [templateId, setTemplateId] = useState(policyTemplates[0].id);
-  const [policyText, setPolicyText] = useState(
-    JSON.stringify(policyTemplates[0].policy, null, 2),
+  const [selectedProviders, setSelectedProviders] = useState<string[]>(
+    initial?.providers ?? [],
   );
-  const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
-  const [isPolicyExpanded, setPolicyExpanded] = useState(false);
-  // The fields the gateway fills in for a form that leaves them alone: a
-  // generated name, no labels, and the compute driver's own resource
-  // defaults. They start folded away so that the form opens on the three
-  // things a sandbox is actually made of — its policy, its image and its
-  // providers.
-  const [isGeneratedExpanded, setGeneratedExpanded] = useState(false);
 
-  // Advanced options. All of them are optional, and a form that leaves them
+  // The policy is held once, as the text of its file. The form's fields are
+  // views of parts of it: each reads its part from the policy the text reads
+  // as, and writes the policy back as text with that part changed. A field
+  // the form does not have is never touched, so an edit made in the file
+  // stays whatever the form does afterwards, and the form and the file can
+  // never disagree.
+  const [policyText, setPolicyText] = useState(initialPolicyText);
+  const reading = usePolicyText(policyText);
+  // While the file does not read as a policy (it is being typed), the form
+  // shows the last policy it did read as, and cannot change it.
+  const lastPolicy = useRef<SandboxPolicy>(reading.parsed ?? initialPolicy());
+  if (reading.parsed) {
+    lastPolicy.current = reading.parsed;
+  }
+  const policy = reading.parsed ?? lastPolicy.current;
+  const policyError = policyText.trim() ? reading.error : POLICY_REQUIRED;
+  const canEditPolicy = reading.parsed !== null;
+  const policyFormat = reading.format;
+
+  const editPolicy = useCallback(
+    (change: (current: SandboxPolicy) => SandboxPolicy) => {
+      if (!reading.parsed) return;
+      const next = change(reading.parsed);
+      // In the format the file is in. A policy the YAML file cannot say
+      // (the gateway's own marks on an endpoint) is written as JSON.
+      const text =
+        policyToText(next, policyFormat).text ??
+        policyToText(next, 'json').text;
+      if (text !== undefined) setPolicyText(text);
+    },
+    [reading.parsed, policyFormat],
+  );
+
+  const rules = rulesOf(policy);
+  const readOnly = pathsOf(policy, 'readOnly');
+  const readWrite = pathsOf(policy, 'readWrite');
+  const extras = useMemo(() => policyExtras(policy), [policy]);
+
+  const addRule = useCallback(
+    (ruleName: string, rule: NetworkPolicyRule) =>
+      editPolicy((current) => {
+        const existing = rulesOf(current);
+        return withRules(current, {
+          ...existing,
+          [freeRuleName(existing, ruleName)]: rule,
+        });
+      }),
+    [editPolicy],
+  );
+
+  const replaceRule = useCallback(
+    (ruleName: string, rule: NetworkPolicyRule) =>
+      editPolicy((current) =>
+        withRules(current, { ...rulesOf(current), [ruleName]: rule }),
+      ),
+    [editPolicy],
+  );
+
+  const removeRule = useCallback(
+    (ruleName: string) =>
+      editPolicy((current) => {
+        const next = { ...rulesOf(current) };
+        delete next[ruleName];
+        return withRules(current, next);
+      }),
+    [editPolicy],
+  );
+
+  const setPaths = useCallback(
+    (access: PathAccess, paths: string[]) =>
+      editPolicy((current) => withPaths(current, access, paths)),
+    [editPolicy],
+  );
+
+  const resetPolicy = useCallback(() => setPolicyText(initialPolicyText()), []);
+
+  // Run and resources. All of them are optional, and a form that leaves them
   // alone sends the request it always sent.
   const [envRows, setEnvRows] = useState<KeyValueRow[]>([]);
-  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>([]);
+  const [labelRows, setLabelRows] = useState<KeyValueRow[]>(() =>
+    rowsOf(initial?.labels),
+  );
+  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>(() =>
+    rowsOf(initial?.annotations),
+  );
   const [logLevel, setLogLevel] = useState('');
   const [runtimeClassName, setRuntimeClassName] = useState('');
   const [driverConfigText, setDriverConfigText] = useState('');
-  const [isAdvancedExpanded, setAdvancedExpanded] = useState(false);
+  const [isAdvancedExpanded, setAdvancedExpanded] = useState(
+    Boolean(initial?.labels || initial?.annotations),
+  );
   const launch = useSandboxLaunchOptions();
 
-  // The policy is read from whatever it was given as: the JSON of a preset,
-  // or a policy file, YAML or JSON, pasted or loaded over it.
-  const { error: readError, parsed: parsedPolicy } = usePolicyText(policyText);
-  const policyError = policyText.trim() ? readError : POLICY_REQUIRED;
-
-  const labels = useMemo(() => parseLabels(labelsText), [labelsText]);
   const gpuInvalid = gpuCount !== '' && !/^[0-9]+$/.test(gpuCount);
   const resolvedImage = image ? resolveImage(image) : '';
   const isResolved = image && resolvedImage !== image.trim();
+  // The image the create names: none for the gateway's own default, and none
+  // with a template, which holds its own.
+  const sentImage =
+    startFrom.kind === 'image'
+      ? resolvedImage
+      : startFrom.kind === 'default'
+        ? defaultImage.trim()
+        : '';
+  const imageError =
+    startFrom.kind === 'image' && !resolvedImage ? IMAGE_REQUIRED : undefined;
 
   const { record: environment, error: envError } = useMemo(
     () => rowsToRecord(envRows),
     [envRows],
+  );
+  const { record: labels, error: labelsError } = useMemo(
+    () => rowsToRecord(labelRows),
+    [labelRows],
   );
   const { record: annotations, error: annotationsError } = useMemo(
     () => rowsToRecord(annotationRows),
@@ -93,41 +243,32 @@ export const useCreateSandboxForm = () => {
     () => parseDriverConfig(driverConfigText),
     [driverConfigText],
   );
-  // The section opens by itself around a field that needs correcting.
-  const hasAdvancedError =
-    Boolean(envError || annotationsError || driverConfigError) ||
-    !launch.isValid;
 
-  // The folded section opens by itself around a field that needs
-  // correcting, so that a value typed into it cannot block the form from
-  // somewhere nobody can see.
-  const hasGeneratedError = labels === null || gpuInvalid;
-
-  const activeTemplate = policyTemplates.find(
-    (candidate) => candidate.id === templateId,
+  // Which step holds a field to correct, so the wizard can mark it and the
+  // review can say where to go. With a template the environment, the
+  // resources and the platform options are the template's: the form does not
+  // show its own, so what they hold is neither sent nor in the way.
+  const hasBasicsError = Boolean(imageError);
+  const hasRunError = (!isFromTemplate && Boolean(envError)) || !launch.isValid;
+  const hasAdvancedError = Boolean(
+    labelsError || annotationsError || (!isFromTemplate && driverConfigError),
   );
+  const hasResourcesError = (!isFromTemplate && gpuInvalid) || hasAdvancedError;
 
-  // The image is not required: without one the gateway runs its default.
   const isValid =
     !policyError &&
-    !!parsedPolicy &&
-    labels !== null &&
-    !gpuInvalid &&
-    !hasAdvancedError;
-
-  const applyTemplate = useCallback((id: string) => {
-    setTemplateId(id);
-    const template = policyTemplates.find((candidate) => candidate.id === id);
-    if (template) {
-      setPolicyText(JSON.stringify(template.policy, null, 2));
-    }
-  }, []);
+    canEditPolicy &&
+    !hasBasicsError &&
+    !hasRunError &&
+    !hasResourcesError;
 
   const toggleProvider = useCallback(
     (providerName: string, checked: boolean) => {
       setSelectedProviders((current) =>
         checked
-          ? [...current, providerName]
+          ? current.includes(providerName)
+            ? current
+            : [...current, providerName]
           : current.filter((item) => item !== providerName),
       );
     },
@@ -137,32 +278,34 @@ export const useCreateSandboxForm = () => {
   const resetLaunch = launch.reset;
   const reset = useCallback(() => {
     setName('');
+    setStartFrom({ kind: 'default' });
     setImage('');
-    setLabelsText('');
     setGpuCount('');
     setCpu('');
     setMemory('');
     setSelectedProviders([]);
-    setPolicyExpanded(false);
-    setGeneratedExpanded(false);
     setEnvRows([]);
+    setLabelRows([]);
     setAnnotationRows([]);
     setLogLevel('');
     setRuntimeClassName('');
     setDriverConfigText('');
     setAdvancedExpanded(false);
     resetLaunch();
-    applyTemplate(policyTemplates[0].id);
-  }, [applyTemplate, resetLaunch]);
+    resetPolicy();
+  }, [resetPolicy, resetLaunch]);
 
   const launchPayload = launch.payload;
+  const parsedPolicy = reading.parsed;
+  // The create that names an image, or none. Null with a template chosen:
+  // that is buildTemplatePayload's.
   const buildPayload = useCallback((): CreateSandboxRequest | null => {
-    if (!isValid || !parsedPolicy || labels === null) {
+    if (!isValid || !parsedPolicy || isFromTemplate) {
       return null;
     }
     return {
       name: name || undefined,
-      image: resolveImage(image) || undefined,
+      image: sentImage || undefined,
       policy: parsedPolicy,
       labels: Object.keys(labels).length > 0 ? labels : undefined,
       providers: selectedProviders.length > 0 ? selectedProviders : undefined,
@@ -181,9 +324,10 @@ export const useCreateSandboxForm = () => {
   }, [
     isValid,
     parsedPolicy,
+    isFromTemplate,
     labels,
     name,
-    image,
+    sentImage,
     selectedProviders,
     gpuCount,
     cpu,
@@ -196,43 +340,84 @@ export const useCreateSandboxForm = () => {
     launchPayload,
   ]);
 
+  // The create from a template: the template holds the image, the environment
+  // and the resources, and the request only what a template has no place for.
+  const templateName = startFrom.kind === 'template' ? startFrom.name : '';
+  const buildTemplatePayload =
+    useCallback((): CreateSandboxFromTemplateRequest | null => {
+      if (!isValid || !parsedPolicy || !templateName) {
+        return null;
+      }
+      return {
+        name: name || undefined,
+        templateName,
+        policy: parsedPolicy,
+        labels: Object.keys(labels).length > 0 ? labels : undefined,
+        annotations:
+          Object.keys(annotations).length > 0 ? annotations : undefined,
+        providers: selectedProviders.length > 0 ? selectedProviders : undefined,
+        ...launchPayload,
+      };
+    }, [
+      isValid,
+      parsedPolicy,
+      templateName,
+      name,
+      labels,
+      annotations,
+      selectedProviders,
+      launchPayload,
+    ]);
+
   return {
     name,
     setName,
+    startFrom,
+    setStartFrom,
+    isFromTemplate,
     image,
     setImage,
-    labelsText,
-    setLabelsText,
+    resolvedImage,
+    isResolved,
+    sentImage,
+    imageError,
+    hasBasicsError,
+    selectedProviders,
+    setSelectedProviders,
+    toggleProvider,
+    // The policy, its file and the views of it.
+    policy,
+    policyText,
+    setPolicyText,
+    policyReading: reading,
+    policyError,
+    canEditPolicy,
+    extras,
+    rules,
+    addRule,
+    replaceRule,
+    removeRule,
+    readOnly,
+    readWrite,
+    setPaths,
+    resetPolicy,
+    // Run.
+    launch,
+    envRows,
+    setEnvRows,
+    envError,
+    hasRunError,
+    // Resources.
     gpuCount,
     setGpuCount,
+    gpuInvalid,
     cpu,
     setCpu,
     memory,
     setMemory,
-    templateId,
-    policyText,
-    setPolicyText,
-    selectedProviders,
-    isPolicyExpanded,
-    setPolicyExpanded,
-    isGeneratedExpanded,
-    setGeneratedExpanded,
-    hasGeneratedError,
-    policyError,
-    parsedPolicy,
-    labels,
-    gpuInvalid,
-    resolvedImage,
-    isResolved,
-    activeTemplate,
-    isValid,
-    applyTemplate,
-    toggleProvider,
-    reset,
-    buildPayload,
-    envRows,
-    setEnvRows,
-    envError,
+    labelRows,
+    setLabelRows,
+    labelsError,
     annotationRows,
     setAnnotationRows,
     annotationsError,
@@ -246,6 +431,12 @@ export const useCreateSandboxForm = () => {
     isAdvancedExpanded,
     setAdvancedExpanded,
     hasAdvancedError,
-    launch,
+    hasResourcesError,
+    isValid,
+    reset,
+    buildPayload,
+    buildTemplatePayload,
   };
 };
+
+export type CreateSandboxForm = ReturnType<typeof useCreateSandboxForm>;

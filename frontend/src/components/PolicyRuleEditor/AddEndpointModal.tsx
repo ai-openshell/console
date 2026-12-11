@@ -20,6 +20,7 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 
+import FieldHelp from '../FieldHelp';
 import {
   ENDPOINT_PROTOCOLS,
   emptyEndpoint,
@@ -81,12 +82,23 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
       aria-label="Add endpoint"
     >
       <ModalHeader
-        title="Add network endpoint"
-        description="Adds an endpoint to the sandbox's network policy, the way `openshell policy update --add-endpoint host:port:access:protocol:enforcement:options` does. The gateway merges it into the current policy."
+        title="Add endpoint"
+        description="The gateway merges it into the sandbox's network policy, like `openshell policy update --add-endpoint host:port:access:protocol:enforcement:options`."
       />
       <ModalBody>
         <Form>
-          <FormGroup label="Rule name" fieldId="rule-name">
+          <FormGroup
+            label="Rule name"
+            labelHelp={
+              <FieldHelp label="Rule name" data-testid="rule-name-more">
+                The rule&apos;s key in network_policies. The gateway refuses to
+                add an endpoint to an existing rule when that would let the
+                rule&apos;s binaries reach the new endpoint, or a new binary
+                reach the rule&apos;s endpoints, without the request saying so.
+              </FieldHelp>
+            }
+            fieldId="rule-name"
+          >
             <TextInput
               id="rule-name"
               data-testid="rule-name-input"
@@ -101,11 +113,8 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  The network_policies map key. Leave empty for the name the CLI
-                  generates from the host and port. Naming an existing rule adds
-                  the endpoint to it, which the gateway refuses when that would
-                  let the rule&apos;s binaries reach an endpoint, or a new
-                  binary reach its endpoints, without the request saying so.
+                  Optional. Leave empty for the CLI&apos;s generated name; an
+                  existing rule&apos;s name adds the endpoint to that rule.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -124,8 +133,8 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  Hostname or glob: *.example.com matches one subdomain label,
-                  **.example.com any depth. A bare * or ** is not accepted.
+                  Use *.example.com for one subdomain level, or **.example.com
+                  for any depth. A bare * or ** isn&apos;t allowed.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -170,8 +179,8 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  GraphQL, JSON-RPC and MCP endpoints need explicit rules: add
-                  them by editing the policy document.
+                  GraphQL, JSON-RPC and MCP endpoints need explicit rules. Add
+                  them under Document.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -238,8 +247,8 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  One path per line. Only these binaries may reach the endpoint;
-                  leave empty to allow any process.
+                  One full path per line: the programs allowed to connect. With
+                  none, the rule allows nothing.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -313,7 +322,7 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
               <Checkbox
                 id="endpoint-uninspected-credentials"
                 data-testid="endpoint-uninspected-credentials"
-                label="Allow credentials on traffic OpenShell cannot inspect"
+                label="Allow credentials on traffic OpenShell can't inspect"
                 isChecked={addForm.allowUninspectedCredentials}
                 onChange={(_event, checked) =>
                   setAddForm((f) => ({
@@ -321,7 +330,7 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
                     allowUninspectedCredentials: checked,
                   }))
                 }
-                description="A security-sensitive escape hatch: credential-bearing requests go out without inspection or rewriting."
+                description="Security-sensitive: requests carrying credentials go out without inspection or rewriting."
               />
             </FormGroup>
           </ExpandableSection>
@@ -330,7 +339,7 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
           <Alert
             variant="danger"
             isInline
-            title="Failed to add endpoint"
+            title="Couldn't add the endpoint"
             className="pf-v6-u-mt-md"
           >
             {error}

@@ -27,7 +27,7 @@ describe('getPolicySummary', () => {
     };
     const result = getPolicySummary(policyView, policy, 1);
     expect(result.title).toBe('v1 enforced');
-    expect(result.subtitle).toContain('2 hosts');
+    expect(result.subtitle).toContain('2 endpoints');
     expect(result.subtitle).toContain('1 rule');
   });
 

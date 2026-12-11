@@ -1,6 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 let mockIsPlatformAdmin = false;
 
@@ -21,12 +21,10 @@ jest.mock('../../api/rbac', () => ({
 }));
 // The shell counts the rules waiting for a decision for its Proposals badge.
 jest.mock('../../api/draftSummary', () => ({
-  useAllWorkspacesDraftSummary: () => ({ totalPending: 0 }),
+  useAllWorkspacesDraftSummary: () => ({ totalPending: 0, items: [] }),
+  useWorkspaceDraftSummary: () => ({ totalPending: 0, items: [] }),
 }));
-// The shell counts sandboxes and workspaces for their nav badges. None here.
-jest.mock('../../api/allWorkspaces', () => ({
-  useAllSandboxes: () => ({ data: [] }),
-}));
+// The shell reads the workspaces for its switcher. None here.
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: () => ({ data: [] }),
 }));
@@ -97,80 +95,18 @@ describe('AppLayout gateway health', () => {
     refuseGatewayInfo();
   });
 
-  it('shows the health in the masthead to a user who is not a platform admin', () => {
+  // The gateway's health is on the Gateway page; the masthead doesn't repeat
+  // it, and the shell doesn't ask for gateway info, which a gateway with
+  // roles refuses to anyone but a platform admin.
+  it('shows no gateway status in the masthead', () => {
     answerHealth(true);
     renderShell();
-
-    // Gateway info is the Gateway page's, and a gateway with roles refuses
-    // it to this user: the shell does not ask for it at all...
     expect(mockUseGatewayInfo).not.toHaveBeenCalled();
-    // ...and the health is there all the same.
     expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Healthy');
-    // The Gateway page is still not offered to this user.
+      masthead().queryByTestId('gateway-status-indicator'),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Gateway' }),
     ).not.toBeInTheDocument();
-  });
-
-  it('shows it to a platform admin as well', () => {
-    mockIsPlatformAdmin = true;
-    answerHealth(false);
-    renderShell();
-
-    expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Not healthy');
-  });
-
-  it('says the gateway is unreachable when the health request fails for that reason', () => {
-    mockUseGatewayCompatibility.mockReturnValue({
-      isLoading: false,
-      isError: true,
-      error: Object.assign(new Error('OpenShell gateway is unreachable'), {
-        status: 502,
-        code: 'gateway_unavailable',
-      }),
-      // The answer from before the gateway went away.
-      data: {
-        gatewayVersion: '0.1.2',
-        healthy: true,
-        compatibility: { status: 'supported' },
-      },
-    });
-    renderShell();
-
-    expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Unreachable');
-  });
-
-  // The shell stays mounted while the routes change under it, so the status
-  // is announced when it changes and not again on every page.
-  it('keeps the same status region across navigation', () => {
-    answerHealth(true);
-    renderShell(
-      <Routes>
-        <Route
-          path="/workspaces"
-          element={
-            <Link to="/workspaces/default" data-testid="open-workspace">
-              default
-            </Link>
-          }
-        />
-        <Route
-          path="/workspaces/:workspace"
-          element={<div data-testid="workspace-page" />}
-        />
-      </Routes>,
-    );
-    const region = screen.getByTestId('gateway-status-region');
-
-    fireEvent.click(screen.getByTestId('open-workspace'));
-
-    expect(screen.getByTestId('workspace-page')).toBeInTheDocument();
-    expect(screen.getByTestId('gateway-status-region')).toBe(region);
   });
 });

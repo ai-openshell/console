@@ -42,6 +42,7 @@ import { useAlerts } from '../app/AlertContext';
 import { useWorkspaceRole } from '../api/rbac';
 import { useSlots } from '../slots';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import CustomEndpointProviderModal from '../components/provider/CustomEndpointProviderModal';
 import ProviderFormModal from '../components/provider/ProviderFormModal';
 import RefreshErrorAlert, {
   isRefreshError,
@@ -84,6 +85,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
   const { addAlert } = useAlerts();
   const { isWorkspaceAdmin } = useWorkspaceRole(workspace);
   const [isCreateOpen, setCreateOpen] = useState(false);
+  const [isCustomEndpointOpen, setCustomEndpointOpen] = useState(false);
   const {
     page,
     setPage,
@@ -125,7 +127,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load providers"
+        title="Couldn't load providers"
         actionLinks={
           <Button variant="link" onClick={() => providers.refetch()}>
             Retry
@@ -167,7 +169,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
     <>
       {refreshFailed && (
         <RefreshErrorAlert
-          title="The provider list could not be refreshed"
+          title="Couldn't refresh providers"
           staleNote="The providers shown were loaded earlier and may be out of date."
           error={providers.error}
           onRetry={() => providers.refetch()}
@@ -178,8 +180,19 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
       {totalCount === 0 ? (
         <EmptyState variant="lg" titleText="No providers" icon={PlusCircleIcon}>
           <EmptyStateBody>
-            Providers register inference endpoints and service credentials
-            (Anthropic, NVIDIA NIM, GitLab, ...) that sandboxes can use.
+            A provider holds the credentials a sandbox uses to reach a model or
+            a service, and opens the endpoints they&apos;re for. Attach one when
+            you create a sandbox.
+            {profiles.data !== undefined && profiles.data.length === 0 && (
+              <>
+                {' '}
+                A provider is created from a provider profile, and none is
+                available in this workspace yet: import one on the Profiles tab
+                or under Provider profiles first. For your own service, such as
+                a model API you host, Add provider offers a custom endpoint that
+                needs only a URL and a key.
+              </>
+            )}
           </EmptyStateBody>
           {isWorkspaceAdmin && (
             <EmptyStateFooter>
@@ -256,7 +269,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
             <Alert
               variant="warning"
               isInline
-              title="Provider profiles could not be loaded"
+              title="Couldn't load provider profiles"
               data-testid="provider-profiles-unavailable"
               actionLinks={
                 <Button variant="link" onClick={() => profiles.refetch()}>
@@ -264,8 +277,8 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
                 </Button>
               }
             >
-              The profile, category and policy of each provider are not shown:{' '}
-              {(profiles.error as Error).message}
+              Each provider&apos;s profile, category and policy aren&apos;t
+              shown: {(profiles.error as Error).message}
             </Alert>
           )}
           <Table aria-label="Providers" data-testid="provider-table">
@@ -406,12 +419,20 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
           </Table>
         </>
       )}
+      {isCustomEndpointOpen && (
+        <CustomEndpointProviderModal
+          workspace={workspace}
+          isOpen
+          onClose={() => setCustomEndpointOpen(false)}
+        />
+      )}
       <ProviderFormModal
         mode="create"
         workspace={workspace}
         isOpen={isCreateOpen}
         onClose={() => setCreateOpen(false)}
         renderCredentialInput={resolvedCredentialInput}
+        onCustomEndpoint={() => setCustomEndpointOpen(true)}
       />
       <ConfirmDeleteModal
         title={

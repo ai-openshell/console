@@ -18,6 +18,7 @@ import {
   Spinner,
   TextInput,
 } from '@patternfly/react-core';
+import { Link } from 'react-router-dom';
 
 import {
   useCreateProvider,
@@ -25,8 +26,10 @@ import {
   useProviders,
   useUpdateProvider,
 } from '../../api/providers';
+import { useUserRole, useWorkspaceRole } from '../../api/rbac';
 import { useAlerts } from '../../app/AlertContext';
 import { useSlots } from '../../slots';
+import FieldHelp from '../FieldHelp';
 import KeyValueEditor from '../KeyValueEditor';
 import type {
   CredentialInputSlot,
@@ -58,7 +61,8 @@ type ProviderFormModalProps = {
   workspace: string;
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: () => void;
+  // Called with the provider's name once it is saved.
+  onSuccess?: (name: string) => void;
   renderCredentialInput?: CredentialInputSlot;
   // The credential keys a refresh the gateway performs manages on the
   // provider being edited (see refreshManagedKeys). The gateway refuses a
@@ -66,6 +70,10 @@ type ProviderFormModalProps = {
   // those credentials. Leave it out where the refresh status is not known:
   // every credential is then offered and the gateway has the last word.
   refreshManagedKeys?: string[];
+  // Adding a provider for an endpoint no profile describes, from its URL and
+  // a key (CustomEndpointProviderModal). When given, the type list ends with
+  // that choice, and choosing it closes this form and calls this.
+  onCustomEndpoint?: () => void;
 } & (
   | { mode: 'create'; provider?: undefined }
   | { mode: 'edit'; provider: Provider }
@@ -74,6 +82,9 @@ type ProviderFormModalProps = {
 // One credential the form takes a value for. For a provider whose type
 // resolves to a profile it is a credential the profile declares, known by its
 // name. For one that resolves to none it is a key the provider already holds.
+// The entry of the type list that is not a profile.
+const CUSTOM_ENDPOINT = '\u0000custom-endpoint';
+
 type CredentialField = {
   id: string;
   credential?: ProfileCredential;
@@ -88,9 +99,12 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
   onSuccess,
   renderCredentialInput,
   refreshManagedKeys,
+  onCustomEndpoint,
   ...modeProps
 }) => {
   const isEdit = modeProps.mode === 'edit';
+  const { isPlatformAdmin } = useUserRole();
+  const { isWorkspaceAdmin } = useWorkspaceRole(workspace);
   const existingProvider = isEdit ? modeProps.provider : undefined;
 
   const slots = useSlots();
@@ -283,7 +297,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
         {
           onSuccess: () => {
             addSuccess('Provider updated');
-            onSuccess?.();
+            onSuccess?.(existingProvider.metadata.name);
             close();
           },
         },
@@ -304,7 +318,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
         {
           onSuccess: () => {
             addSuccess('Provider created');
-            onSuccess?.();
+            onSuccess?.(name);
             close();
           },
         },
@@ -316,6 +330,11 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
   // TUI does, unless a name was typed: "openai", then "openai-1". The gateway
   // has the last word on whether it is free.
   const selectProfile = (key: string) => {
+    if (key === CUSTOM_ENDPOINT) {
+      close();
+      onCustomEndpoint?.();
+      return;
+    }
     setSelectedKey(key);
     setCredentialValues({});
     setCredentialKeys({});
@@ -357,7 +376,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title="Provider profiles could not be loaded"
+                title="Couldn't load provider profiles"
                 data-testid="create-provider-profiles-error"
                 actionLinks={
                   <Button
@@ -370,23 +389,48 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                 }
               >
                 {(profiles.error as Error | null)?.message} A provider is
-                created from a provider profile, so there is no type to choose
-                until they are.
+                created from a provider profile, so there&apos;s no type to
+                choose until they load.
               </Alert>
             )}
             {!isEdit && noProfiles && (
               <Alert
                 variant="info"
                 isInline
-                title="No provider profiles"
+                title="Import a provider profile first"
                 data-testid="create-provider-no-profiles"
+                actionLinks={
+                  <>
+                    {isPlatformAdmin && (
+                      <Link
+                        to="/provider-profiles"
+                        onClick={close}
+                        data-testid="create-provider-platform-profiles-link"
+                      >
+                        Provider profiles (all workspaces)
+                      </Link>
+                    )}
+                    {isWorkspaceAdmin && (
+                      <Link
+                        to={`/workspaces/${workspace}/profiles`}
+                        onClick={close}
+                        className="pf-v6-u-ml-md"
+                        data-testid="create-provider-workspace-profiles-link"
+                      >
+                        This workspace&apos;s profiles
+                      </Link>
+                    )}
+                  </>
+                }
               >
-                A provider is created from a provider profile, and this
-                workspace sees none. A gateway serves only the profiles that
-                were imported into it. Import one first, on the Profiles tab of
-                the workspace or with{' '}
-                <code>openshell provider profile import</code>, and it will be
-                offered here as a type.
+                A provider is created from a provider profile, and none is
+                available in this workspace. A new gateway has no profiles until
+                you import one.
+                {isPlatformAdmin || isWorkspaceAdmin
+                  ? ' Import one and it shows up here as a type.'
+                  : ' Ask a workspace admin or a platform admin to import one.'}
+                {onCustomEndpoint &&
+                  ' For your own service, choose a custom endpoint as the type.'}
               </Alert>
             )}
             {!isEdit && (
@@ -402,13 +446,25 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                   <FormHelperText>
                     <HelperText>
                       <HelperTextItem>
-                        Choosing a type fills in a name that is free in this
-                        workspace. It can be changed.
+                        Choosing a type fills in an unused name. You can change
+                        it.
                       </HelperTextItem>
                     </HelperText>
                   </FormHelperText>
                 </FormGroup>
-                <FormGroup label="Type" isRequired fieldId="provider-type">
+                <FormGroup
+                  label="Type"
+                  labelHelp={
+                    <FieldHelp label="Type">
+                      A provider profile sets the endpoints a provider is for,
+                      how its credential is sent, and which binaries may use it.
+                      {onCustomEndpoint &&
+                        ' A custom endpoint is for a service with no profile, such as a model API you host: its profile is written for you from the URL.'}
+                    </FieldHelp>
+                  }
+                  isRequired
+                  fieldId="provider-type"
+                >
                   <FormSelect
                     id="provider-type"
                     data-testid="provider-type-select"
@@ -431,16 +487,23 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                         }
                       />
                     ))}
+                    {onCustomEndpoint && (
+                      <FormSelectOption
+                        value={CUSTOM_ENDPOINT}
+                        label="A custom endpoint (URL and key)…"
+                      />
+                    )}
                   </FormSelect>
-                  {selectedProfile?.description && (
-                    <FormHelperText>
-                      <HelperText>
-                        <HelperTextItem>
-                          {selectedProfile.description}
-                        </HelperTextItem>
-                      </HelperText>
-                    </FormHelperText>
-                  )}
+                  <FormHelperText>
+                    <HelperText>
+                      <HelperTextItem data-testid="provider-type-help">
+                        {selectedProfile?.description ||
+                          (onCustomEndpoint
+                            ? 'The provider profile to create it from. For a service with no profile, choose a custom endpoint.'
+                            : 'The provider profile to create it from.')}
+                      </HelperTextItem>
+                    </HelperText>
+                  </FormHelperText>
                 </FormGroup>
                 {offersRuntimeCredentials && (
                   <FormGroup fieldId="provider-runtime-credentials">
@@ -448,7 +511,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                       id="provider-runtime-credentials"
                       data-testid="provider-runtime-credentials"
                       label="Runtime credentials"
-                      description="Create the provider with no stored credentials. Everything this type requires is resolved at runtime: obtained through a token grant, or minted by the gateway once refresh is configured for the provider."
+                      description="Store no credentials. What this type requires is resolved at runtime: by a token grant, or minted by the gateway once you configure refresh."
                       isChecked={runtimeCredentials}
                       onChange={(_event, checked) =>
                         setRuntimeCredentials(checked)
@@ -464,14 +527,14 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                 isInline
                 title={
                   profilesUnavailable
-                    ? 'Provider profiles could not be loaded'
-                    : `No provider profile matches the type "${existingProvider.type}" in the scope this provider names`
+                    ? "Couldn't load provider profiles"
+                    : `No provider profile matches the type "${existingProvider.type}" in this provider's profile scope`
                 }
                 data-testid="edit-provider-unprofiled"
               >
-                Without its profile there is no saying which credentials this
-                provider takes. A new value can be given to the credentials it
-                already holds
+                Without its profile, the form can&apos;t tell which credentials
+                this provider takes. You can only set a new value for the
+                credentials it already holds
                 {storedKeys.length === 0 ? ', and it holds none.' : '.'}
               </Alert>
             )}
@@ -487,9 +550,9 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                       component="p"
                       data-testid={`${testIdPrefix}-credential-${field.id}-managed`}
                     >
-                      Managed by credential refresh. The gateway keeps its value
-                      up to date and does not take one from here: use Rotate now
-                      or Configure refresh on the provider page.
+                      Managed by credential refresh, so you can&apos;t set it
+                      here. Use Rotate now or Configure refresh on the provider
+                      page.
                     </Content>
                   ) : !isEdit && resolvedCredentialInput && field.credential ? (
                     resolvedCredentialInput(
@@ -528,14 +591,14 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                             : isRefreshManaged(field)
                               ? 'Kept by the gateway'
                               : isEdit
-                                ? 'Leave blank to keep existing value'
+                                ? 'Leave blank to keep the current value'
                                 : 'Stored by the gateway; never shown again')}
                       </HelperTextItem>
                       {!isEdit &&
                         field.credential &&
                         resolvedAtRuntime(field.credential) && (
                           <HelperTextItem>
-                            Resolved at runtime. Leave empty unless there is a
+                            Resolved at runtime. Leave empty unless you have a
                             value to start with.
                           </HelperTextItem>
                         )}
@@ -571,8 +634,8 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                     <FormHelperText>
                       <HelperText>
                         <HelperTextItem>
-                          The profile accepts this credential under any of these
-                          keys. The value is stored under the one chosen here.
+                          The profile accepts any of these keys. The value is
+                          stored under the one you choose.
                         </HelperTextItem>
                       </HelperText>
                     </FormHelperText>
@@ -604,8 +667,8 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                           </HelperTextItem>
                         ) : (
                           <HelperTextItem>
-                            When this credential expires. Leave empty to keep
-                            the current value.
+                            Optional. When this credential expires; leave empty
+                            to keep the current expiry.
                           </HelperTextItem>
                         )}
                       </HelperText>
@@ -631,8 +694,8 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                 <HelperText>
                   <HelperTextItem>
                     {isEdit
-                      ? 'Only the entries changed or removed here are saved. An entry left as it is keeps its current value.'
-                      : 'Optional non-secret key/value settings for this provider'}
+                      ? 'Only the entries you change or remove are saved. The rest keep their current values.'
+                      : 'Optional. Non-secret key/value settings for this provider.'}
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -641,7 +704,11 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title={isEdit ? 'Update failed' : 'Create failed'}
+                title={
+                  isEdit
+                    ? "Couldn't update the provider"
+                    : "Couldn't create the provider"
+                }
               >
                 {(mutation.error as Error).message}
               </Alert>

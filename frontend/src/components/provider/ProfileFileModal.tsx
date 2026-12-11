@@ -12,12 +12,15 @@ import {
   MultipleFileUploadMain,
   Stack,
   StackItem,
+  ToggleGroup,
+  ToggleGroupItem,
 } from '@patternfly/react-core';
 import { TimesIcon, UploadIcon } from '@patternfly/react-icons';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 
 import {
   PLATFORM_PROFILE_SCOPE,
+  useProviderProfiles,
   useImportProviderProfiles,
   useLintProviderProfiles,
   useUpdateProviderProfile,
@@ -29,6 +32,9 @@ import type {
 } from '../../types';
 import { parseProfileFile, profileFileFormat } from '../../utils/profileFile';
 import ProfileDiagnostics, { isProfileError } from './ProfileDiagnostics';
+import UpstreamProfilePicker, {
+  upstreamProfiles,
+} from './UpstreamProfilePicker';
 
 type ProfileFileModalProps = {
   // The workspace the profiles go into, or PLATFORM_PROFILE_SCOPE.
@@ -102,6 +108,12 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
   target,
 }) => {
   const [files, setFiles] = useState<ReadFile[]>([]);
+  // Where an import takes its profiles from: files, or OpenShell's examples,
+  // built in. An update is always from a file.
+  const [source, setSource] = useState<'openshell' | 'files'>('files');
+  const [picked, setPicked] = useState<string[]>([]);
+  const existing = useProviderProfiles(scope);
+  const fromOpenShell = !target && source === 'openshell';
   const lint = useLintProviderProfiles(scope);
   const importProfiles = useImportProviderProfiles(scope);
   const updateProfile = useUpdateProviderProfile(scope);
@@ -114,6 +126,8 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
 
   const close = () => {
     setFiles([]);
+    setPicked([]);
+    setSource('files');
     lint.reset();
     importProfiles.reset();
     updateProfile.reset();
@@ -135,6 +149,25 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
     if (!isUpdate && readable.length > 0) {
       lint.mutate(readable);
     }
+  };
+
+  // The examples chosen, read as files of their own.
+  const pick = (ids: string[]) => {
+    setPicked(ids);
+    const byId = new Map(upstreamProfiles().map((entry) => [entry.id, entry]));
+    choose(
+      ids.flatMap((id) => {
+        const profile = byId.get(id)?.profile;
+        return profile
+          ? [{ name: `${id}.yaml`, profile, diagnostics: [] }]
+          : [];
+      }),
+    );
+  };
+  const switchSource = (next: 'openshell' | 'files') => {
+    setSource(next);
+    setPicked([]);
+    choose([]);
   };
 
   const add = async (added: File[]) => {
@@ -237,8 +270,8 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
   };
 
   const title = isUpdate
-    ? `Update profile ${target.id} from a file`
-    : 'Import provider profiles';
+    ? `Update profile ${target.id} from file`
+    : 'Import profiles';
   const destination =
     scope === PLATFORM_PROFILE_SCOPE
       ? 'the platform scope, where every workspace sees them'
@@ -252,31 +285,65 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
           <StackItem>
             <Content component="p">
               {isUpdate
-                ? 'Choose the profile file to replace this profile with. Export the profile first and edit that file: the update replaces the whole profile, and the file has to carry the resource version it was exported at.'
-                : `Choose one or more profile files to import into ${destination}. The gateway checks them first, and nothing is imported unless all of them pass.`}
+                ? 'The update replaces the whole profile. Export the profile, edit that file and choose it here: the file must keep the resource version it was exported at.'
+                : `Import profiles into ${destination}. The gateway checks them first and imports all of them or none.`}
             </Content>
           </StackItem>
-          <StackItem>
-            <MultipleFileUpload
-              onFileDrop={(_event, dropped) => {
-                void add(dropped);
-              }}
-              dropzoneProps={{ multiple: !isUpdate }}
-              data-testid="profile-file-upload"
-            >
-              <MultipleFileUploadMain
-                titleIcon={<UploadIcon />}
-                titleText={
-                  isUpdate
-                    ? 'Drag and drop a profile file here'
-                    : 'Drag and drop profile files here'
+          {!isUpdate && (
+            <StackItem>
+              <ToggleGroup aria-label="Import from">
+                <ToggleGroupItem
+                  text="From files"
+                  buttonId="profile-source-files"
+                  isSelected={source === 'files'}
+                  onChange={() => switchSource('files')}
+                  data-testid="profile-source-files"
+                />
+                <ToggleGroupItem
+                  text="From OpenShell"
+                  buttonId="profile-source-openshell"
+                  isSelected={source === 'openshell'}
+                  onChange={() => switchSource('openshell')}
+                  data-testid="profile-source-openshell"
+                />
+              </ToggleGroup>
+            </StackItem>
+          )}
+          {fromOpenShell && (
+            <StackItem>
+              <UpstreamProfilePicker
+                existing={existing.data ?? []}
+                scopeKind={
+                  scope === PLATFORM_PROFILE_SCOPE ? 'platform' : 'workspace'
                 }
-                titleTextSeparator="or"
-                infoText="Accepted file types: YAML (.yaml, .yml), JSON (.json)"
+                selected={picked}
+                onChange={pick}
               />
-            </MultipleFileUpload>
-          </StackItem>
-          {files.length > 0 && (
+            </StackItem>
+          )}
+          {!fromOpenShell && (
+            <StackItem>
+              <MultipleFileUpload
+                onFileDrop={(_event, dropped) => {
+                  void add(dropped);
+                }}
+                dropzoneProps={{ multiple: !isUpdate }}
+                data-testid="profile-file-upload"
+              >
+                <MultipleFileUploadMain
+                  titleIcon={<UploadIcon />}
+                  titleText={
+                    isUpdate
+                      ? 'Drag and drop a profile file here'
+                      : 'Drag and drop profile files here'
+                  }
+                  titleTextSeparator="or"
+                  infoText="Accepted file types: YAML (.yaml, .yml), JSON (.json)"
+                />
+              </MultipleFileUpload>
+            </StackItem>
+          )}
+          {!fromOpenShell && files.length > 0 && (
             <StackItem>
               <Table
                 aria-label="Chosen profile files"
@@ -324,22 +391,12 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
               </Table>
             </StackItem>
           )}
-          {lint.isPending && (
-            <StackItem>
-              <Alert
-                variant="info"
-                isInline
-                isPlain
-                title="Checking the profiles with the gateway"
-              />
-            </StackItem>
-          )}
           {lint.isError && (
             <StackItem>
               <Alert
                 variant="danger"
                 isInline
-                title="The gateway could not check the profiles"
+                title="Couldn't check the profiles with the gateway"
               >
                 {(lint.error as Error).message}
               </Alert>
@@ -350,7 +407,11 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
               <Alert
                 variant="danger"
                 isInline
-                title={isUpdate ? 'Update failed' : 'Import failed'}
+                title={
+                  isUpdate
+                    ? "Couldn't update the profile"
+                    : "Couldn't import the profiles"
+                }
               >
                 {(write.error as Error).message}
               </Alert>
@@ -363,22 +424,12 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
                 isInline
                 title={
                   isUpdate
-                    ? 'The gateway did not update the profile'
-                    : 'The gateway did not import the profiles'
+                    ? 'The gateway refused the profile'
+                    : 'The gateway refused the profiles'
                 }
               >
-                Nothing was written. The diagnostics say why.
+                Nothing was written. See the diagnostics for why.
               </Alert>
-            </StackItem>
-          )}
-          {!refused && lint.isSuccess && !hasErrors && (
-            <StackItem>
-              <Alert
-                variant="success"
-                isInline
-                isPlain
-                title={`The gateway accepts ${plural(profiles.length, 'profile')}`}
-              />
             </StackItem>
           )}
           {diagnostics.length > 0 && (
@@ -393,12 +444,16 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
           variant="primary"
           onClick={submit}
           isDisabled={!canWrite}
-          isLoading={write.isPending}
+          // The gateway's check is shown here, not in the body, so that
+          // picking a profile does not move what is below it.
+          isLoading={write.isPending || lint.isPending}
           data-testid="profile-file-submit"
         >
           {isUpdate
             ? 'Update profile'
-            : `Import ${plural(profiles.length, 'profile')}`}
+            : lint.isPending
+              ? 'Checking with the gateway'
+              : `Import ${plural(profiles.length, 'profile')}`}
         </Button>
         <Button variant="link" onClick={close}>
           Cancel

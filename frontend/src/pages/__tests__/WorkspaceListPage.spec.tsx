@@ -335,7 +335,7 @@ describe('WorkspaceListPage', () => {
     applyFilter('env');
 
     const alert = screen.getByTestId('workspace-label-filter-error');
-    expect(alert).toHaveTextContent('The label selector could not be applied');
+    expect(alert).toHaveTextContent("Couldn't apply the label selector");
     expect(alert).toHaveTextContent(
       "invalid label selector: expected 'key=value', got 'env'",
     );
@@ -349,7 +349,7 @@ describe('WorkspaceListPage', () => {
     serve({ '': new Error('gateway unreachable') });
     render(<WorkspaceListPage />);
 
-    expect(screen.getByText('Failed to load workspaces')).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load workspaces")).toBeInTheDocument();
     expect(screen.getByText('gateway unreachable')).toBeInTheDocument();
     expect(screen.queryByTestId('workspace-table')).not.toBeInTheDocument();
   });
@@ -743,15 +743,13 @@ describe('WorkspaceListPage when a refresh fails', () => {
     render(<WorkspaceListPage />);
 
     const notice = screen.getByTestId('workspace-refresh-error');
-    expect(notice).toHaveTextContent(
-      'The workspace list could not be refreshed',
-    );
+    expect(notice).toHaveTextContent("Couldn't refresh the workspace list");
     expect(notice).toHaveTextContent('OpenShell gateway is unreachable');
     expect(notice).toHaveTextContent(
       'The workspaces shown were loaded earlier and may be out of date.',
     );
     expect(listedNames()).toEqual(['default', 'staging', 'prod']);
-    expect(screen.queryByText('Failed to load workspaces')).toBeNull();
+    expect(screen.queryByText("Couldn't load workspaces")).toBeNull();
 
     fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);

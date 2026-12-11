@@ -15,14 +15,6 @@ describe('Gateway Overview', () => {
   });
 
   // The health check's answer is the masthead's, on every page.
-  it('shows the gateway as healthy in the masthead', () => {
-    cy.get('[data-testid="gateway-status-indicator"]').should(
-      'contain.text',
-      'Healthy',
-    );
-  });
-
-  // The status the gateway reports for itself sits with its version.
   it('shows the status the gateway reports', () => {
     cy.get('[data-testid="gateway-facts"]').within(() => {
       cy.get('[data-testid="gateway-status"]').should('contain.text', 'HEALTHY');
@@ -52,7 +44,7 @@ describe('Gateway Overview', () => {
 
     cy.visit('/gateway');
     cy.wait('@gatewayError');
-    cy.contains('Cannot reach the OpenShell gateway').should('be.visible');
+    cy.contains("Couldn't reach the OpenShell gateway").should('be.visible');
     cy.contains('Retry').should('be.visible');
   });
 });

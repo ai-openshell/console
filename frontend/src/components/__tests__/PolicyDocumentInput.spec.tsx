@@ -127,7 +127,7 @@ describe('PolicyDocumentInput', () => {
     expect(selected()).toEqual(['yaml']);
     expect(editor()).toHaveAttribute('data-language', 'yaml');
     expect(screen.getByTestId('input-format-note')).toHaveTextContent(
-      'YAML is the policy file format: what `openshell policy get --full` prints',
+      'YAML is the policy file format: `openshell policy get --full` prints it',
     );
     expect(policy()).toEqual(POLICY);
   });
@@ -187,7 +187,7 @@ describe('PolicyDocumentInput', () => {
     expect(policy()).toEqual(removed);
     expect(choice('yaml')).toBeDisabled();
     expect(screen.getByTestId('input-format-blocked')).toHaveTextContent(
-      "This document cannot be shown as YAML: network policy 'api': endpoint 0: unknown tls value 'passthrough'; omit the field to keep automatic TLS termination",
+      "This document can't be shown as YAML: network policy 'api': endpoint 0: unknown tls value 'passthrough'; omit the field to keep automatic TLS termination",
     );
   });
 

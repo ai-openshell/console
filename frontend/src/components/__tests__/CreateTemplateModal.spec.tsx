@@ -130,6 +130,23 @@ describe('CreateTemplateModal', () => {
     expect(sentRequest().annotations).toEqual({ owner: 'ml-team, eu=west' });
   });
 
+  // A template has no description of its own: it is the annotation Create
+  // sandbox reads for the template's card.
+  it('keeps the description as an annotation, beside the others', () => {
+    renderModal();
+    fillRequired();
+    type('template-description-input', ' Python and CUDA, for the ML team ');
+    fireEvent.click(screen.getByTestId('template-annotation-add'));
+    type('template-annotation-key-0', 'owner');
+    type('template-annotation-value-0', 'ml-team');
+    submit();
+
+    expect(sentRequest().annotations).toEqual({
+      owner: 'ml-team',
+      description: 'Python and CUDA, for the ML team',
+    });
+  });
+
   it('sends the driver config as a JSON object', () => {
     renderModal();
     fillRequired();
@@ -150,7 +167,7 @@ describe('CreateTemplateModal', () => {
     type('template-driver-config-input', '"kubernetes"');
 
     expect(screen.getByTestId('template-driver-config-help')).toHaveTextContent(
-      'Driver config must be a JSON object keyed by driver name',
+      'Enter a JSON object keyed by compute driver name',
     );
     expect(screen.getByTestId('create-template-submit')).toBeDisabled();
   });
@@ -172,5 +189,56 @@ describe('CreateTemplateModal', () => {
       environment: { HARNESS: 'claude' },
       resources: { cpu: '500m', memory: '512Mi', gpu: { count: 1 } },
     });
+  });
+});
+
+// console#160: a starter fills the fields of an ordinary template, and the
+// admin can change any of them before it is saved.
+describe('CreateTemplateModal starters', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('fills the fields from a starter, says what was tested, and saves an ordinary template', () => {
+    renderModal();
+    type('template-starter-select', 'opencode');
+    expect(screen.getByTestId('template-name-input')).toHaveValue('opencode');
+    expect(screen.getByTestId('template-starter-help')).toHaveTextContent(
+      'Tested on gateway 0.1.12 with the docker driver',
+    );
+    expect(
+      screen.getByTestId('template-starter-prerequisites'),
+    ).toHaveTextContent('The template holds no credential');
+    // The admin renames it before saving.
+    type('template-name-input', 'opencode-team');
+    submit();
+
+    const request = sentRequest();
+    expect(request.name).toBe('opencode-team');
+    expect(request.labels).toEqual({ 'console.openshell.ai/kind': 'agent' });
+    expect(request.annotations).toMatchObject({
+      'console.openshell.ai/command': '["opencode"]',
+      'console.openshell.ai/starter': 'opencode',
+      description: expect.stringContaining('open-source coding agent'),
+    });
+    expect(request.spec.workload?.image).toBe(
+      'ghcr.io/nvidia/openshell-community/sandboxes/base:latest',
+    );
+    // No credential goes into the template.
+    expect(request.spec.workload?.environment).toBeUndefined();
+  });
+
+  it('offers Hermes only as not available yet, and says why', () => {
+    renderModal();
+    const option = screen.getByRole('option', {
+      name: 'Hermes Agent (not available yet)',
+    }) as HTMLOptionElement;
+    expect(option.disabled).toBe(true);
+    expect(
+      screen.getByTestId('template-starter-blocked-hermes-agent'),
+    ).toHaveTextContent('openshell#5229');
+    expect(
+      screen.getByRole('option', { name: 'Codex (not verified)' }),
+    ).toBeInTheDocument();
   });
 });

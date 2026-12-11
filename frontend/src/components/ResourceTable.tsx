@@ -4,7 +4,9 @@ import {
   Bullseye,
   Button,
   EmptyState,
+  EmptyStateActions,
   EmptyStateBody,
+  EmptyStateFooter,
   Pagination,
   SearchInput,
   Spinner,
@@ -71,6 +73,8 @@ export type ResourceTableProps<T> = {
   filterText: (item: T) => string;
   filterPlaceholder: string;
   emptyBody: string;
+  // What to do about an empty list, under its message.
+  emptyActions?: React.ReactNode;
   labelSelector?: ResourceTableLabelSelector;
   typeLabel?: ResourceTableLabelSelector & { error?: string };
   cursorPage?: ResourceTableCursorPage;
@@ -88,6 +92,7 @@ const LocalResourceTable = <T,>({
   filterText,
   filterPlaceholder,
   emptyBody,
+  emptyActions,
   labelSelector,
 }: ResourceTableProps<T>): React.ReactElement => {
   const { page, setPage, perPage, onPerPageSelect, pageOf } =
@@ -114,7 +119,7 @@ const LocalResourceTable = <T,>({
   const refreshFailed = isRefreshError(query);
   const refreshNotice = refreshFailed && (
     <RefreshErrorAlert
-      title={`The ${noun} could not be refreshed`}
+      title={`Couldn't refresh ${noun}`}
       staleNote={`The ${noun} shown were loaded earlier and may be out of date.`}
       error={query.error}
       onRetry={() => query.refetch()}
@@ -134,7 +139,7 @@ const LocalResourceTable = <T,>({
     return (
       <Alert
         variant="danger"
-        title={`Failed to load ${noun}`}
+        title={`Couldn't load ${noun}`}
         data-testid={`${testId}-error`}
         actionLinks={
           <Button variant="link" onClick={() => query.refetch()}>
@@ -159,6 +164,11 @@ const LocalResourceTable = <T,>({
           data-testid={`${testId}-empty`}
         >
           <EmptyStateBody>{emptyBody}</EmptyStateBody>
+          {emptyActions && (
+            <EmptyStateFooter>
+              <EmptyStateActions>{emptyActions}</EmptyStateActions>
+            </EmptyStateFooter>
+          )}
         </EmptyState>
       </>
     );
@@ -234,7 +244,7 @@ const LocalResourceTable = <T,>({
         <Alert
           variant="danger"
           isInline
-          title="The label selector could not be applied"
+          title="Couldn't apply the label selector"
           data-testid={`${testId}-error`}
         >
           {errorMessage}

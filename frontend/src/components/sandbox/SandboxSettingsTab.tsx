@@ -188,7 +188,7 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
         if (result.deleted) {
           addSuccess(`Setting "${deleteKey}" deleted`);
         } else {
-          addAlert(`Setting "${deleteKey}" was not set on this sandbox`);
+          addAlert(`Setting "${deleteKey}" wasn't set on this sandbox`);
         }
       },
     });
@@ -211,7 +211,7 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load sandbox settings"
+        title="Couldn't load sandbox settings"
         actionLinks={
           <Button variant="link" onClick={() => settings.refetch()}>
             Retry
@@ -231,7 +231,7 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
       {refreshFailed && (
         <StackItem>
           <RefreshErrorAlert
-            title="The sandbox settings could not be refreshed"
+            title="Couldn't refresh sandbox settings"
             error={settings.error}
             onRetry={() => settings.refetch()}
             data-testid="sandbox-settings-refresh-error"
@@ -367,8 +367,8 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
                             <HelperText isLiveRegion>
                               {!isEditTypeKnown && (
                                 <HelperTextItem>
-                                  This setting has no value, so the gateway does
-                                  not report its type. Choose the type it takes.
+                                  Choose the type this setting takes. It has no
+                                  value, so the gateway doesn&apos;t report one.
                                 </HelperTextItem>
                               )}
                               {setSetting.isError && (
@@ -483,9 +483,9 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
           className="pf-v6-u-mt-sm"
           data-testid="sandbox-settings-scope-note"
         >
-          A setting takes its value from the gateway when it is set there
-          (Global), otherwise from this sandbox (Sandbox). A global setting has
-          to be deleted before the key can be set or deleted on a sandbox.
+          A value set on the gateway (Global) overrides this sandbox&apos;s
+          value (Sandbox). To set or delete a key here, delete the global
+          setting first.
         </Content>
       </StackItem>
 
@@ -542,9 +542,8 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem>
-                    The gateway takes each setting in one type and rejects a
-                    value of any other. The setting applies to this sandbox
-                    only.
+                    Applies to this sandbox only. The gateway rejects a value of
+                    the wrong type.
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -554,7 +553,7 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
             <Alert
               variant="danger"
               isInline
-              title="Failed to save setting"
+              title="Couldn't save the setting"
               className="pf-v6-u-mt-md"
             >
               {(setSetting.error as Error).message}

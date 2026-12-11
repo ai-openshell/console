@@ -26,6 +26,15 @@ const mutation = (mutate: jest.Mock) => ({
   error: null,
 });
 
+// The form says who can import a profile, by role.
+const mockRoles = { isPlatformAdmin: false, isWorkspaceAdmin: true };
+jest.mock('../../api/rbac', () => ({
+  useUserRole: jest.fn(() => ({ isPlatformAdmin: mockRoles.isPlatformAdmin })),
+  useWorkspaceRole: jest.fn(() => ({
+    isWorkspaceAdmin: mockRoles.isWorkspaceAdmin,
+  })),
+}));
+
 jest.mock('../../api/providers', () => ({
   useProviderProfiles: jest.fn(() => ({
     data: mockProfiles,
@@ -930,5 +939,40 @@ describe('ProviderFormModal runtime credentials', () => {
   it('does not offer them when editing a provider', () => {
     renderEdit(provider({ type: 'minted', profileWorkspace: 'team-a' }));
     expect(runtime()).not.toBeInTheDocument();
+  });
+});
+
+// A service no profile describes is added from Add provider too, as the last
+// entry of the type list: one way in, not a second button.
+describe('a custom endpoint as a type', () => {
+  it('is not offered unless the page can open its form', () => {
+    renderCreate();
+    expect(
+      screen.queryByRole('option', { name: /A custom endpoint/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('closes this form and hands over when it is chosen', () => {
+    const onClose = jest.fn();
+    const onCustomEndpoint = jest.fn();
+    render(
+      <ProviderFormModal
+        mode="create"
+        workspace="team-a"
+        isOpen
+        onClose={onClose}
+        onCustomEndpoint={onCustomEndpoint}
+      />,
+    );
+    expect(screen.getByTestId('provider-type-help')).toHaveTextContent(
+      'choose a custom endpoint',
+    );
+    const select = screen.getByTestId('provider-type-select');
+    const option = screen.getByRole('option', {
+      name: /A custom endpoint/,
+    }) as HTMLOptionElement;
+    fireEvent.change(select, { target: { value: option.value } });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCustomEndpoint).toHaveBeenCalledTimes(1);
   });
 });

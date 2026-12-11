@@ -18,7 +18,7 @@ make gateway    # the OpenShell release this branch pins, in Docker
 make dev        # the UI on http://localhost:3000 and the BFF on port 8080
 ```
 
-Open `http://localhost:3000` and choose **Continue as developer**. Sign-in is off: you are `dev-user`, a platform admin, and the BFF forwards no token. The UI reloads on a change; restart `make dev` after a Go change.
+Open `http://localhost:3000` and choose **Continue as developer**. Sign-in is off: you are `dev-user`, a platform admin, and the BFF forwards no token. The UI reloads on a change; restart `make dev` after a Go change. `make dev` also tells the BFF the default image of the local gateway (`DEFAULT_SANDBOX_IMAGE`), which Create sandbox shows; with a gateway of your own (`OPENSHELL_GATEWAY_URL`) it tells it nothing, and you set the variable yourself.
 
 With sign-in, in place of the last two:
 
@@ -29,6 +29,7 @@ make dev-full   # also Keycloak, with the realm of deploy/keycloak/, and the aut
 Open `http://localhost:4180`, not the port 3000 the dev server prints. The command prints the password of `admin1`, a platform admin, and `user1`, and the subject by which `admin1` adds `user1` to a workspace under **Members**; `scripts/dev-env.sh status` prints them again. The first run pulls Keycloak and builds the auth proxy; the first sandbox pulls a 4 GB image.
 
 - **Stop.** Ctrl-C, then `make dev-down`. `make dev-reset` also deletes the gateway's data; run it before you delete the checkout.
+- **Ports taken.** When something else holds 3000 or 8080 (another worktree's dev server, a local cluster's port forward), run on others: `UI_PORT=3010 PORT=8090 make dev-full`. The auth proxy stays on 4180. The gateway's own ports move the same way: `GATEWAY_PORT` (50051) and `HEALTH_PORT` (50053), for example `HEALTH_PORT=50063 make gateway`.
 - **Logs.** `make dev-logs` follows the gateway and Keycloak.
 - **Docker.** The gateway runs on the daemon `docker` talks to (`docker context ls`). Tested on colima on macOS only; there, keep the checkout under your home directory.
 - **No gateway at all.** `make dev-mock` serves the UI from fixtures, with no BFF or gateway running; `make dev-mock-empty` is a gateway nobody has used yet. See [The mock API](mock-api.md).

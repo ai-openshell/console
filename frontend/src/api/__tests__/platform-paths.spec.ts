@@ -1,10 +1,4 @@
-import {
-  listAllProviders,
-  listAllSandboxes,
-  listAllSandboxPage,
-  listAllServices,
-  listAllTemplates,
-} from '../allWorkspaces';
+import { listAllProviders, listAllSandboxes } from '../allWorkspaces';
 import { allWorkspacesKeys, sandboxKeys, workspaceKeys } from '../queryKeys';
 import { deleteService, getSandboxLogs, listSandboxPage } from '../sandboxes';
 import {
@@ -47,50 +41,9 @@ describe('all-workspaces API', () => {
     );
   });
 
-  it('requests one sandbox page with an opaque token and selector', async () => {
-    await listAllSandboxPage({
-      pageSize: 20,
-      pageToken: 'a+/=',
-      labelSelector: 'type=tool,team=ml',
-    });
-    expect(mockGet).toHaveBeenCalledWith(
-      '/api/v1/sandboxes?pageSize=20&pageToken=a%2B%2F%3D&labelSelector=type%3Dtool%2Cteam%3Dml',
-    );
-    expect(
-      allWorkspacesKeys.sandboxPage({
-        pageSize: 20,
-        pageToken: 'a+/=',
-        labelSelector: 'type=tool,team=ml',
-      }),
-    ).not.toEqual(
-      allWorkspacesKeys.sandboxPage({
-        pageSize: 20,
-        pageToken: '',
-        labelSelector: 'type=tool,team=ml',
-      }),
-    );
-  });
-
   it('listAllProviders calls the top-level path', async () => {
     await listAllProviders();
     expect(mockGet).toHaveBeenCalledWith('/api/v1/providers');
-  });
-
-  it('listAllTemplates calls the top-level path', async () => {
-    await listAllTemplates();
-    expect(mockGet).toHaveBeenCalledWith('/api/v1/templates');
-  });
-
-  it('listAllTemplates passes a label selector, encoded', async () => {
-    await listAllTemplates('lang=python');
-    expect(mockGet).toHaveBeenCalledWith(
-      '/api/v1/templates?labelSelector=lang%3Dpython',
-    );
-  });
-
-  it('listAllServices calls the top-level path', async () => {
-    await listAllServices();
-    expect(mockGet).toHaveBeenCalledWith('/api/v1/services');
   });
 });
 

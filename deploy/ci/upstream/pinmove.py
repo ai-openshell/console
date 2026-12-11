@@ -8,6 +8,7 @@ brought back in step:
     backend/go.mod, backend/go.sum               the SDK at its tag for the release
     backend/pkg/models/gateway_release_line.go   only when the minor changes
     README.md                                    the generated block
+    frontend/src/utils/upstreamProfiles.ts       upstream's example profiles
 
 The SDK is its own module, github.com/ai-openshell/sdk-go, and its tag vX.Y.Z
 is the SDK for core vX.Y.Z. It is pinned at that tag with `go get
@@ -16,19 +17,24 @@ confirms the tag is the commit the plan read from sdk-go. A tree still on the
 SDK's old path (github.com/NVIDIA/OpenShell/sdk/go, a directory of the core
 repository until 0.1.8) has its imports rewritten in the same move.
 
-What runs here is `go get`, `go mod tidy`, `go list -m` and this
-repository's own README script. None of them builds or executes anything from upstream, which is why
-the job that holds a write token is allowed to call this.
+What runs here is `go get`, `go mod tidy`, `go list -m`, a shallow `git
+fetch` of the release's tag, and this repository's own README and profile
+scripts. The profile script reads upstream's providers/*.yaml as text and
+writes them into a TypeScript file. None of them builds or executes anything
+from upstream, which is why the job that holds a write token is allowed to
+call this.
 """
 
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 
 import pins
 import versions
-from upstream import LEGACY_SDK_MODULE, SDK_MODULE
+from upstream import LEGACY_SDK_MODULE, SDK_MODULE, UPSTREAM_REPO
 
 PINS = "deploy/ci/gateway-pins.json"
 GO_MOD = "backend/go.mod"
@@ -36,11 +42,15 @@ GO_SUM = "backend/go.sum"
 LINE_SOURCE = "backend/pkg/models/gateway_release_line.go"
 README = "README.md"
 README_SCRIPT = "scripts/readme-gateway-range.mjs"
+# Upstream's example provider profiles, built into the frontend so that
+# importing one needs no network. They are the pinned release's.
+PROFILES = "frontend/src/utils/upstreamProfiles.ts"
+PROFILES_SCRIPT = "scripts/upstream-profiles.mjs"
 
 # Everything a pin move may change. The commit is made from these paths and
 # no others, plus the Go files rewrite_imports() changed in the one move that
 # takes a tree off the SDK's old path.
-PIN_PATHS = (PINS, GO_MOD, GO_SUM, LINE_SOURCE, README)
+PIN_PATHS = (PINS, GO_MOD, GO_SUM, LINE_SOURCE, README, PROFILES)
 
 LINE_CONSTANT = "BuiltInGatewayReleaseLine"
 LINE_RE = re.compile(r'^const %s = "([^"]*)"$' % LINE_CONSTANT, re.M)
@@ -70,7 +80,7 @@ def _write(path, text):
 
 
 def must(run, command, cwd, echo):
-    """Run one command and raise, with its output, when it fails."""
+    """Run one command; its output, or raise with it when it fails."""
     if echo:
         echo("$ " + " ".join(command))
     code, output = run(command, cwd)
@@ -78,6 +88,7 @@ def must(run, command, cwd, echo):
         echo(output.rstrip())
     if code != 0:
         raise PinMoveError("`%s` failed in %s:\n%s" % (" ".join(command), cwd, output.rstrip()))
+    return output
 
 
 def sdk_commands(version):
@@ -132,6 +143,34 @@ def _sdk_origin(run, backend, version, echo):
     origin = found.get("Origin") or {}
     commit = origin.get("Hash")
     return commit if isinstance(commit, str) and len(commit) >= 12 else None
+
+
+def write_profiles(tree, target, tools, run, echo):
+    """Write the release's example profiles into PROFILES.
+
+    Only the release's tag is fetched, into a bare repository of its own that
+    is thrown away after, and it has to be the commit the plan read: a tag
+    upstream moved since is not taken. The workflow's own copy of the script
+    reads the files out of it.
+    """
+    tag = target["tag"]
+    scratch = tempfile.mkdtemp(prefix="upstream-profiles-")
+    try:
+        must(run, ["git", "init", "-q", "--bare", scratch], tree, echo)
+        must(
+            run,
+            ["git", "-C", scratch, "fetch", "-q", "--depth", "1", "--no-tags", UPSTREAM_REPO, "refs/tags/%s:refs/tags/%s" % (tag, tag)],
+            tree,
+            echo,
+        )
+        commit = must(run, ["git", "-C", scratch, "rev-parse", "%s^{commit}" % tag], tree, echo).strip()
+        if not target["commit"] or commit != target["commit"]:
+            raise PinMoveError(
+                "upstream's %s is %s now, not %s as the plan read it. Its profiles are not taken." % (tag, commit[:12], (target["commit"] or "")[:12])
+            )
+        must(run, ["node", os.path.join(tools, PROFILES_SCRIPT), scratch, tag, "--out", os.path.join(tree, PROFILES)], tree, echo)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def at_target(doc, tree, target):
@@ -254,5 +293,6 @@ def apply(tree, target, tools, run=None, echo=None):
         tree,
         echo,
     )
+    write_profiles(tree, target, tools, run, echo)
     result.update(moved=True, sdk=sdk, migrated=module_before == LEGACY_SDK_MODULE, rewritten=rewritten)
     return result

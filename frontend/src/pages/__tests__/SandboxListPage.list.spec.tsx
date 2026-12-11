@@ -120,11 +120,6 @@ jest.mock('../../hooks/useBulkDelete', () => ({
   })),
 }));
 
-jest.mock('../../components/CreateSandboxModal', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
 jest.mock('../../slots', () => ({ useSlots: () => ({}) }));
 
 import { useWorkspaceDraftSummary } from '../../api/draftSummary';
@@ -377,7 +372,7 @@ describe('SandboxListPage list', () => {
       // The filter is still there to be corrected, with what was typed.
       expect(selectorInput()).toHaveValue('team');
       expect(
-        screen.queryByText('Failed to load sandboxes'),
+        screen.queryByText("Couldn't load sandboxes"),
       ).not.toBeInTheDocument();
       expect(
         screen.queryByText('No sandboxes match this filter.'),

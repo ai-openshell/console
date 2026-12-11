@@ -14,6 +14,7 @@ type ServiceEndpointsTableProps = {
   // Only the list across workspaces has a workspace to select.
   onSelectWorkspace?: (workspace: string) => void;
   onSelectSandbox: (workspace: string, sandboxName: string) => void;
+  emptyActions?: React.ReactNode;
 };
 
 // What the CLI prints for a sandbox's unnamed endpoint.
@@ -29,6 +30,7 @@ const ServiceEndpointsTable: React.FC<ServiceEndpointsTableProps> = ({
   workspace,
   onSelectWorkspace,
   onSelectSandbox,
+  emptyActions,
 }) => {
   const workspaceOf = (endpoint: ServiceEndpoint): string =>
     workspace ?? endpoint.workspace ?? '';
@@ -107,7 +109,12 @@ const ServiceEndpointsTable: React.FC<ServiceEndpointsTableProps> = ({
           ? 'Filter by workspace, sandbox or service'
           : 'Filter by sandbox or service'
       }
-      emptyBody="No sandbox has a service exposed. Expose one on a sandbox's Services tab, or with `openshell service expose`."
+      emptyBody={
+        emptyActions
+          ? 'No sandbox has a port exposed yet. Expose one to reach a server running in a sandbox from your browser.'
+          : "No sandbox has a service exposed. Expose one on a sandbox's Services tab, or with `openshell service expose`."
+      }
+      emptyActions={emptyActions}
     />
   );
 };

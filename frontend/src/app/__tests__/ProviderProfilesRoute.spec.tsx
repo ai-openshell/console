@@ -24,7 +24,8 @@ jest.mock('../../api/gateway', () => ({
 }));
 // The shell counts the rules waiting for a decision for its Proposals badge.
 jest.mock('../../api/draftSummary', () => ({
-  useAllWorkspacesDraftSummary: () => ({ totalPending: 0 }),
+  useAllWorkspacesDraftSummary: () => ({ totalPending: 0, items: [] }),
+  useWorkspaceDraftSummary: () => ({ totalPending: 0, items: [] }),
 }));
 // The shell counts sandboxes and workspaces for their nav badges. The real
 // allWorkspaces module stays for the pages this file loads; only the counts
@@ -63,7 +64,6 @@ jest.mock('../../pages/WorkspaceDetailPage', () => mockPage('workspace'));
 jest.mock('../../pages/SandboxDetailPage', () => mockPage('sandbox'));
 jest.mock('../../pages/ProviderDetailPage', () => mockPage('provider'));
 jest.mock('../../pages/GlobalPolicyPage', () => mockPage('global-policy'));
-jest.mock('../../pages/ProposalsPage', () => mockPage('proposals'));
 jest.mock('../../pages/SettingsPage', () => mockPage('settings'));
 
 import AuthenticatedRoutes from '../AuthenticatedRoutes';
@@ -94,7 +94,7 @@ describe('the provider profiles page', () => {
     renderAt('/provider-profiles');
 
     const link = within(nav()).getByRole('link', {
-      name: 'Provider profiles',
+      name: 'Platform provider profiles',
       hidden: true,
     });
     expect(link).toHaveAttribute('href', '/provider-profiles');
@@ -108,14 +108,15 @@ describe('the provider profiles page', () => {
 
     expect(
       within(nav()).queryByRole('link', {
-        name: 'Provider profiles',
+        name: 'Platform provider profiles',
         hidden: true,
       }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('page-provider-profiles'),
     ).not.toBeInTheDocument();
-    // Sent where every user may be, as from the other admin pages.
-    expect(screen.getByTestId('page-workspaces')).toBeInTheDocument();
+    // Told why, with the way to where every user may be, as on the other
+    // admin pages.
+    expect(screen.getByTestId('admin-only-page')).toBeInTheDocument();
   });
 });

@@ -68,6 +68,8 @@ const GATEWAY_MINTABLE = new Set([
   'OAUTH2_CLIENT_CREDENTIALS',
   'GOOGLE_SERVICE_ACCOUNT_JWT',
   'AWS_STS_ASSUME_ROLE',
+  // Since 0.1.12 (is_gateway_mintable_strategy in profiles.rs).
+  'GITHUB_APP_INSTALLATION',
 ]);
 
 const isGatewayMintable = (credential: ProfileCredential): boolean =>

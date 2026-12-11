@@ -308,7 +308,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
       await pressReplace();
       expect(mockReplace).not.toHaveBeenCalled();
       expect(screen.getByTestId('policy-document-stale')).toHaveTextContent(
-        'The document was started from revision 3, and the policy is now revision 4.',
+        'You started from revision 3, and the policy is now revision 4.',
       );
       expect(JSON.parse(draft().value)).toEqual(MINE);
       expect(replace()).toBeDisabled();
@@ -322,7 +322,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
       await pressReplace();
       expect(mockReplace).not.toHaveBeenCalled();
       expect(screen.getByTestId('policy-document-not-sent')).toHaveTextContent(
-        'The sandbox could not be read again to confirm that its policy is still the one this document was started from (gateway unavailable). The document is kept as it is.',
+        "Couldn't re-read the sandbox to confirm its policy is still the one you started from (gateway unavailable). Your document is kept.",
       );
       expect(JSON.parse(draft().value)).toEqual(MINE);
 
@@ -413,10 +413,10 @@ describe('PolicyRuleEditor: a document being edited', () => {
       rerender(element());
 
       expect(screen.getByTestId('policy-document-stale')).toHaveTextContent(
-        "The sandbox's policy changed while this document was being edited",
+        "The sandbox's policy changed while you were editing",
       );
       expect(screen.getByTestId('policy-document-stale')).toHaveTextContent(
-        'The document was started from revision 3, and the policy is now revision 4.',
+        'You started from revision 3, and the policy is now revision 4.',
       );
       // The draft is still what was typed.
       expect(JSON.parse(draft().value)).toEqual(MINE);
@@ -457,7 +457,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
       await pressReplace();
       expect(mockReplace).not.toHaveBeenCalled();
       expect(screen.getByTestId('policy-document-stale')).toHaveTextContent(
-        'The document was started from revision 4, and the policy is now revision 5.',
+        'You started from revision 4, and the policy is now revision 5.',
       );
     });
 
@@ -503,7 +503,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
       await pressReplace();
       expect(mockReplace).not.toHaveBeenCalled();
       expect(screen.getByTestId('policy-document-stale')).toHaveTextContent(
-        'The document was started from the policy the sandbox was created with, and the policy is now revision 1.',
+        'You started from the policy the sandbox was created with, and the policy is now revision 1.',
       );
     });
   });
@@ -530,7 +530,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
     startEditing();
     type(MINE);
     expect(screen.getByTestId('view-document')).toHaveTextContent(
-      'Document (unsaved draft)',
+      'Document (unsaved)',
     );
 
     clickToggle('view-rules');
@@ -538,7 +538,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
       screen.queryByTestId('policy-document-input'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('view-document')).toHaveTextContent(
-      'Document (unsaved draft)',
+      'Document (unsaved)',
     );
 
     clickToggle('view-document');
@@ -585,7 +585,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
     rerender(element());
 
     expect(screen.getByTestId('policy-document-blocked')).toHaveTextContent(
-      'A gateway-global policy is in force, and the gateway refuses changes to a sandbox policy until it is deleted.',
+      "A gateway-global policy is in force. Sandbox policies can't be changed until it's deleted.",
     );
     expect(JSON.parse(draft().value)).toEqual(MINE);
     expect(replace()).toBeDisabled();
@@ -609,7 +609,7 @@ describe('PolicyRuleEditor: a document being edited', () => {
     expect(screen.getByTestId('edit-policy-document')).toBeDisabled();
     expect(
       screen.getByText(
-        'A gateway-global policy is in force, and the gateway refuses changes to a sandbox policy until it is deleted.',
+        "A gateway-global policy is in force. Sandbox policies can't be changed until it's deleted.",
       ),
     ).toBeInTheDocument();
   });

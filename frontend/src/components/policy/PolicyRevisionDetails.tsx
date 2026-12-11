@@ -86,7 +86,7 @@ const PolicyRevisionDetails: React.FC<PolicyRevisionDetailsProps> = ({
           <Alert
             variant="warning"
             isInline
-            title="This revision's policy could not be read"
+            title="Couldn't read this revision's policy"
           >
             {error}
           </Alert>
@@ -100,7 +100,7 @@ const PolicyRevisionDetails: React.FC<PolicyRevisionDetailsProps> = ({
         )}
         {!isLoading && !error && !revision.policy && (
           <Content component="small">
-            Policy payload not available for this revision.
+            No policy available for this revision.
           </Content>
         )}
       </StackItem>

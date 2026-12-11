@@ -7,10 +7,14 @@ import {
   FormGroup,
   FormHelperText,
   FormSection,
+  FormSelect,
+  FormSelectOption,
   Grid,
   GridItem,
   HelperText,
   HelperTextItem,
+  List,
+  ListItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -19,10 +23,19 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 
+import {
+  AGENT_ANNOTATIONS,
+  AGENT_LABEL,
+  AGENT_LABEL_VALUE,
+  STARTER_AGENTS,
+  starterFor,
+} from '../agents/agents';
 import { useCreateTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
 import { parseLabels, resolveImage } from '../hooks/useCreateSandboxForm';
+import FieldHelp from './FieldHelp';
 import KeyValueEditor from './KeyValueEditor';
+import { TEMPLATE_DESCRIPTION_ANNOTATION } from './sandbox/StartFromField';
 import {
   parseDriverConfig,
   parseDurationMs,
@@ -45,6 +58,13 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
   const createTemplate = useCreateTemplate(workspace);
   const { addSuccess } = useAlerts();
   const [name, setName] = useState('');
+  // The starter the fields were filled from, if any. Everything it filled can
+  // be changed before saving: what is saved is an ordinary template.
+  const [starterId, setStarterId] = useState('');
+  // What the template is for, in a sentence. A template has no description
+  // of its own, so it is kept as an annotation, which Create sandbox shows on
+  // the template's card.
+  const [description, setDescription] = useState('');
   const [image, setImage] = useState('');
   const [envText, setEnvText] = useState('');
   const [gpuCount, setGpuCount] = useState('');
@@ -87,6 +107,8 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
 
   const reset = () => {
     setName('');
+    setStarterId('');
+    setDescription('');
     setImage('');
     setEnvText('');
     setGpuCount('');
@@ -105,6 +127,29 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
     createTemplate.reset();
     onClose();
   };
+
+  const applyStarter = (id: string) => {
+    setStarterId(id);
+    const starter = starterFor(id);
+    if (!starter) return;
+    setName(starter.id);
+    setDescription(starter.description);
+    setImage(starter.image);
+    setLabelsText(`${AGENT_LABEL}=${AGENT_LABEL_VALUE}`);
+    setAnnotationRows([
+      { key: AGENT_ANNOTATIONS.displayName, value: starter.displayName },
+      {
+        key: AGENT_ANNOTATIONS.command,
+        value: JSON.stringify(starter.command),
+      },
+      ...(starter.profile
+        ? [{ key: AGENT_ANNOTATIONS.profiles, value: starter.profile }]
+        : []),
+      { key: AGENT_ANNOTATIONS.starter, value: starter.id },
+    ]);
+    setAdvancedExpanded(true);
+  };
+  const chosenStarter = starterFor(starterId);
 
   const submit = () => {
     if (!isValid || env === null || labels === null) {
@@ -129,11 +174,19 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             ...(maxBurst ? { maxBurst: Number(maxBurst) } : {}),
           }
         : undefined;
+    // The description field is the annotation of that name: where both are
+    // given, the field is what was typed for it.
+    const allAnnotations = description.trim()
+      ? {
+          ...annotations,
+          [TEMPLATE_DESCRIPTION_ANNOTATION]: description.trim(),
+        }
+      : annotations;
     const body: CreateSandboxTemplateRequest = {
       name,
       labels: Object.keys(labels).length > 0 ? labels : undefined,
       annotations:
-        Object.keys(annotations).length > 0 ? annotations : undefined,
+        Object.keys(allAnnotations).length > 0 ? allAnnotations : undefined,
       spec: {
         // Always sent, as the CLI's `sandbox template create` sends it: the
         // gateway refuses a template without a workload, and takes a
@@ -164,7 +217,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
     >
       <ModalHeader
         title="Create template"
-        description="A reusable workload template pins an image, environment, and resources. Sandboxes are created from it while supplying only policy and providers."
+        description="A saved image, environment and resources. Each sandbox created from it adds its own policy and providers."
       />
       <ModalBody>
         <Form
@@ -173,6 +226,71 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             submit();
           }}
         >
+          <FormGroup label="Start from" fieldId="template-starter">
+            <FormSelect
+              id="template-starter"
+              data-testid="template-starter-select"
+              value={starterId}
+              onChange={(_event, value) => applyStarter(value)}
+            >
+              <FormSelectOption value="" label="A blank template" />
+              {STARTER_AGENTS.map((starter) => (
+                <FormSelectOption
+                  key={starter.id}
+                  value={starter.id}
+                  isDisabled={Boolean(starter.blocked)}
+                  label={`${starter.displayName}${
+                    starter.blocked
+                      ? ' (not available yet)'
+                      : starter.verified
+                        ? ''
+                        : ' (not verified)'
+                  }`}
+                />
+              ))}
+            </FormSelect>
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem data-testid="template-starter-help">
+                  {chosenStarter
+                    ? chosenStarter.verified
+                      ? `Tested on gateway ${chosenStarter.verified.gateway} with the ${chosenStarter.verified.drivers.join(', ')} driver (${chosenStarter.verified.date}). Review the fields, then create.`
+                      : 'Not verified end to end yet. Review the fields, then create.'
+                    : 'Optional. A starter fills in an agent the console knows; you can change every field before saving.'}
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
+          </FormGroup>
+          {STARTER_AGENTS.filter((starter) => starter.blocked).map(
+            (starter) => (
+              <Alert
+                key={starter.id}
+                variant="info"
+                isInline
+                isPlain
+                title={`${starter.displayName} isn't available yet`}
+                data-testid={`template-starter-blocked-${starter.id}`}
+              >
+                {starter.blocked}
+              </Alert>
+            ),
+          )}
+          {chosenStarter && chosenStarter.prerequisites.length > 0 && (
+            <Alert
+              variant="info"
+              isInline
+              title="To run it, a sandbox from this template needs"
+              data-testid="template-starter-prerequisites"
+            >
+              <List>
+                {chosenStarter.prerequisites.map((item) => (
+                  <ListItem key={item}>{item}</ListItem>
+                ))}
+              </List>
+              The template holds no credential: these are attached when a
+              sandbox is created from it.
+            </Alert>
+          )}
           <FormGroup label="Name" isRequired fieldId="template-name">
             <TextInput
               id="template-name"
@@ -185,7 +303,24 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  A DNS-1123 label (lowercase letters, digits, and hyphens).
+                  Lowercase letters, digits and hyphens (a DNS-1123 label).
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
+          </FormGroup>
+          <FormGroup label="Description" fieldId="template-description">
+            <TextInput
+              id="template-description"
+              data-testid="template-description-input"
+              value={description}
+              onChange={(_event, value) => setDescription(value)}
+              placeholder="Python and CUDA, for the ML team"
+            />
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem>
+                  Optional. What the image holds and who it&apos;s for; shown
+                  under Start from on Create sandbox.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -196,19 +331,19 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
               data-testid="template-image-input"
               value={image}
               onChange={(_event, value) => setImage(value)}
-              placeholder="Leave empty for the gateway's default image"
+              placeholder="registry.example.com/team/sandbox:1.2"
             />
             <FormHelperText>
               <HelperText>
                 <HelperTextItem data-testid="template-image-help">
                   {isResolved
-                    ? `Community image — resolves to ${resolvedImage}`
-                    : "Optional. A community sandbox name (base, python, ollama, …) or a fully-qualified OCI image reference. Leaving it empty uses the gateway's default image for every sandbox created from the template."}
+                    ? `Resolves to ${resolvedImage}`
+                    : "Optional. An OCI image reference, or a community image name such as base or python. Leave empty for the gateway's default image."}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
           </FormGroup>
-          <FormGroup label="Environment" fieldId="template-env">
+          <FormGroup label="Environment variables" fieldId="template-env">
             <TextInput
               id="template-env"
               data-testid="template-env-input"
@@ -221,8 +356,8 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
               <HelperText>
                 <HelperTextItem variant={env === null ? 'error' : 'default'}>
                   {env === null
-                    ? 'Environment must be comma-separated key=value pairs'
-                    : 'Optional comma-separated key=value pairs baked into the template'}
+                    ? 'Enter comma-separated key=value pairs.'
+                    : 'Optional. Comma-separated key=value pairs, set in every sandbox from the template.'}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -269,8 +404,8 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
               <HelperText>
                 <HelperTextItem variant={gpuInvalid ? 'error' : 'default'}>
                   {gpuInvalid
-                    ? 'GPU count must be a whole number'
-                    : 'All optional. CPU and memory use Kubernetes quantities.'}
+                    ? 'GPUs must be a whole number.'
+                    : 'Optional. CPU and memory use Kubernetes quantities, such as 500m or 4Gi.'}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -288,8 +423,8 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
               <HelperText>
                 <HelperTextItem variant={labels === null ? 'error' : 'default'}>
                   {labels === null
-                    ? 'Labels must be comma-separated key=value pairs'
-                    : 'Optional comma-separated key=value pairs, used for filtering'}
+                    ? 'Enter comma-separated key=value pairs.'
+                    : 'Optional. Comma-separated key=value pairs, used for filtering.'}
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -320,13 +455,20 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
                       data-testid="template-annotations-help"
                     >
                       {annotationsError ??
-                        'Metadata kept with the template. Unlike labels, annotations cannot be filtered on.'}
+                        "Free-form metadata. Unlike labels, you can't filter by annotations."}
                     </HelperTextItem>
                   </HelperText>
                 </FormHelperText>
               </FormGroup>
               <FormGroup
                 label="Startup service level"
+                labelHelp={
+                  <FieldHelp label="Startup service level">
+                    Ready within is the target time for a sandbox from this
+                    template to become ready. Max burst is the maximum startup
+                    burst associated with the template.
+                  </FieldHelp>
+                }
                 fieldId="template-startup"
                 role="group"
               >
@@ -361,8 +503,8 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
                         variant="error"
                         data-testid="template-ready-within-error"
                       >
-                        Ready within must be a whole number greater than zero
-                        followed by s, m or h
+                        Ready within: enter a whole number greater than zero
+                        followed by s, m or h.
                       </HelperTextItem>
                     )}
                     {maxBurstInvalid && (
@@ -370,14 +512,13 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
                         variant="error"
                         data-testid="template-max-burst-error"
                       >
-                        Max burst must be a whole number greater than zero
+                        Max burst: enter a whole number greater than zero.
                       </HelperTextItem>
                     )}
                     {!readyWithinInvalid && !maxBurstInvalid && (
                       <HelperTextItem>
-                        Both optional. Ready within is the target time for a
-                        sandbox from this template to become ready. Max burst is
-                        the maximum startup burst associated with the template.
+                        Optional. A target time to become ready, such as 30s,
+                        and a maximum startup burst.
                       </HelperTextItem>
                     )}
                   </HelperText>
@@ -402,7 +543,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
                       data-testid="template-driver-config-help"
                     >
                       {driverConfigError ??
-                        'A JSON object keyed by compute driver name, applied to every sandbox created from the template. The gateway refuses it unless its administrator has enabled allow_driver_config.'}
+                        'A JSON object keyed by compute driver name. Requires allow_driver_config on the gateway.'}
                     </HelperTextItem>
                   </HelperText>
                 </FormHelperText>
@@ -410,7 +551,11 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             </FormSection>
           </ExpandableSection>
           {createTemplate.isError && (
-            <Alert variant="danger" isInline title="Create failed">
+            <Alert
+              variant="danger"
+              isInline
+              title="Couldn't create the template"
+            >
               {(createTemplate.error as Error).message}
             </Alert>
           )}

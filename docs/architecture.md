@@ -41,7 +41,7 @@ The gateway decides what a user may do. The UI reads the user's roles from the g
 
 | Role | Who | The UI shows |
 |---|---|---|
-| Platform admin | Holds the gateway's admin role | Every workspace, and the gateway overview, lists across all workspaces, platform provider profiles, global policy and gateway settings |
+| Platform admin | Holds the gateway's admin role | Every workspace, and the gateway overview, platform provider profiles, global policy and gateway settings |
 | Workspace admin | A workspace member with the role `ADMIN` | The controls for members, providers, provider profiles, templates, sandbox policy and settings, and policy proposals |
 | User | Any other workspace member | Sandboxes with their logs, terminal, files and services |
 

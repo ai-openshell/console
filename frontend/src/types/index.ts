@@ -521,6 +521,7 @@ export type ProfileRefreshStrategy =
   | 'OAUTH2_CLIENT_CREDENTIALS'
   | 'GOOGLE_SERVICE_ACCOUNT_JWT'
   | 'AWS_STS_ASSUME_ROLE'
+  | 'GITHUB_APP_INSTALLATION'
   | (string & NonNullable<unknown>);
 
 // openshell.v1.ProviderCredentialRefreshMaterial: one input a refresh needs.
@@ -903,12 +904,24 @@ export type FeatureFlags = {
   draftPolicy: boolean;
 };
 
+// The image Create sandbox offers as the default, as the operator stated it
+// to the dashboard (DEFAULT_SANDBOX_IMAGE). The gateway has a default image
+// of its own and no RPC that names it, so without this the form can only say
+// that the gateway decides.
+export type DefaultSandboxImage = {
+  image: string;
+  // One line about what the image holds.
+  description?: string;
+};
+
 export type AuthConfig = {
   authDisabled: boolean;
   adminRole?: string;
   userRole?: string;
   logoutUrl?: string;
   features: FeatureFlags;
+  // Absent unless the operator set one.
+  defaultSandboxImage?: DefaultSandboxImage;
 };
 
 export type CurrentUser = {

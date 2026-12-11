@@ -285,7 +285,7 @@ describe('SandboxDetailPage header', () => {
       fireEvent.click(screen.getByTestId('sandbox-stop-button'));
 
       expect(mockAddDanger).toHaveBeenCalledWith(
-        'Failed to stop sandbox: sandbox not found',
+        "Couldn't stop the sandbox: sandbox not found",
       );
       expect(mockAddAlert).not.toHaveBeenCalled();
     });
@@ -300,7 +300,7 @@ describe('SandboxDetailPage header', () => {
       fireEvent.click(screen.getByTestId('sandbox-stop-button'));
 
       expect(mockAddDanger).toHaveBeenCalledWith(
-        'Failed to stop sandbox: sandbox must be Ready to stop',
+        "Couldn't stop the sandbox: sandbox must be Ready to stop",
       );
       expect(mockAddAlert).not.toHaveBeenCalled();
     });

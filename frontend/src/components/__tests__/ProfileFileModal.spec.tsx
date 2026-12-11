@@ -12,7 +12,7 @@ import {
 
 import ProfileFileModal from '../provider/ProfileFileModal';
 import { PLATFORM_PROFILE_SCOPE } from '../../api/providers';
-import { post, put } from '../../api/client';
+import { get, post, put } from '../../api/client';
 import { serializeProfileFile } from '../../utils/profileFile';
 import type {
   ImportProfileRequest,
@@ -32,6 +32,7 @@ jest.mock('../../api/client', () => ({
 
 const mockPost = post as jest.Mock;
 const mockPut = put as jest.Mock;
+const mockGet = get as jest.Mock;
 
 const fixture = (path: string): string =>
   readFileSync(
@@ -94,6 +95,12 @@ const renderModal = (scope = 'team-a', target?: ProviderProfile) =>
   );
 
 const choose = (...files: File[]) => {
+  // An import opens on OpenShell's examples; files are the other source.
+  if (!screen.queryByTestId('profile-file-upload')) {
+    fireEvent.click(
+      within(screen.getByTestId('profile-source-files')).getByRole('button'),
+    );
+  }
   const input = screen
     .getByTestId('profile-file-upload')
     .querySelector('input[type="file"]') as HTMLInputElement;
@@ -113,10 +120,8 @@ describe('ProfileFileModal importing', () => {
       file('aws.yml', fixture('providers/aws.yaml')),
     );
 
-    // Checked before anything is written.
-    expect(
-      await screen.findByText('The gateway accepts 2 profiles'),
-    ).toBeVisible();
+    // Checked before anything is written; the button waits for it.
+    await waitFor(() => expect(submit()).toBeEnabled());
     expect(calls('/provider-profiles')).toHaveLength(0);
     const [lint] = calls('/lint');
     expect(lint[0]).toBe('/api/v1/workspaces/team-a/provider-profiles/lint');
@@ -156,9 +161,7 @@ describe('ProfileFileModal importing', () => {
   it('imports into the platform scope', async () => {
     renderModal(PLATFORM_PROFILE_SCOPE);
     choose(file('github.json', JSON.stringify({ id: 'p', display_name: 'P' })));
-    expect(
-      await screen.findByText('The gateway accepts 1 profile'),
-    ).toBeVisible();
+    await waitFor(() => expect(submit()).toBeEnabled());
     fireEvent.click(submit());
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
 
@@ -237,7 +240,9 @@ describe('ProfileFileModal importing', () => {
     expect(within(files).getByText('GitHub (github)')).toBeVisible();
 
     await waitFor(() => expect(calls('/lint')).toHaveLength(1));
-    expect(profilesOf(calls('/lint')[0]).map((p) => p.id)).toEqual(['github']);
+    expect(
+      profilesOf(calls('/lint').slice(-1)[0] ?? []).map((p) => p.id),
+    ).toEqual(['github']);
     expect(submit()).toBeDisabled();
   });
 
@@ -287,7 +292,7 @@ describe('ProfileFileModal importing', () => {
     fireEvent.click(submit());
 
     expect(
-      await screen.findByText('The gateway did not import the profiles'),
+      await screen.findByText('The gateway refused the profiles'),
     ).toBeVisible();
     expect(diagnostics()).toHaveTextContent('already exists');
     expect(onSuccess).not.toHaveBeenCalled();
@@ -301,7 +306,7 @@ describe('ProfileFileModal importing', () => {
     choose(file('github.yaml', fixture('providers/github.yaml')));
 
     expect(
-      await screen.findByText('The gateway could not check the profiles'),
+      await screen.findByText("Couldn't check the profiles with the gateway"),
     ).toBeVisible();
     expect(screen.getByText('platform admin role required')).toBeVisible();
     expect(submit()).toBeDisabled();
@@ -486,7 +491,7 @@ describe('ProfileFileModal updating', () => {
     fireEvent.click(submit());
 
     expect(
-      await screen.findByText('The gateway did not update the profile'),
+      await screen.findByText('The gateway refused the profile'),
     ).toBeVisible();
     expect(mockPut.mock.calls[0][1].expectedResourceVersion).toBeUndefined();
     expect(diagnostics()).toHaveTextContent(
@@ -508,5 +513,72 @@ describe('ProfileFileModal updating', () => {
     expect(screen.getByTestId('profile-files')).not.toHaveTextContent(
       'github.yaml',
     );
+  });
+});
+
+describe('ProfileFileModal importing from OpenShell', () => {
+  const pickRow = (id: string) =>
+    fireEvent.click(
+      within(screen.getByTestId(`upstream-profile-${id}`)).getByRole(
+        'checkbox',
+      ),
+    );
+
+  it("offers OpenShell's examples, built in, and imports the ones picked", async () => {
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'From OpenShell' }));
+    const rows = within(screen.getByTestId('upstream-profiles')).getAllByRole(
+      'row',
+    );
+    // A header and every profile of the release, read without the network.
+    expect(rows.length).toBeGreaterThan(10);
+    expect(mockGet).not.toHaveBeenCalledWith(
+      expect.stringContaining('github.com'),
+    );
+
+    pickRow('claude-code');
+    pickRow('openai');
+    await waitFor(() => expect(submit()).toBeEnabled());
+    expect(
+      profilesOf(calls('/lint').slice(-1)[0] ?? []).map((p) => p.id),
+    ).toEqual(['claude-code', 'openai']);
+    fireEvent.click(submit());
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(calls('/provider-profiles')[0][0]).toBe(
+      '/api/v1/workspaces/team-a/provider-profiles',
+    );
+  });
+
+  it('marks the profiles the scope has already, and leaves them out', async () => {
+    mockGet.mockResolvedValue([
+      { id: 'github', displayName: 'GitHub', scope: 'workspace' },
+      { id: 'openai', displayName: 'OpenAI', scope: 'platform' },
+    ]);
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'From OpenShell' }));
+    const github = await screen.findByTestId('upstream-profile-github');
+    await waitFor(() => expect(github).toHaveTextContent('Added'));
+    expect(within(github).getByRole('checkbox')).toBeDisabled();
+    // A platform profile of the same id can still be shadowed here.
+    expect(
+      within(screen.getByTestId('upstream-profile-openai')).getByRole(
+        'checkbox',
+      ),
+    ).toBeEnabled();
+  });
+});
+
+describe('the built-in OpenShell profiles', () => {
+  // Every example the console carries is one it can read, or Import
+  // profiles would list one that cannot be picked.
+  it('are all readable', () => {
+    const { upstreamProfiles } = jest.requireActual(
+      '../provider/UpstreamProfilePicker',
+    ) as typeof import('../provider/UpstreamProfilePicker');
+    expect(
+      upstreamProfiles()
+        .filter((entry) => !entry.profile)
+        .map((entry) => entry.id),
+    ).toEqual([]);
   });
 });

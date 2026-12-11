@@ -31,7 +31,10 @@ import { useWorkspaceRole } from '../../api/rbac';
 import { useI18n } from '../../i18n';
 import { formatTimestamp } from '../../utils/formatters';
 import RefreshErrorAlert, { isRefreshError } from '../RefreshErrorAlert';
-import DraftChunkRow from './DraftChunkRow';
+import AddHostModal from '../policy/AddHostModal';
+import AllowTracker, { type AllowedChange } from './AllowTracker';
+import DraftChunkRow, { draftColumns } from './DraftChunkRow';
+import { proposalHeadline } from './proposalWords';
 import DraftHistorySection from './DraftHistorySection';
 import EditDraftModal from './EditDraftModal';
 import { useDraftActions } from './useDraftActions';
@@ -42,11 +45,16 @@ import type { ApproveAllResult, PolicyChunk } from '../../types';
 type SandboxDraftsTabProps = {
   workspace: string;
   sandboxName: string;
+  // For a list of many sandboxes: the proposals waiting and Approve all,
+  // without the filter, the summary, the clearing and the history, which are
+  // on the sandbox's own Proposals tab.
+  isCompact?: boolean;
 };
 
 const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
   workspace,
   sandboxName,
+  isCompact = false,
 }) => {
   const { t } = useI18n('sandboxes');
   const { isWorkspaceAdmin } = useWorkspaceRole(workspace);
@@ -68,6 +76,8 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
   const [rejectReason, setRejectReason] = useState('');
   const [includeFlagged, setIncludeFlagged] = useState(false);
   const [editingChunk, setEditingChunk] = useState<PolicyChunk | null>(null);
+  const [changingChunk, setChangingChunk] = useState<PolicyChunk | null>(null);
+  const [allowed, setAllowed] = useState<AllowedChange | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [bulkResult, setBulkResult] = useState<ApproveAllResult | null>(null);
 
@@ -90,7 +100,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
   if (inbox.isLoading) {
     return (
       <Bullseye>
-        <Spinner aria-label="Loading draft policy" />
+        <Spinner aria-label="Loading proposals" />
       </Bullseye>
     );
   }
@@ -106,16 +116,16 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
     if ((inbox.error as ApiError).status === 401) {
       return (
         <Alert variant="info" title="Sign-in required for policy proposals">
-          Draft policy decisions are attributed to a reviewer, so the gateway
-          requires an authenticated principal. Run the gateway with OIDC (and
-          sign in) to use this tab.
+          Decisions on proposals are attributed to a reviewer, so the gateway
+          needs a signed-in user. Run the gateway with OIDC and sign in to use
+          this tab.
         </Alert>
       );
     }
     return (
       <Alert
         variant="danger"
-        title="Failed to load draft policy"
+        title="Couldn't load the proposals"
         actionLinks={
           <Button variant="link" onClick={() => inbox.refetch()}>
             Retry
@@ -129,7 +139,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
 
   const chunks = drafts.data?.chunks ?? [];
   const approvals = pendingApprovals(inbox.data?.chunks ?? []);
-  const columns = isWorkspaceAdmin ? 7 : 6;
+  const pendingCount = approvals.length;
   // What the toggle says while it is shut, which is the one of the four the
   // gateway is being asked for.
   const statusLabel = t(
@@ -144,7 +154,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
   // there is to say, on its own line above the proposals.
   const analysedAt = (
     <Content component="small" data-testid="draft-version">
-      Draft version {inbox.data?.draftVersion ?? 0}
+      Proposals version {inbox.data?.draftVersion ?? 0}
       {inbox.data?.lastAnalyzedAtMs
         ? ` · last analyzed ${formatTimestamp(inbox.data.lastAnalyzedAtMs)}`
         : ''}
@@ -156,7 +166,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
       {(inboxRefreshFailed || filterRefreshFailed) && (
         <StackItem>
           <RefreshErrorAlert
-            title="The proposals could not be refreshed"
+            title="Couldn't refresh the proposals"
             error={refreshError.error}
             onRetry={() => refreshError.refetch()}
             data-testid="drafts-refresh-error"
@@ -168,23 +178,51 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
           <Alert
             variant="warning"
             isInline
-            title="Proposals cannot be approved while a gateway-global policy is in force"
+            title="Proposals can't be approved while a gateway-global policy is in force"
             data-testid="drafts-global-policy"
           >
-            This sandbox is given the gateway-global policy
+            This sandbox enforces the gateway-global policy
             {effective.data?.globalPolicyVersion
               ? ` (revision ${effective.data.globalPolicyVersion})`
               : ''}
-            , not its own, and the gateway refuses to approve a proposal, or to
-            reject one that was approved, until the global policy is deleted.
-            Proposals can still be read, edited and rejected.
+            , not its own. Until the global policy is deleted, you can&apos;t
+            approve a proposal or reject an approved one. You can still read,
+            edit and reject proposals.
           </Alert>
         </StackItem>
       )}
       {actions.mutationError && (
         <StackItem>
-          <Alert variant="danger" isInline title="Draft action failed">
+          <Alert
+            variant="danger"
+            isInline
+            title="Couldn't update the proposals"
+          >
             {(actions.mutationError as Error).message}
+          </Alert>
+        </StackItem>
+      )}
+      {allowed && (
+        <StackItem>
+          <AllowTracker
+            key={allowed.version}
+            workspace={workspace}
+            sandboxName={sandboxName}
+            change={allowed}
+            onClose={() => setAllowed(null)}
+          />
+        </StackItem>
+      )}
+      {!isWorkspaceAdmin && pendingCount > 0 && (
+        <StackItem>
+          <Alert
+            variant="info"
+            isInline
+            title="A workspace admin decides these"
+            data-testid="drafts-ask-admin"
+          >
+            Only a workspace admin of {workspace} can allow what this sandbox
+            was blocked from. Ask one to review this tab.
           </Alert>
         </StackItem>
       )}
@@ -202,7 +240,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
             {bulkResult.chunksApproved > 0 &&
               `The sandbox's policy is now revision ${bulkResult.policyVersion ?? '-'}. `}
             {bulkResult.chunksSkipped > 0 &&
-              'A proposal is skipped when it is security-flagged and those were not included, when it changed since it was shown here, or when it conflicts with one approved before it in the same batch. Skipped proposals stay pending.'}
+              "A proposal is skipped if it's security-flagged and those weren't included, if it changed since it was shown here, or if it conflicts with one approved earlier in the batch. Skipped proposals stay pending."}
           </Alert>
         </StackItem>
       )}
@@ -213,7 +251,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
           — it is the standing context the proposals are read in. A raised
           panel sets it off as its own block without colouring it as a
           condition, and the popover says whose words they are. */}
-      {inbox.data?.rollingSummary && (
+      {!isCompact && inbox.data?.rollingSummary && (
         // More than the stack's own gutter beneath it: what follows is the
         // proposals and the actions on them, and the summary is the context
         // they are read in rather than the first of them.
@@ -256,9 +294,11 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
         </StackItem>
       )}
       <StackItem>
-        <Toolbar aria-label="Draft actions">
+        <Toolbar aria-label="Proposal actions">
           <ToolbarContent>
-            <ToolbarItem>
+            <ToolbarItem
+              visibility={isCompact ? { default: 'hidden' } : undefined}
+            >
               <Dropdown
                 isOpen={isStatusOpen}
                 onOpenChange={setStatusOpen}
@@ -314,7 +354,9 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
                     </Button>
                   </ToolbarItem>
                 )}
-                <ToolbarItem>
+                <ToolbarItem
+                  visibility={isCompact ? { default: 'hidden' } : undefined}
+                >
                   <Button
                     variant="secondary"
                     onClick={() => actions.clear.mutate(undefined)}
@@ -327,7 +369,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
                     Clear all pending
                   </Button>
                 </ToolbarItem>
-                {!isGlobalPolicy && (
+                {!isGlobalPolicy && !isCompact && (
                   <ToolbarItem alignSelf="center">
                     <Checkbox
                       id="include-security-flagged"
@@ -342,11 +384,11 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
             )}
           </ToolbarContent>
         </Toolbar>
-        {!inbox.data?.rollingSummary && analysedAt}
+        {!isCompact && !inbox.data?.rollingSummary && analysedAt}
       </StackItem>
       {drafts.isError && !filterRefreshFailed && (
         <StackItem>
-          <Alert variant="danger" isInline title="Failed to load proposals">
+          <Alert variant="danger" isInline title="Couldn't load the proposals">
             {(drafts.error as Error).message}
           </Alert>
         </StackItem>
@@ -356,7 +398,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
           <Content component="p" data-testid="draft-empty">
             {statusFilter
               ? `No ${statusFilter} proposals.`
-              : 'No policy proposals. Proposals appear here when the sandbox observes denied network activity (or an in-sandbox agent submits one).'}
+              : "No proposals. When a binary in the sandbox is blocked from an endpoint its policy doesn't allow, a proposal shows up here to allow or reject."}
           </Content>
         </StackItem>
       ) : (
@@ -369,12 +411,12 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
             <Thead>
               <Tr>
                 <Th screenReaderText="Expand" />
-                <Th>Rule</Th>
+                <Th>Proposal</Th>
                 <Th>Status</Th>
-                <Th>Confidence</Th>
-                <Th>Denied</Th>
-                <Th>Proposed</Th>
-                {columns === 7 && <Th screenReaderText="Actions" />}
+                <Th>Last seen</Th>
+                {draftColumns(isWorkspaceAdmin) === 5 && (
+                  <Th screenReaderText="Actions" />
+                )}
               </Tr>
             </Thead>
             {chunks.map((chunk, rowIndex) => (
@@ -387,6 +429,18 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
                 isGlobalPolicy={isGlobalPolicy}
                 onToggle={() => toggleExpand(chunk.id)}
                 onEdit={setEditingChunk}
+                onChange={setChangingChunk}
+                onAllowed={(allowedChunk, result) => {
+                  const words = proposalHeadline(allowedChunk);
+                  setAllowed({
+                    version: result.version,
+                    what:
+                      words.program && words.target
+                        ? `${words.program} → ${words.target}`
+                        : allowedChunk.ruleName || allowedChunk.id,
+                    sinceMs: Date.now(),
+                  });
+                }}
                 actions={actions}
                 rejecting={rejecting}
                 rejectReason={rejectReason}
@@ -398,9 +452,31 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
         </StackItem>
       )}
 
-      <StackItem>
-        <DraftHistorySection workspace={workspace} sandboxName={sandboxName} />
-      </StackItem>
+      {!isCompact && (
+        <StackItem>
+          <DraftHistorySection
+            workspace={workspace}
+            sandboxName={sandboxName}
+          />
+        </StackItem>
+      )}
+
+      {changingChunk && (
+        <AddHostModal
+          key={changingChunk.id}
+          isOpen
+          title="Change proposed rule"
+          submitLabel="Save"
+          initialRule={changingChunk.proposedRule}
+          onClose={() => setChangingChunk(null)}
+          onAdd={(_name, rule) =>
+            actions.edit.mutate({
+              chunkId: changingChunk.id,
+              proposedRule: rule,
+            })
+          }
+        />
+      )}
 
       <EditDraftModal
         chunk={editingChunk}
