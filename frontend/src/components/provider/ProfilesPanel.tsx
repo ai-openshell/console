@@ -397,8 +397,8 @@ const ProfilesPanel: React.FC<ProfilesPanelProps> = ({ scope, canManage }) => {
           <EmptyStateBody>
             A provider profile is what a provider is created from: its
             credentials, its endpoints and the binaries that can use them.
-            Import OpenShell&apos;s examples or your own files, or create a profile
-            here.
+            Import OpenShell&apos;s examples or your own files, or create a
+            profile here.
           </EmptyStateBody>
           {canManage && (
             <EmptyStateFooter>
