@@ -1,61 +1,75 @@
-import { useState } from 'react';
 import {
   Alert,
-  Badge,
   Bullseye,
   Button,
-  DescriptionList,
-  DescriptionListDescription,
-  DescriptionListGroup,
-  DescriptionListTerm,
+  Content,
   Flex,
   FlexItem,
+  Label,
   PageSection,
   Spinner,
-  Tab,
-  TabTitleText,
-  Tabs,
   Title,
 } from '@patternfly/react-core';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 
-import { useFeatureFlags } from '../api/auth';
-import { useProviders } from '../api/providers';
-import { useTemplates } from '../api/templates';
-import {
-  useMembers,
-  useWorkspace,
-  useWorkspaceServices,
-} from '../api/workspaces';
-import LabelsList from '../components/LabelsList';
+import type { ApiError } from '../api/client';
+import { useWorkspace } from '../api/workspaces';
 import PhaseLabel from '../components/PhaseLabel';
 import ProfilesTab from '../components/provider/ProfilesTab';
 import RefreshErrorAlert, {
   isRefreshError,
 } from '../components/RefreshErrorAlert';
-import ServiceEndpointsTable from '../components/ServiceEndpointsTable';
 import TemplatesTab from '../components/TemplatesTab';
 import { useSlots } from '../slots';
-import { formatTimestamp } from '../utils/formatters';
 import MemberListPage from './MemberListPage';
 import ProviderListPage from './ProviderListPage';
 import SandboxListPage from './SandboxListPage';
 import type { CredentialInputSlot } from '../types';
 
+// The things of a workspace, each a page of its own under the workspace
+// that the navigation is in.
+export type WorkspaceSection =
+  'sandboxes' | 'providers' | 'profiles' | 'templates' | 'members';
+
+const SECTIONS: Record<WorkspaceSection, { title: string; intro: string }> = {
+  sandboxes: {
+    title: 'Sandboxes',
+    intro:
+      "Secure environments for agents and tools. Each reaches only what it's allowed to.",
+  },
+  providers: {
+    title: 'Providers',
+    intro: 'The credentials sandboxes use to reach models and services.',
+  },
+  profiles: {
+    title: 'Provider profiles',
+    intro:
+      "What a provider is made from: the keys its credential holds, the hosts it may reach and the programs allowed to use it. This workspace's own, and the platform's.",
+  },
+  templates: {
+    title: 'Templates',
+    intro:
+      'Reusable sandbox setups: an image, a command, an environment and resources.',
+  },
+  members: {
+    title: 'Members',
+    intro: 'Who can use this workspace, and in which role.',
+  },
+};
+
 type WorkspaceDetailPageProps = {
   workspace: string;
+  // Which of the workspace's things the page shows.
+  section?: WorkspaceSection;
   onSelectSandbox?: (name: string) => void;
   onViewSandbox?: (name: string, tab?: string) => void;
   onSelectProvider?: (name: string) => void;
   renderCredentialInput?: CredentialInputSlot;
 };
 
-const TabPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="pf-v6-u-pt-lg">{children}</div>
-);
-
 const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
   workspace,
+  section = 'sandboxes',
   onSelectSandbox,
   onViewSandbox,
   onSelectProvider,
@@ -65,24 +79,20 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
   const resolvedCredentialInput =
     renderCredentialInput ?? slots.credentialInput;
   const workspaceQuery = useWorkspace(workspace);
-  const templateCount = useTemplates(workspace);
-  const providerCount = useProviders(workspace);
-  const memberCount = useMembers(workspace);
-  const features = useFeatureFlags();
-  const services = useWorkspaceServices(workspace, {
-    enabled: features.services,
-  });
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<string | number>('sandboxes');
+  // Profiles were once a tab of Providers (?tab=profiles); a link to that
+  // still opens them.
+  const [searchParams] = useSearchParams();
+  const legacyProfilesTab =
+    section === 'providers' && searchParams.get('tab') === 'profiles';
 
-  // A service endpoint is exposed and deleted on its sandbox's Services tab.
-  const viewSandboxServices = (name: string) => {
-    if (onViewSandbox) {
-      onViewSandbox(name, 'services');
-    } else {
-      navigate(`/workspaces/${workspace}/sandboxes/${name}?tab=services`);
-    }
-  };
+  if (legacyProfilesTab) {
+    return (
+      <Navigate
+        to={`/workspaces/${encodeURIComponent(workspace)}/profiles`}
+        replace
+      />
+    );
+  }
 
   if (workspaceQuery.isLoading) {
     return (
@@ -99,6 +109,32 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
   // in this component, and a refresh that did not get through must not throw
   // them away. It is reported above the details instead.
   const refreshFailed = isRefreshError(workspaceQuery);
+  // The gateway refuses a workspace to someone who is not its member, with
+  // an instruction for the CLI. Retrying cannot help; a platform admin can.
+  const notMember =
+    workspaceQuery.isError &&
+    !refreshFailed &&
+    (workspaceQuery.error as ApiError | null)?.status === 403;
+  if (notMember) {
+    return (
+      <PageSection>
+        <Alert
+          variant="warning"
+          title={`You're not a member of ${workspace}`}
+          data-testid="workspace-not-member"
+        >
+          <Content component="p">
+            Ask a platform admin to add you under Members in this workspace.
+            Send them your subject ID: copy it from the user menu (Copy my
+            subject ID).
+          </Content>
+          <Content component="small">
+            The gateway said: {(workspaceQuery.error as Error).message}
+          </Content>
+        </Alert>
+      </PageSection>
+    );
+  }
   if (workspaceQuery.isError && !refreshFailed) {
     return (
       <PageSection>
@@ -117,6 +153,9 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
     );
   }
 
+  const { title, intro } = SECTIONS[section];
+  const details = workspaceQuery.data;
+
   return (
     <>
       <PageSection>
@@ -134,153 +173,41 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
           gap={{ default: 'gapMd' }}
         >
           <FlexItem>
-            <Title headingLevel="h1">{workspace}</Title>
+            <Title headingLevel="h1" data-testid="workspace-section-title">
+              {title}
+            </Title>
           </FlexItem>
-          {workspaceQuery.data && (
+          <FlexItem>
+            <Label isCompact variant="outline" data-testid="workspace-name">
+              {workspace}
+            </Label>
+          </FlexItem>
+          {details && details.phase !== 'ACTIVE' && (
             <FlexItem>
-              <PhaseLabel phase={workspaceQuery.data.phase} />
+              <PhaseLabel phase={details.phase} />
             </FlexItem>
           )}
         </Flex>
-        {workspaceQuery.data && (
-          <DescriptionList
-            isHorizontal
-            isCompact
-            className="pf-v6-u-mt-md"
-            data-testid="workspace-details"
-          >
-            <DescriptionListGroup>
-              <DescriptionListTerm>ID</DescriptionListTerm>
-              <DescriptionListDescription>
-                {workspaceQuery.data.metadata.id || '-'}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Resource version</DescriptionListTerm>
-              <DescriptionListDescription>
-                {workspaceQuery.data.metadata.resourceVersion}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Created</DescriptionListTerm>
-              <DescriptionListDescription>
-                {formatTimestamp(workspaceQuery.data.metadata.createdAtMs)}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Labels</DescriptionListTerm>
-              <DescriptionListDescription>
-                <LabelsList labels={workspaceQuery.data.metadata.labels} />
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-          </DescriptionList>
-        )}
+        <Content component="p">{intro}</Content>
       </PageSection>
       <PageSection>
-        <Tabs
-          activeKey={activeTab}
-          onSelect={(_event, key) => setActiveTab(key)}
-          aria-label="Workspace resources"
-        >
-          <Tab
-            eventKey="sandboxes"
-            title={<TabTitleText>Sandboxes</TabTitleText>}
-            data-testid="tab-sandboxes"
-          >
-            <TabPanel>
-              <SandboxListPage
-                workspace={workspace}
-                onSelect={onSelectSandbox}
-                onViewSandbox={onViewSandbox}
-              />
-            </TabPanel>
-          </Tab>
-          <Tab
-            eventKey="templates"
-            title={
-              <TabTitleText>
-                Templates{' '}
-                {templateCount.data && (
-                  <Badge isRead>{templateCount.data.length}</Badge>
-                )}
-              </TabTitleText>
-            }
-            data-testid="tab-templates"
-          >
-            <TabPanel>
-              <TemplatesTab workspace={workspace} />
-            </TabPanel>
-          </Tab>
-          <Tab
-            eventKey="providers"
-            title={
-              <TabTitleText>
-                Providers{' '}
-                {providerCount.data && (
-                  <Badge isRead>{providerCount.data.length}</Badge>
-                )}
-              </TabTitleText>
-            }
-            data-testid="tab-providers"
-          >
-            <TabPanel>
-              <ProviderListPage
-                workspace={workspace}
-                onSelect={onSelectProvider}
-                renderCredentialInput={resolvedCredentialInput}
-              />
-            </TabPanel>
-          </Tab>
-          <Tab
-            eventKey="members"
-            title={
-              <TabTitleText>
-                Members{' '}
-                {memberCount.data && (
-                  <Badge isRead>{memberCount.data.length}</Badge>
-                )}
-              </TabTitleText>
-            }
-            data-testid="tab-members"
-          >
-            <TabPanel>
-              <MemberListPage workspace={workspace} />
-            </TabPanel>
-          </Tab>
-          {features.services && (
-            <Tab
-              eventKey="services"
-              title={
-                <TabTitleText>
-                  Services{' '}
-                  {services.data && (
-                    <Badge isRead>{services.data.length}</Badge>
-                  )}
-                </TabTitleText>
-              }
-              data-testid="tab-services"
-            >
-              <TabPanel>
-                <ServiceEndpointsTable
-                  query={services}
-                  workspace={workspace}
-                  onSelectSandbox={(_workspace, name) =>
-                    viewSandboxServices(name)
-                  }
-                />
-              </TabPanel>
-            </Tab>
-          )}
-          <Tab
-            eventKey="profiles"
-            title={<TabTitleText>Profiles</TabTitleText>}
-            data-testid="tab-profiles"
-          >
-            <TabPanel>
-              <ProfilesTab workspace={workspace} />
-            </TabPanel>
-          </Tab>
-        </Tabs>
+        {section === 'sandboxes' && (
+          <SandboxListPage
+            workspace={workspace}
+            onSelect={onSelectSandbox}
+            onViewSandbox={onViewSandbox}
+          />
+        )}
+        {section === 'providers' && (
+          <ProviderListPage
+            workspace={workspace}
+            onSelect={onSelectProvider}
+            renderCredentialInput={resolvedCredentialInput}
+          />
+        )}
+        {section === 'profiles' && <ProfilesTab workspace={workspace} />}
+        {section === 'templates' && <TemplatesTab workspace={workspace} />}
+        {section === 'members' && <MemberListPage workspace={workspace} />}
       </PageSection>
     </>
   );

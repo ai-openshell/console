@@ -64,6 +64,16 @@ spec:
             {{- end }}
             - name: LOGOUT_URL
               value: {{ .Values.dashboard.logoutURL | quote }}
+            {{- with .Values.dashboard.defaultSandboxImage }}
+            {{- if .image }}
+            - name: DEFAULT_SANDBOX_IMAGE
+              value: {{ .image | quote }}
+            {{- if .description }}
+            - name: DEFAULT_SANDBOX_IMAGE_DESCRIPTION
+              value: {{ .description | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             - name: OPENSHELL_GATEWAY_URL
               value: {{ include "console.gatewayURL" . | quote }}
             {{- if .Values.gateway.caSecretName }}

@@ -24,7 +24,7 @@ import { useApplyApprovalMode } from '../api/sandboxSettings';
 import { useCreateSandboxFromTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
 import { useI18n } from '../i18n';
-import { POLICY_REQUIRED, parseLabels } from '../hooks/useCreateSandboxForm';
+import { parseLabels } from '../hooks/useCreateSandboxForm';
 import { usePolicyText } from '../hooks/usePolicyText';
 import { useSandboxLaunchOptions } from '../hooks/useSandboxLaunchOptions';
 import KeyValueEditor from './KeyValueEditor';
@@ -33,6 +33,9 @@ import PolicyTextField from './policy/PolicyTextField';
 import ApprovalModeFailureAlert from './sandbox/ApprovalModeFailureAlert';
 import SandboxLaunchFields from './sandbox/SandboxLaunchFields';
 import { rowsToRecord, type KeyValueRow } from '../utils/sandboxOptions';
+
+const POLICY_REQUIRED =
+  'A policy is required. Choose a preset, paste a policy, or load one from a file.';
 
 type CreateSandboxFromTemplateModalProps = {
   workspace: string;
