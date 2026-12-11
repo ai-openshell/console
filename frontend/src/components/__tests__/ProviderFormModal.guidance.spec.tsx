@@ -140,7 +140,7 @@ describe('Add provider without a provider type to choose', () => {
     // A workspace admin is sent to where they can import one.
     expect(
       screen.getByTestId('create-provider-workspace-profiles-link'),
-    ).toHaveAttribute('href', '/workspaces/team-a?tab=profiles');
+    ).toHaveAttribute('href', '/workspaces/team-a/profiles');
     expect(
       screen.queryByTestId('create-provider-platform-profiles-link'),
     ).not.toBeInTheDocument();

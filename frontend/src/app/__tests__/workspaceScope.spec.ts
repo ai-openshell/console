@@ -76,7 +76,7 @@ describe('the old one-page workspace view', () => {
   it.each([
     [null, 'sandboxes', ''],
     ['providers', 'providers', ''],
-    ['profiles', 'providers', '?tab=profiles'],
+    ['profiles', 'profiles', ''],
     ['members', 'members', ''],
     ['nonsense', 'sandboxes', ''],
   ])('leads ?tab=%s to its page', (tab, section, search) => {

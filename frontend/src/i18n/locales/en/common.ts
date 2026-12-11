@@ -1,25 +1,26 @@
 export default {
   nav: {
     gateway: 'Gateway',
-    workspaces: 'Workspaces',
-    // Providers, templates and services across every workspace — resources,
-    // not workspaces, which is the question "what is the difference between
-    // Workspaces and All workspaces?" that the old label invited. Sandboxes
-    // are their own entry.
-    allWorkspaces: 'Resources',
+    // The link above the switcher, to the list of workspaces.
+    allWorkspaces: 'All workspaces',
+    // The heading over the platform admin's pages.
+    platform: 'Platform',
     proposals: 'Proposals',
     sandboxes: 'Sandboxes',
     providerProfiles: 'Provider profiles',
     globalPolicy: 'Global policy',
     settings: 'Settings',
     providers: 'Providers',
+    profiles: 'Provider profiles',
     templates: 'Templates',
     services: 'Services',
     members: 'Members',
     // The switcher above the workspace's entries.
     workspace: 'Workspace',
-    allWorkspacesScope: 'All workspaces',
-    allWorkspacesScopeDetail: 'Every workspace on the gateway',
+    // The switcher's entry that shows every workspace's things together. Not
+    // "All workspaces", which is the list of workspaces above it.
+    allWorkspacesScope: 'Every workspace',
+    allWorkspacesScopeDetail: 'Sandboxes, providers and more from all of them',
     noWorkspace: 'No workspace',
     primary: 'Primary navigation',
     global: 'Global navigation',
@@ -117,7 +118,7 @@ export default {
   },
   // The platform's provider profiles page.
   providerProfiles: {
-    title: 'Provider profiles',
+    title: 'Platform provider profiles',
     description:
       "Platform provider profiles, for connecting sandboxes to external services such as LLM inference backends, code repositories or enterprise APIs. Every workspace can create providers from them and attach those to its sandboxes. A workspace's own profile with the same ID takes precedence there.",
   },

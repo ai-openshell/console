@@ -21,8 +21,8 @@ import {
   MastheadToggle,
   MenuToggle,
   Nav,
+  NavGroup,
   NavItem,
-  NavItemSeparator,
   NavList,
   Page,
   PageSection,
@@ -37,6 +37,7 @@ import {
   ToolbarItem,
 } from '@patternfly/react-core';
 import {
+  AngleLeftIcon,
   BarsIcon,
   MoonIcon,
   QuestionCircleIcon,
@@ -92,6 +93,7 @@ const SECTION_ENTRIES: {
   labelKey:
     | 'nav.sandboxes'
     | 'nav.providers'
+    | 'nav.profiles'
     | 'nav.proposals'
     | 'nav.templates'
     | 'nav.services'
@@ -100,6 +102,7 @@ const SECTION_ENTRIES: {
 }[] = [
   { section: 'sandboxes', labelKey: 'nav.sandboxes' },
   { section: 'providers', labelKey: 'nav.providers' },
+  { section: 'profiles', labelKey: 'nav.profiles' },
   {
     section: 'proposals',
     labelKey: 'nav.proposals',
@@ -116,14 +119,12 @@ const PLATFORM_ENTRIES: {
   path: string;
   labelKey:
     | 'nav.gateway'
-    | 'nav.workspaces'
     | 'nav.providerProfiles'
     | 'nav.globalPolicy'
     | 'nav.settings';
   featureKey?: keyof import('../types').FeatureFlags;
 }[] = [
   { path: '/gateway', labelKey: 'nav.gateway' },
-  { path: '/workspaces', labelKey: 'nav.workspaces' },
   { path: '/provider-profiles', labelKey: 'nav.providerProfiles' },
   {
     path: '/global-policy',
@@ -392,8 +393,12 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
     ? SECTION_ENTRIES.filter(
         (entry) =>
           (!entry.featureKey || features[entry.featureKey]) &&
-          // Members are of one workspace.
-          !(scope === 'all' && entry.section === 'members'),
+          // Members and profiles are of one workspace: there is no list of
+          // either across workspaces.
+          !(
+            scope === 'all' &&
+            (entry.section === 'members' || entry.section === 'profiles')
+          ),
       ).map((entry) => ({
         id: `section-${entry.section}`,
         label: t(entry.labelKey),
@@ -417,16 +422,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
         id: `platform-${entry.path}`,
         label: t(entry.labelKey),
         to: entry.path,
-        // The Workspaces list is /workspaces alone: a workspace's own pages
-        // are under it, and are not it.
-        isActive:
-          entry.path === '/workspaces'
-            ? location.pathname === '/workspaces'
-            : location.pathname.startsWith(entry.path),
-        badge:
-          entry.path === '/workspaces'
-            ? { count: workspaceCount, testId: 'workspaces-badge' }
-            : undefined,
+        isActive: location.pathname.startsWith(entry.path),
       }))
     : [];
 
@@ -467,6 +463,32 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
 
   const switcher = (workspaceNames.length > 0 || isPlatformAdmin) && (
     <PageSidebarBody isFilled={false}>
+      {/* The list of workspaces is above the one that is open, as the way
+          back out of it. */}
+      {isPlatformAdmin && (
+        <Button
+          variant="link"
+          isInline
+          icon={<AngleLeftIcon />}
+          component={(props) => <Link {...props} to="/workspaces" />}
+          className="pf-v6-u-mb-sm"
+          data-testid="nav-all-workspaces"
+          aria-current={
+            location.pathname === '/workspaces' ? 'page' : undefined
+          }
+        >
+          {t('nav.allWorkspaces')}
+          {workspaceCount > 0 && (
+            <Badge
+              isRead
+              className="pf-v6-u-ml-sm"
+              data-testid="workspaces-badge"
+            >
+              {workspaceCount}
+            </Badge>
+          )}
+        </Button>
+      )}
       <Content
         component="small"
         id="workspace-switcher-label"
@@ -528,15 +550,17 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
       {switcher}
       <PageSidebarBody>
         <Nav aria-label={t('nav.primary')}>
-          <NavList>
-            {sectionEntries.map(navItem)}
-            {/* A rule between the workspace's things and the platform's, so
-                that the second set reads as starting there. */}
-            {sectionEntries.length > 0 && platformEntries.length > 0 && (
-              <NavItemSeparator data-testid="nav-section-rule" />
-            )}
-            {platformEntries.map(navItem)}
-          </NavList>
+          <NavList>{sectionEntries.map(navItem)}</NavList>
+          {/* The platform's pages under their own heading, so that its
+              Provider profiles read as the platform's, not the workspace's. */}
+          {platformEntries.length > 0 && (
+            <NavGroup
+              title={t('nav.platform')}
+              data-testid="nav-platform-group"
+            >
+              {platformEntries.map(navItem)}
+            </NavGroup>
+          )}
         </Nav>
       </PageSidebarBody>
     </PageSidebar>

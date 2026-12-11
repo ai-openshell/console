@@ -61,7 +61,8 @@ type ProviderFormModalProps = {
   workspace: string;
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: () => void;
+  // Called with the provider's name once it is saved.
+  onSuccess?: (name: string) => void;
   renderCredentialInput?: CredentialInputSlot;
   // The credential keys a refresh the gateway performs manages on the
   // provider being edited (see refreshManagedKeys). The gateway refuses a
@@ -296,7 +297,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
         {
           onSuccess: () => {
             addSuccess('Provider updated');
-            onSuccess?.();
+            onSuccess?.(existingProvider.metadata.name);
             close();
           },
         },
@@ -317,7 +318,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
         {
           onSuccess: () => {
             addSuccess('Provider created');
-            onSuccess?.();
+            onSuccess?.(name);
             close();
           },
         },
@@ -411,7 +412,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                     )}
                     {isWorkspaceAdmin && (
                       <Link
-                        to={`/workspaces/${workspace}?tab=profiles`}
+                        to={`/workspaces/${workspace}/profiles`}
                         onClick={close}
                         className="pf-v6-u-ml-md"
                         data-testid="create-provider-workspace-profiles-link"

@@ -129,20 +129,44 @@ export default {
     runs: 'Starts',
     credential: {
       label: 'Credential',
-      // {{name}} is a provider's name.
-      existing: 'Use {{name}}',
-      existingHelp: 'A provider in this workspace already holds it.',
-      add: 'Add a credential',
+      recommended: 'recommended',
+      // {{agent}} is an agent's display name.
+      forAgent: 'For {{agent}}',
+      // {{program}} is the agent's program, such as opencode.
+      lists: 'Profiles that let {{program}} through',
+      others: 'Other providers',
+      inWorkspace: 'Providers in {{workspace}}',
+      // {{profile}} is a provider profile's display name.
+      ofProfile: '{{profile}} profile',
+      newFor: 'New {{profile}} credential',
+      newHelp: 'Paste a key; it is saved as a provider in this workspace.',
+      // {{profile}} is a provider profile id.
+      newImportsHelp:
+        "Paste a key. Imports OpenShell's {{profile}} profile first: this workspace doesn't have it yet.",
+      newProvider: 'New provider…',
+      newProviderHelp:
+        'Opens Add provider, with every profile and a custom endpoint.',
       none: 'None for now',
+      existingHelp:
+        'The sandbox gets a placeholder; the gateway swaps in the real value on outgoing requests.',
+      // {{profile}} is a profile's display name, {{agent}} an agent's.
+      otherHelp:
+        "This provider isn't a {{profile}} credential, so {{agent}} may not use it.",
       // {{hosts}} is the endpoints the provider would allow.
       noneHelp:
         "The agent can't reach {{hosts}} until you attach a provider. You can sign in from inside the agent if it supports that.",
-      saved:
-        'Saved as a provider in this workspace. The sandbox never sees the value: it gets a placeholder, and the gateway swaps in the real one on outgoing requests.',
+      noneAnyHelp:
+        'The sandbox starts with no provider. Attach one later from its Providers tab.',
+      // {{provider}} is the new provider's name, {{profile}} its profile id.
+      saved: 'Saved as the provider {{provider}}, of the {{profile}} profile.',
+      imports:
+        "This workspace doesn't have that profile yet, so OpenShell's example is imported with it.",
+      whyProfile:
+        "{{agent}}'s template names the {{profile}} provider profile (its console.openshell.ai/profiles annotation). A credential is a provider of that profile: the profile says which keys it holds and which hosts the agent may reach with them.",
+      whyAny:
+        "{{agent}} works with any model provider, so its template names no profile. The providers recommended are those whose profile lists the agent's program as a binary: a profile that doesn't is blocked when the agent uses it.",
       noProfile:
-        "This agent works with any model provider. Attach the ones it should use; each provider's profile must list the agent's binary as it's installed in the image.",
-      noProviders: 'No providers in this workspace yet.',
-      addCustom: 'Add a custom endpoint',
+        "Its profile must list the agent's binary as it's installed in the image, or the agent's requests are blocked.",
     },
     name: 'Name',
     nameHelp: 'Optional. Leave it empty to get a generated name.',

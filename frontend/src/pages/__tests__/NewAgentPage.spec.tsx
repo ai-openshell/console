@@ -1,5 +1,11 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import NewAgentPage from '../NewAgentPage';
@@ -50,6 +56,13 @@ const renderPage = () =>
       <NewAgentPage workspace="team-a" onCreated={onCreated} />
     </MemoryRouter>,
   );
+
+const chooseCredential = (testId: string) => {
+  fireEvent.click(screen.getByTestId('new-agent-credential-toggle'));
+  fireEvent.click(
+    within(screen.getByTestId(testId)).getByRole('option', { hidden: true }),
+  );
+};
 
 const pick = (agent: string) =>
   fireEvent.click(screen.getByTestId(`agent-${agent}-input`));
@@ -176,9 +189,9 @@ describe('NewAgentPage', () => {
       } as Provider,
     ];
     renderPage();
-    expect(
-      screen.getByTestId('new-agent-existing-anthropic-team'),
-    ).toBeChecked();
+    expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
+      'anthropic-team · recommended',
+    );
     fireEvent.click(screen.getByTestId('new-agent-submit'));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
@@ -190,11 +203,91 @@ describe('NewAgentPage', () => {
     ]);
   });
 
+  it("imports an agent's profile to hold a new credential, for a template too", async () => {
+    // A template made from the starter in Create template: the workspace has
+    // the template but not its profile.
+    mockTemplates = [
+      {
+        ...hermes,
+        metadata: {
+          ...hermes.metadata,
+          name: 'claude-code',
+          annotations: {
+            'console.openshell.ai/command': '["claude"]',
+            'console.openshell.ai/profiles': 'claude-code',
+          },
+        },
+      },
+    ];
+    renderPage();
+    expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
+      'New Claude Code credential',
+    );
+    type('new-agent-credential-api_key', 'test-key');
+    fireEvent.click(screen.getByTestId('new-agent-submit'));
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(mockImport).toHaveBeenCalled();
+    expect(mockCreateTemplate).not.toHaveBeenCalled();
+    expect(mockCreateProvider.mock.calls[0][1]).toMatchObject({
+      type: 'claude-code',
+      profileWorkspace: 'team-a',
+    });
+  });
+
+  it("recommends the providers whose profile lets the agent's program through", () => {
+    const profileOf = (id: string, binaries: string[]) =>
+      ({
+        id,
+        displayName: id,
+        category: 'INFERENCE',
+        credentials: [],
+        binaries: binaries.map((path) => ({ path })),
+        inferenceCapable: true,
+        scope: 'workspace',
+        resourceVersion: 1,
+      }) as ProviderProfile;
+    mockProfiles = [
+      profileOf('claude-code', ['/usr/bin/claude']),
+      profileOf('models', [
+        '/usr/bin/opencode',
+        '/usr/lib/node_modules/opencode-ai/**',
+      ]),
+    ];
+    mockProviders = [
+      { metadata: { name: 'anthropic' }, type: 'claude-code' } as Provider,
+      { metadata: { name: 'local-llm' }, type: 'models' } as Provider,
+    ];
+    renderPage();
+    pick('opencode');
+    expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
+      'local-llm · recommended',
+    );
+    chooseCredential('new-agent-existing-anthropic');
+    expect(screen.getByTestId('new-agent-credential-help')).toHaveTextContent(
+      'blocked',
+    );
+  });
+
+  it('tells two agents with one name apart by their templates', () => {
+    mockTemplates = [
+      hermes,
+      { ...hermes, metadata: { ...hermes.metadata, name: 'hermes-team' } },
+    ];
+    renderPage();
+    expect(screen.getByTestId('agent-hermes-template')).toHaveTextContent(
+      'hermes',
+    );
+    expect(screen.getByTestId('agent-hermes-team-template')).toHaveTextContent(
+      'hermes-team',
+    );
+  });
+
   it('waits for a required credential before it creates', () => {
     renderPage();
     pick('codex');
     expect(screen.getByTestId('new-agent-submit')).toBeDisabled();
-    fireEvent.click(screen.getByTestId('new-agent-no-credential'));
+    chooseCredential('new-agent-no-credential');
     expect(screen.getByTestId('new-agent-submit')).toBeEnabled();
   });
 
@@ -204,6 +297,7 @@ describe('NewAgentPage', () => {
     pick('claude-code');
     expect(screen.getByTestId('new-agent-admin-only')).toBeInTheDocument();
     expect(screen.getByTestId('new-agent-submit')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('new-agent-credential-toggle'));
     expect(
       screen.queryByTestId('new-agent-add-credential'),
     ).not.toBeInTheDocument();

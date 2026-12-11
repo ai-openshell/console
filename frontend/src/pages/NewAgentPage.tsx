@@ -27,13 +27,11 @@ import {
   PageSection,
   ProgressStep,
   ProgressStepper,
-  Radio,
   Spinner,
   TextInput,
   Title,
 } from '@patternfly/react-core';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 
 import {
   AGENT_ANNOTATIONS,
@@ -71,7 +69,10 @@ import {
   useTemplates,
 } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
-import ProviderSelect from '../components/sandbox/ProviderSelect';
+import AgentCredentialField, {
+  recommendedProviders,
+  type CredentialMode,
+} from '../components/AgentCredentialField';
 import { shortImage } from '../components/sandbox/StartFromField';
 import { useI18n } from '../i18n';
 import type {
@@ -139,7 +140,9 @@ const AgentTile: React.FC<{
   choice: Choice;
   isSelected: boolean;
   onSelect: () => void;
-}> = ({ choice, isSelected, onSelect }) => {
+  // Shown when another agent has the same display name.
+  showTemplateName?: boolean;
+}> = ({ choice, isSelected, onSelect, showTemplateName }) => {
   const { t } = useI18n('sandboxes');
   const id = `agent-${choice.agent.templateName}`;
   return (
@@ -170,21 +173,25 @@ const AgentTile: React.FC<{
           )}
         </CardTitle>
       </CardHeader>
-      {choice.agent.description && (
+      {(choice.agent.description || showTemplateName) && (
         <CardBody>
-          <Content component="small">{choice.agent.description}</Content>
+          {showTemplateName && (
+            <Content
+              component="small"
+              className="pf-v6-u-display-block pf-v6-u-font-family-monospace"
+              data-testid={`${id}-template`}
+            >
+              {choice.agent.templateName}
+            </Content>
+          )}
+          {choice.agent.description && (
+            <Content component="small">{choice.agent.description}</Content>
+          )}
         </CardBody>
       )}
     </Card>
   );
 };
-
-type CredentialMode =
-  | { kind: 'existing'; name: string }
-  | { kind: 'new' }
-  | {
-      kind: 'none';
-    };
 
 const NewAgentPage: React.FC<NewAgentPageProps> = ({
   workspace,
@@ -221,19 +228,24 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
   const { profile, toImport } = useAgentProfile(workspace, agent);
 
   const providerList = providers.data ?? [];
-  const forProfile = profile
-    ? providerList.filter((provider) => provider.type === profile.id)
-    : [];
+  const profiles = useProviderProfiles(workspace);
+  const suited = recommendedProviders(
+    providerList,
+    profile,
+    profiles.data ?? [],
+    agent?.command[0],
+  );
   const [mode, setMode] = useState<CredentialMode | null>(null);
+  // A provider that suits the agent is chosen for it; else a new credential
+  // where the person can make one and the agent's profile says what it is.
   const credentialMode: CredentialMode =
     mode ??
-    (forProfile[0]
-      ? { kind: 'existing', name: forProfile[0].metadata.name }
-      : isWorkspaceAdmin
+    (suited[0]
+      ? { kind: 'existing', name: suited[0].metadata.name }
+      : profile && isWorkspaceAdmin
         ? { kind: 'new' }
         : { kind: 'none' });
   const [values, setValues] = useState<Record<string, string>>({});
-  const [attached, setAttached] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -246,7 +258,6 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
     setSelectedName(templateName);
     setMode(null);
     setValues({});
-    setAttached([]);
   };
 
   const credentials = profile?.credentials ?? [];
@@ -277,7 +288,12 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
     return {
       workspace,
       agent,
-      profile: starter && toImport ? toImport : undefined,
+      // A starter brings its profile; any agent imports it to hold a new
+      // credential when the workspace does not have it yet.
+      profile:
+        toImport && (starter || credentialMode.kind === 'new')
+          ? toImport
+          : undefined,
       template: starter ? templateForStarter(starter) : undefined,
       provider:
         profile && credentialMode.kind === 'new'
@@ -291,11 +307,8 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
               credentials: typed,
             }
           : undefined,
-      existingProviders: profile
-        ? credentialMode.kind === 'existing'
-          ? [credentialMode.name]
-          : []
-        : attached,
+      existingProviders:
+        credentialMode.kind === 'existing' ? [credentialMode.name] : [],
       sandboxName: name || undefined,
     };
   };
@@ -442,7 +455,6 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
   }
 
   const draft = buildPlan();
-  const hosts = (profile?.endpoints ?? []).join(', ');
   const attachedNames = draft
     ? [
         ...(draft.provider ? [draft.provider.name] : []),
@@ -514,6 +526,11 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
               choice={c}
               isSelected={c.agent.templateName === agent?.templateName}
               onSelect={() => select(c.agent.templateName)}
+              showTemplateName={
+                choices.filter(
+                  (other) => other.agent.displayName === c.agent.displayName,
+                ).length > 1
+              }
             />
           ))}
         </Gallery>
@@ -578,130 +595,22 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
               />
             )}
 
-            {profile ? (
-              <FormGroup
-                label={t('newAgent.credential.label')}
-                role="radiogroup"
-                fieldId="new-agent-credential"
-                isStack
-              >
-                {forProfile.map((provider) => (
-                  <Radio
-                    key={provider.metadata.name}
-                    id={`new-agent-existing-${provider.metadata.name}`}
-                    name="new-agent-credential"
-                    data-testid={`new-agent-existing-${provider.metadata.name}`}
-                    label={t('newAgent.credential.existing', {
-                      name: provider.metadata.name,
-                    })}
-                    description={t('newAgent.credential.existingHelp')}
-                    isChecked={
-                      credentialMode.kind === 'existing' &&
-                      credentialMode.name === provider.metadata.name
-                    }
-                    onChange={() =>
-                      setMode({
-                        kind: 'existing',
-                        name: provider.metadata.name,
-                      })
-                    }
-                  />
-                ))}
-                {isWorkspaceAdmin && (
-                  <Radio
-                    id="new-agent-add-credential"
-                    name="new-agent-credential"
-                    data-testid="new-agent-add-credential"
-                    label={t('newAgent.credential.add')}
-                    isChecked={credentialMode.kind === 'new'}
-                    onChange={() => setMode({ kind: 'new' })}
-                  />
-                )}
-                {credentialMode.kind === 'new' && (
-                  <div className="pf-v6-u-ml-lg">
-                    {credentials.map((credential) => {
-                      const key = credentialStorageKey(credential);
-                      return (
-                        <FormGroup
-                          key={credential.name}
-                          label={credential.description || credential.name}
-                          isRequired={credential.required}
-                          fieldId={`new-agent-credential-${credential.name}`}
-                          className="pf-v6-u-mb-sm"
-                        >
-                          <TextInput
-                            id={`new-agent-credential-${credential.name}`}
-                            data-testid={`new-agent-credential-${credential.name}`}
-                            type="password"
-                            autoComplete="off"
-                            value={values[key] ?? ''}
-                            onChange={(_event, value) =>
-                              setValues({ ...values, [key]: value })
-                            }
-                          />
-                        </FormGroup>
-                      );
-                    })}
-                    <HelperText>
-                      <HelperTextItem>
-                        {starterFor(agent.starterId)?.credentialHint
-                          ? `${starterFor(agent.starterId)?.credentialHint} `
-                          : ''}
-                        {t('newAgent.credential.saved')}
-                      </HelperTextItem>
-                    </HelperText>
-                  </div>
-                )}
-                <Radio
-                  id="new-agent-no-credential"
-                  name="new-agent-credential"
-                  data-testid="new-agent-no-credential"
-                  label={t('newAgent.credential.none')}
-                  description={
-                    credentialMode.kind === 'none'
-                      ? t('newAgent.credential.noneHelp', { hosts })
-                      : undefined
-                  }
-                  isChecked={credentialMode.kind === 'none'}
-                  onChange={() => setMode({ kind: 'none' })}
-                />
-              </FormGroup>
-            ) : (
-              <FormGroup
-                label={t('newAgent.credential.label')}
-                fieldId="new-agent-providers"
-              >
-                {providerList.length > 0 ? (
-                  <ProviderSelect
-                    providers={providerList}
-                    selected={attached}
-                    onToggle={(providerName, checked) =>
-                      setAttached(
-                        checked
-                          ? [...attached, providerName]
-                          : attached.filter((n) => n !== providerName),
-                      )
-                    }
-                    onClear={() => setAttached([])}
-                    describe={() => undefined}
-                  />
-                ) : (
-                  <Content component="small">
-                    {t('newAgent.credential.noProviders')}
-                  </Content>
-                )}
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem>
-                      {t('newAgent.credential.noProfile')}{' '}
-                      <Link to={`/workspaces/${workspace}/providers`}>
-                        {t('newAgent.credential.addCustom')}
-                      </Link>
-                    </HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              </FormGroup>
-            )}
+            <AgentCredentialField
+              workspace={workspace}
+              agentName={agent.displayName}
+              program={agent.command[0]}
+              profile={profile}
+              importsProfile={Boolean(toImport)}
+              providers={providerList}
+              profiles={profiles.data ?? []}
+              canCreate={isWorkspaceAdmin}
+              value={credentialMode}
+              onChange={setMode}
+              values={values}
+              onValues={setValues}
+              newProviderName={newProviderName}
+              credentialHint={starterFor(agent.starterId)?.credentialHint}
+            />
 
             <FormGroup label={t('newAgent.name')} fieldId="new-agent-name">
               <TextInput

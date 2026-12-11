@@ -8,6 +8,7 @@
 export type NavSection =
   | 'sandboxes'
   | 'providers'
+  | 'profiles'
   | 'proposals'
   | 'templates'
   | 'services'
@@ -16,6 +17,7 @@ export type NavSection =
 export const NAV_SECTIONS: NavSection[] = [
   'sandboxes',
   'providers',
+  'profiles',
   'proposals',
   'templates',
   'services',
@@ -83,8 +85,6 @@ export const sectionPath = (
 export const sectionOfLegacyTab = (
   tab: string | null,
 ): { section: NavSection; search: string } => {
-  if (tab === 'profiles')
-    return { section: 'providers', search: '?tab=profiles' };
   return {
     section: isSection(tab ?? undefined) ? (tab as NavSection) : 'sandboxes',
     search: '',

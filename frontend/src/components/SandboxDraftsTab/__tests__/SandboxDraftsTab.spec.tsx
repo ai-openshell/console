@@ -119,7 +119,7 @@ const inbox: DraftPolicy = {
 
 // Every call of the hook is answered from the status it was given, the way
 // the gateway filters.
-const renderTab = (data: DraftPolicy = inbox) => {
+const renderTab = (data: DraftPolicy = inbox, isCompact = false) => {
   mockUseDraftPolicy.mockImplementation(
     (_workspace: string, _name: string, status?: string) => ({
       isLoading: false,
@@ -129,7 +129,13 @@ const renderTab = (data: DraftPolicy = inbox) => {
         : data,
     }),
   );
-  return render(<SandboxDraftsTab workspace="team-a" sandboxName="sb1" />);
+  return render(
+    <SandboxDraftsTab
+      workspace="team-a"
+      sandboxName="sb1"
+      isCompact={isCompact}
+    />,
+  );
 };
 
 // The status filter is a dropdown, so the four are only on screen once it is
@@ -207,6 +213,21 @@ describe('SandboxDraftsTab', () => {
 
   // The gateway skips a chunk approved without the review token it carries,
   // so a bulk approval that names none approves nothing.
+  // In a workspace's list of many sandboxes: the proposals and Approve all,
+  // and the rest on the sandbox's own tab.
+  it('keeps only the proposals and Approve all when compact', () => {
+    renderTab(inbox, true);
+    expect(screen.getByTestId('approve-all-chunks')).toBeInTheDocument();
+    expect(screen.getByTestId('draft-chunks-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('draft-version')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('include-security-flagged'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('draft-history-toggle'),
+    ).not.toBeInTheDocument();
+  });
+
   it('approves all pending chunks by naming each with its review token', () => {
     renderTab();
     expect(screen.getByTestId('approve-all-chunks')).toHaveTextContent(

@@ -181,7 +181,7 @@ describe('AuthenticatedRoutes', () => {
     ],
     [
       '/workspaces/team-a?tab=profiles',
-      'team-a/providers at /workspaces/team-a/providers?tab=profiles',
+      'team-a/profiles at /workspaces/team-a/profiles',
     ],
     [
       '/workspaces/team-a?tab=members',

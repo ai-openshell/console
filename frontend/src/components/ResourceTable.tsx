@@ -4,7 +4,9 @@ import {
   Bullseye,
   Button,
   EmptyState,
+  EmptyStateActions,
   EmptyStateBody,
+  EmptyStateFooter,
   Pagination,
   SearchInput,
   Spinner,
@@ -71,6 +73,8 @@ export type ResourceTableProps<T> = {
   filterText: (item: T) => string;
   filterPlaceholder: string;
   emptyBody: string;
+  // What to do about an empty list, under its message.
+  emptyActions?: React.ReactNode;
   labelSelector?: ResourceTableLabelSelector;
   typeLabel?: ResourceTableLabelSelector & { error?: string };
   cursorPage?: ResourceTableCursorPage;
@@ -88,6 +92,7 @@ const LocalResourceTable = <T,>({
   filterText,
   filterPlaceholder,
   emptyBody,
+  emptyActions,
   labelSelector,
 }: ResourceTableProps<T>): React.ReactElement => {
   const { page, setPage, perPage, onPerPageSelect, pageOf } =
@@ -159,6 +164,11 @@ const LocalResourceTable = <T,>({
           data-testid={`${testId}-empty`}
         >
           <EmptyStateBody>{emptyBody}</EmptyStateBody>
+          {emptyActions && (
+            <EmptyStateFooter>
+              <EmptyStateActions>{emptyActions}</EmptyStateActions>
+            </EmptyStateFooter>
+          )}
         </EmptyState>
       </>
     );

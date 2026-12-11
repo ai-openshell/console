@@ -35,9 +35,10 @@ const byUrgency = (a: DraftSandboxSummary, b: DraftSandboxSummary): number => {
   return b.latestDraftMs - a.latestDraftMs;
 };
 
-// The first few sandboxes are open, so that what is waiting can be decided
-// without a click; each open one reads its own proposals.
-const OPEN_AT_FIRST = 3;
+// The most urgent sandbox is open, so that what is waiting can be decided
+// without a click; the others show their counts until opened, each then
+// reading its own proposals.
+const OPEN_AT_FIRST = 1;
 
 // What the sandboxes of a workspace have had blocked and are waiting on, as
 // a queue to decide from: each sandbox's proposals are shown where they are,
@@ -140,6 +141,7 @@ const WorkspaceProposals: React.FC<WorkspaceProposalsProps> = ({
                     <SandboxDraftsTab
                       workspace={workspace}
                       sandboxName={entry.sandboxName}
+                      isCompact
                     />
                   )}
                 </CardBody>

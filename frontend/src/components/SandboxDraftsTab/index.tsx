@@ -45,11 +45,16 @@ import type { ApproveAllResult, PolicyChunk } from '../../types';
 type SandboxDraftsTabProps = {
   workspace: string;
   sandboxName: string;
+  // For a list of many sandboxes: the proposals waiting and Approve all,
+  // without the filter, the summary, the clearing and the history, which are
+  // on the sandbox's own Proposals tab.
+  isCompact?: boolean;
 };
 
 const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
   workspace,
   sandboxName,
+  isCompact = false,
 }) => {
   const { t } = useI18n('sandboxes');
   const { isWorkspaceAdmin } = useWorkspaceRole(workspace);
@@ -246,7 +251,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
           — it is the standing context the proposals are read in. A raised
           panel sets it off as its own block without colouring it as a
           condition, and the popover says whose words they are. */}
-      {inbox.data?.rollingSummary && (
+      {!isCompact && inbox.data?.rollingSummary && (
         // More than the stack's own gutter beneath it: what follows is the
         // proposals and the actions on them, and the summary is the context
         // they are read in rather than the first of them.
@@ -291,7 +296,9 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
       <StackItem>
         <Toolbar aria-label="Proposal actions">
           <ToolbarContent>
-            <ToolbarItem>
+            <ToolbarItem
+              visibility={isCompact ? { default: 'hidden' } : undefined}
+            >
               <Dropdown
                 isOpen={isStatusOpen}
                 onOpenChange={setStatusOpen}
@@ -347,7 +354,9 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
                     </Button>
                   </ToolbarItem>
                 )}
-                <ToolbarItem>
+                <ToolbarItem
+                  visibility={isCompact ? { default: 'hidden' } : undefined}
+                >
                   <Button
                     variant="secondary"
                     onClick={() => actions.clear.mutate(undefined)}
@@ -360,7 +369,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
                     Clear all pending
                   </Button>
                 </ToolbarItem>
-                {!isGlobalPolicy && (
+                {!isGlobalPolicy && !isCompact && (
                   <ToolbarItem alignSelf="center">
                     <Checkbox
                       id="include-security-flagged"
@@ -375,7 +384,7 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
             )}
           </ToolbarContent>
         </Toolbar>
-        {!inbox.data?.rollingSummary && analysedAt}
+        {!isCompact && !inbox.data?.rollingSummary && analysedAt}
       </StackItem>
       {drafts.isError && !filterRefreshFailed && (
         <StackItem>
@@ -443,9 +452,14 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
         </StackItem>
       )}
 
-      <StackItem>
-        <DraftHistorySection workspace={workspace} sandboxName={sandboxName} />
-      </StackItem>
+      {!isCompact && (
+        <StackItem>
+          <DraftHistorySection
+            workspace={workspace}
+            sandboxName={sandboxName}
+          />
+        </StackItem>
+      )}
 
       {changingChunk && (
         <AddHostModal

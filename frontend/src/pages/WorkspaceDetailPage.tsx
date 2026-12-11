@@ -3,36 +3,27 @@ import {
   Bullseye,
   Button,
   Content,
-  DescriptionList,
-  DescriptionListDescription,
-  DescriptionListGroup,
-  DescriptionListTerm,
   Flex,
   FlexItem,
   Label,
   PageSection,
   Spinner,
-  Tab,
-  TabTitleText,
-  Tabs,
   Title,
 } from '@patternfly/react-core';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useFeatureFlags } from '../api/auth';
 import type { ApiError } from '../api/client';
 import { useWorkspace, useWorkspaceServices } from '../api/workspaces';
-import LabelsList from '../components/LabelsList';
 import PhaseLabel from '../components/PhaseLabel';
 import ProfilesTab from '../components/provider/ProfilesTab';
 import RefreshErrorAlert, {
   isRefreshError,
 } from '../components/RefreshErrorAlert';
-import ServiceEndpointsTable from '../components/ServiceEndpointsTable';
+import WorkspaceServices from '../components/WorkspaceServices';
 import TemplatesTab from '../components/TemplatesTab';
 import WorkspaceProposals from '../components/WorkspaceProposals';
 import { useSlots } from '../slots';
-import { formatTimestamp } from '../utils/formatters';
 import MemberListPage from './MemberListPage';
 import ProviderListPage from './ProviderListPage';
 import SandboxListPage from './SandboxListPage';
@@ -43,6 +34,7 @@ import type { CredentialInputSlot } from '../types';
 export type WorkspaceSection =
   | 'sandboxes'
   | 'providers'
+  | 'profiles'
   | 'proposals'
   | 'templates'
   | 'services'
@@ -56,8 +48,12 @@ const SECTIONS: Record<WorkspaceSection, { title: string; intro: string }> = {
   },
   providers: {
     title: 'Providers',
+    intro: 'The credentials sandboxes use to reach models and services.',
+  },
+  profiles: {
+    title: 'Provider profiles',
     intro:
-      "The credentials sandboxes use to reach models and services, and the provider profiles they're created from.",
+      "What a provider is made from: the keys its credential holds, the hosts it may reach and the programs allowed to use it. This workspace's own, and the platform's.",
   },
   proposals: {
     title: 'Proposals',
@@ -89,10 +85,6 @@ type WorkspaceDetailPageProps = {
   renderCredentialInput?: CredentialInputSlot;
 };
 
-const TabPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="pf-v6-u-pt-lg">{children}</div>
-);
-
 const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
   workspace,
   section = 'sandboxes',
@@ -110,16 +102,11 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
     enabled: features.services && section === 'services',
   });
   const navigate = useNavigate();
-  // Profiles sit behind Providers: a provider is made from one, and the two
-  // are managed together. Which of the two is shown is in the URL
-  // (?tab=profiles), so that a link can open on it.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const providersTab =
-    searchParams.get('tab') === 'profiles' ? 'profiles' : 'providers';
-  const setProvidersTab = (key: string | number) =>
-    setSearchParams(key === 'profiles' ? { tab: 'profiles' } : {}, {
-      replace: true,
-    });
+  // Profiles were once a tab of Providers (?tab=profiles); a link to that
+  // still opens them.
+  const [searchParams] = useSearchParams();
+  const legacyProfilesTab =
+    section === 'providers' && searchParams.get('tab') === 'profiles';
 
   // A service endpoint is exposed and deleted on its sandbox's Services tab.
   const viewSandboxServices = (name: string) => {
@@ -129,6 +116,15 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
       navigate(`/workspaces/${workspace}/sandboxes/${name}?tab=services`);
     }
   };
+
+  if (legacyProfilesTab) {
+    return (
+      <Navigate
+        to={`/workspaces/${encodeURIComponent(workspace)}/profiles`}
+        replace
+      />
+    );
+  }
 
   if (workspaceQuery.isLoading) {
     return (
@@ -225,41 +221,6 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
           )}
         </Flex>
         <Content component="p">{intro}</Content>
-        {/* What the gateway holds about the workspace itself, beside the
-            people in it. */}
-        {section === 'members' && details && (
-          <DescriptionList
-            isHorizontal
-            isCompact
-            className="pf-v6-u-mt-md"
-            data-testid="workspace-details"
-          >
-            <DescriptionListGroup>
-              <DescriptionListTerm>ID</DescriptionListTerm>
-              <DescriptionListDescription>
-                {details.metadata.id || '-'}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Resource version</DescriptionListTerm>
-              <DescriptionListDescription>
-                {details.metadata.resourceVersion}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Created</DescriptionListTerm>
-              <DescriptionListDescription>
-                {formatTimestamp(details.metadata.createdAtMs)}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Labels</DescriptionListTerm>
-              <DescriptionListDescription>
-                <LabelsList labels={details.metadata.labels} />
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-          </DescriptionList>
-        )}
       </PageSection>
       <PageSection>
         {section === 'sandboxes' && (
@@ -270,44 +231,22 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
           />
         )}
         {section === 'providers' && (
-          <Tabs
-            activeKey={providersTab}
-            onSelect={(_event, key) => setProvidersTab(key)}
-            aria-label="Providers and their profiles"
-          >
-            <Tab
-              eventKey="providers"
-              title={<TabTitleText>Providers</TabTitleText>}
-              data-testid="tab-providers"
-            >
-              <TabPanel>
-                <ProviderListPage
-                  workspace={workspace}
-                  onSelect={onSelectProvider}
-                  renderCredentialInput={resolvedCredentialInput}
-                />
-              </TabPanel>
-            </Tab>
-            <Tab
-              eventKey="profiles"
-              title={<TabTitleText>Profiles</TabTitleText>}
-              data-testid="tab-profiles"
-            >
-              <TabPanel>
-                <ProfilesTab workspace={workspace} />
-              </TabPanel>
-            </Tab>
-          </Tabs>
+          <ProviderListPage
+            workspace={workspace}
+            onSelect={onSelectProvider}
+            renderCredentialInput={resolvedCredentialInput}
+          />
         )}
+        {section === 'profiles' && <ProfilesTab workspace={workspace} />}
         {section === 'proposals' && (
           <WorkspaceProposals workspace={workspace} />
         )}
         {section === 'templates' && <TemplatesTab workspace={workspace} />}
         {section === 'services' && (
-          <ServiceEndpointsTable
-            query={services}
+          <WorkspaceServices
             workspace={workspace}
-            onSelectSandbox={(_workspace, name) => viewSandboxServices(name)}
+            query={services}
+            onSelectSandbox={viewSandboxServices}
           />
         )}
         {section === 'members' && <MemberListPage workspace={workspace} />}

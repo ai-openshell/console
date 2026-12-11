@@ -1,14 +1,10 @@
 import { useState } from 'react';
 import {
-  Badge,
   Button,
   Content,
   Label,
   LabelGroup,
   PageSection,
-  Tab,
-  TabTitleText,
-  Tabs,
   Title,
 } from '@patternfly/react-core';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -38,10 +34,6 @@ type AllWorkspacesPageProps = {
   onSelectProvider?: (workspace: string, name: string) => void;
 };
 
-const TabPanel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="pf-v6-u-pt-lg">{children}</div>
-);
-
 // The providers, templates and service endpoints of every workspace on the
 // gateway: `--all-workspaces` on those three CLI lists. Sandboxes are a page
 // of their own. The gateway answers these for platform admins only, and its
@@ -54,14 +46,10 @@ const AllWorkspacesPage: React.FC<AllWorkspacesPageProps> = ({
 }) => {
   const navigate = useNavigate();
   const features = useFeatureFlags();
-  // The tab is in the URL, so that the navigation's Providers, Templates and
-  // Services entries can each open the page on theirs.
-  const [searchParams, setSearchParams] = useSearchParams();
+  // The section is in the URL, so that the navigation's Providers,
+  // Templates and Services entries each open theirs.
+  const [searchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'providers';
-  const setActiveTab = (key: string | number) =>
-    setSearchParams(key === 'providers' ? {} : { tab: String(key) }, {
-      replace: true,
-    });
   const [templateSelector, setTemplateSelector] = useState('');
   const providers = useAllProviders();
   const templates = useAllTemplates(templateSelector || undefined);
@@ -170,92 +158,75 @@ const AllWorkspacesPage: React.FC<AllWorkspacesPageProps> = ({
     },
   ];
 
-  const count = (data: unknown[] | undefined) =>
-    data && <Badge isRead>{data.length}</Badge>;
+  // One page per section, titled as a workspace's own page is: the sidebar's
+  // Providers, Templates and Services each open theirs.
+  const section =
+    activeTab === 'templates' || (activeTab === 'services' && features.services)
+      ? activeTab
+      : 'providers';
+  const heading = {
+    providers: {
+      title: 'Providers',
+      body: 'The credentials sandboxes use, in every workspace on the gateway.',
+    },
+    templates: {
+      title: 'Templates',
+      body: 'Sandbox templates, in every workspace on the gateway.',
+    },
+    services: {
+      title: 'Services',
+      body: 'Ports that sandboxes expose, in every workspace on the gateway.',
+    },
+  }[section];
 
   return (
     <>
       <PageSection>
         <Title headingLevel="h1" className="pf-v6-u-mb-sm">
-          Resources
+          {heading.title}
         </Title>
-        <Content component="p">
-          Providers, templates and services across every workspace on the
-          gateway.
-        </Content>
+        <Content component="p">{heading.body}</Content>
       </PageSection>
-      <PageSection>
-        <Tabs
-          activeKey={activeTab}
-          onSelect={(_event, key) => setActiveTab(key)}
-          aria-label="Resources in all workspaces"
-        >
-          <Tab
-            eventKey="providers"
-            title={
-              <TabTitleText>Providers {count(providers.data)}</TabTitleText>
+      <PageSection data-testid={`all-tab-${section}`}>
+        {section === 'providers' && (
+          <ResourceTable
+            title="Providers"
+            testId="all-providers"
+            query={providers}
+            columns={providerColumns}
+            rowKey={scopedName}
+            filterText={(provider) =>
+              `${scopedName(provider)} ${provider.type}`
             }
-            data-testid="all-tab-providers"
-          >
-            <TabPanel>
-              <ResourceTable
-                title="Providers"
-                testId="all-providers"
-                query={providers}
-                columns={providerColumns}
-                rowKey={scopedName}
-                filterText={(provider) =>
-                  `${scopedName(provider)} ${provider.type}`
-                }
-                filterPlaceholder="Filter by workspace, name or type"
-                emptyBody="No workspace on this gateway has a provider."
-              />
-            </TabPanel>
-          </Tab>
-          <Tab
-            eventKey="templates"
-            title={
-              <TabTitleText>Templates {count(templates.data)}</TabTitleText>
+            filterPlaceholder="Filter by workspace, name or type"
+            emptyBody="No workspace on this gateway has a provider."
+          />
+        )}
+        {section === 'templates' && (
+          <ResourceTable
+            title="Templates"
+            testId="all-templates"
+            query={templates}
+            columns={templateColumns}
+            rowKey={scopedName}
+            filterText={scopedName}
+            filterPlaceholder="Filter by workspace or name"
+            emptyBody="No workspace on this gateway has a sandbox template."
+            labelSelector={{
+              value: templateSelector,
+              onApply: setTemplateSelector,
+            }}
+          />
+        )}
+        {section === 'services' && (
+          <ServiceEndpointsTable
+            query={services}
+            onSelectWorkspace={selectWorkspace}
+            onSelectSandbox={(workspace, name) =>
+              selectSandbox(workspace, name, 'services')
             }
-            data-testid="all-tab-templates"
-          >
-            <TabPanel>
-              <ResourceTable
-                title="Templates"
-                testId="all-templates"
-                query={templates}
-                columns={templateColumns}
-                rowKey={scopedName}
-                filterText={scopedName}
-                filterPlaceholder="Filter by workspace or name"
-                emptyBody="No workspace on this gateway has a sandbox template."
-                labelSelector={{
-                  value: templateSelector,
-                  onApply: setTemplateSelector,
-                }}
-              />
-            </TabPanel>
-          </Tab>
-          {features.services && (
-            <Tab
-              eventKey="services"
-              title={
-                <TabTitleText>Services {count(services.data)}</TabTitleText>
-              }
-              data-testid="all-tab-services"
-            >
-              <TabPanel>
-                <ServiceEndpointsTable
-                  query={services}
-                  onSelectWorkspace={selectWorkspace}
-                  onSelectSandbox={(workspace, name) =>
-                    selectSandbox(workspace, name, 'services')
-                  }
-                />
-              </TabPanel>
-            </Tab>
-          )}
-        </Tabs>
+          />
+        )}
       </PageSection>
     </>
   );

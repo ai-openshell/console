@@ -146,6 +146,7 @@ describe('AppLayout navigation', () => {
   const WORKSPACE_ENTRIES = (workspace: string) => [
     ['Sandboxes', `/workspaces/${workspace}/sandboxes`],
     ['Providers', `/workspaces/${workspace}/providers`],
+    ['Provider profiles', `/workspaces/${workspace}/profiles`],
     ['Proposals', `/workspaces/${workspace}/proposals`],
     ['Templates', `/workspaces/${workspace}/templates`],
     ['Services', `/workspaces/${workspace}/services`],
@@ -153,7 +154,6 @@ describe('AppLayout navigation', () => {
   ];
   const PLATFORM_ENTRIES = [
     ['Gateway', '/gateway'],
-    ['Workspaces', '/workspaces'],
     ['Provider profiles', '/provider-profiles'],
     ['Global policy', '/global-policy'],
     ['Settings', '/settings'],
@@ -172,7 +172,7 @@ describe('AppLayout navigation', () => {
     expect(currentNavItem()).toHaveTextContent(/^Providers$/);
   });
 
-  it('adds the platform pages for a platform admin, ruled off', () => {
+  it('adds the platform pages for a platform admin, under their heading', () => {
     mockIsPlatformAdmin = true;
     workspaces('team-a');
     renderShell('/workspaces/team-a/sandboxes');
@@ -181,15 +181,21 @@ describe('AppLayout navigation', () => {
       ...WORKSPACE_ENTRIES('team-a'),
       ...PLATFORM_ENTRIES,
     ]);
-    expect(primaryNav().getAllByTestId('nav-section-rule')).toHaveLength(1);
+    expect(primaryNav().getByTestId('nav-platform-group')).toHaveTextContent(
+      /^Platform/,
+    );
+    // The way back to the list of workspaces is above the switcher.
+    expect(screen.getByTestId('nav-all-workspaces')).toHaveAttribute(
+      'href',
+      '/workspaces',
+    );
   });
 
-  // A rule above the only section there is would divide the sidebar from
-  // nothing.
-  it('leaves the nav unruled for a standard user', () => {
+  it('shows a standard user no Platform heading and no link to every workspace', () => {
     workspaces('team-a');
     renderShell('/workspaces/team-a/sandboxes');
-    expect(primaryNav().queryAllByTestId('nav-section-rule')).toHaveLength(0);
+    expect(primaryNav().queryByTestId('nav-platform-group')).toBeNull();
+    expect(screen.queryByTestId('nav-all-workspaces')).toBeNull();
   });
 
   // A platform page belongs to no workspace. The navigation stays in the one
@@ -228,7 +234,7 @@ describe('AppLayout navigation', () => {
     renderShell('/sandboxes');
 
     expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
-      'All workspaces',
+      'Every workspace',
     );
     expect(navLinks()).toEqual([
       ['Sandboxes', '/sandboxes'],
@@ -259,14 +265,12 @@ describe('AppLayout navigation', () => {
   });
 
   // Each entry is current only on its own pages: a sandbox's page and the
-  // create page are part of Sandboxes, and the Workspaces list is not
-  // current on a page under a workspace.
+  // create page are part of Sandboxes.
   it.each([
     ['/workspaces/team-a/sandboxes/agent', 'Sandboxes'],
     ['/workspaces/team-a/create-sandbox', 'Sandboxes'],
     ['/workspaces/team-a/providers/claude', 'Providers'],
     ['/workspaces/team-a/proposals', 'Proposals'],
-    ['/workspaces', 'Workspaces'],
     ['/sandboxes', 'Sandboxes'],
     ['/all-workspaces', 'Providers'],
     ['/all-workspaces?tab=services', 'Services'],
@@ -382,7 +386,17 @@ describe('AppLayout navigation', () => {
     expect(screen.getByTestId('sandboxes-badge')).toHaveTextContent('3');
   });
 
-  it('counts the workspaces on the platform entry', () => {
+  it('marks the All workspaces link as current on the list of workspaces', () => {
+    mockIsPlatformAdmin = true;
+    workspaces('team-a');
+    renderShell('/workspaces');
+    expect(screen.getByTestId('nav-all-workspaces')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('counts the workspaces on the All workspaces link', () => {
     mockIsPlatformAdmin = true;
     workspaces('team-a', 'team-b');
     renderShell('/workspaces');

@@ -165,7 +165,11 @@ const StartFromField: React.FC<StartFromFieldProps> = ({ workspace, form }) => {
           // Over the page, not inside the wizard's scrolling body, which
           // clips it.
           popperProps={{ appendTo: () => document.body }}
-          isScrollable
+          // PatternFly's scrollable menu scrolls each of its lists, which
+          // puts a second scroll bar beside the default image. This menu
+          // has three lists, so the whole menu scrolls as one instead.
+          isScrollable={false}
+          style={{ maxHeight: '60vh', overflowY: 'auto' }}
           toggle={(ref) => (
             <MenuToggle
               ref={ref}

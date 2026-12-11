@@ -95,10 +95,11 @@ const Location: React.FC = () => {
 
 const renderPage = (
   props: React.ComponentProps<typeof AllWorkspacesPage> = {},
+  url = '/all-workspaces',
 ) =>
   render(
     <MemoryRouter
-      initialEntries={['/all-workspaces']}
+      initialEntries={[url]}
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <AllWorkspacesPage {...props} />
@@ -114,9 +115,6 @@ const headersOf = (testId: string) =>
 const rowsOf = (testId: string) =>
   within(screen.getByTestId(testId)).getAllByRole('row').slice(1);
 
-const openTab = (name: RegExp) =>
-  fireEvent.click(screen.getByRole('tab', { name }));
-
 describe('AllWorkspacesPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -126,34 +124,27 @@ describe('AllWorkspacesPage', () => {
     mockUseAllServices.mockReturnValue(ok(services));
   });
 
-  it('opens on providers, and no longer lists sandboxes', () => {
+  it('opens on providers, titled as a workspace page is', () => {
     renderPage();
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Resources' }),
+      screen.getByRole('heading', { level: 1, name: 'Providers' }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Providers, templates and services across every workspace on the gateway.',
+        'The credentials sandboxes use, in every workspace on the gateway.',
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('tab', { name: /Sandboxes/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByTestId('all-providers-table')).toBeInTheDocument();
   });
 
-  it('counts the providers, templates and services on their tabs', () => {
-    renderPage();
-    expect(screen.getByRole('tab', { name: /Providers/ })).toHaveTextContent(
-      'Providers 2',
-    );
-    expect(screen.getByRole('tab', { name: /Templates/ })).toHaveTextContent(
-      'Templates 2',
-    );
-    expect(screen.getByRole('tab', { name: /Services/ })).toHaveTextContent(
-      'Services 2',
-    );
+  it('opens the section the sidebar asked for, under its own title', () => {
+    renderPage({}, '/all-workspaces?tab=templates');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Templates' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('all-providers-table')).not.toBeInTheDocument();
   });
 
   it('hands navigation to the host when it provides callbacks', () => {
@@ -172,11 +163,17 @@ describe('AllWorkspacesPage', () => {
     fireEvent.click(screen.getByTestId('provider-link-team-b/claude'));
     expect(onSelectProvider).toHaveBeenCalledWith('team-b', 'claude');
 
-    openTab(/Services/);
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\/all-workspaces$/,
+    );
+  });
+
+  it('hands a service sandbox to the host as well', () => {
+    const onSelectSandbox = jest.fn();
+    renderPage({ onSelectSandbox }, '/all-workspaces?tab=services');
     fireEvent.click(screen.getByTestId('service-sandbox-link-team-b-agent'));
     expect(onSelectSandbox).toHaveBeenCalledWith('team-b', 'agent', 'services');
-    // The router went nowhere: the tab that was opened is in the URL, and
-    // nothing else changed.
+    // The router went nowhere.
     expect(screen.getByTestId('location')).toHaveTextContent(
       /^\/all-workspaces\?tab=services$/,
     );
@@ -195,15 +192,12 @@ describe('AllWorkspacesPage', () => {
     expect(alert).toHaveTextContent("Couldn't load providers");
     expect(alert).toHaveTextContent("role 'openshell-admin' required");
     expect(screen.queryByTestId('all-providers-table')).not.toBeInTheDocument();
-    openTab(/Templates/);
-    expect(rowsOf('all-templates-table')).toHaveLength(2);
   });
 
   // `openshell provider list --all-workspaces`: WORKSPACE, NAME, TYPE,
   // CREDENTIAL_KEYS, CONFIG_KEYS.
   it('lists the providers of every workspace', () => {
     renderPage();
-    openTab(/Providers/);
 
     expect(headersOf('all-providers-table')).toEqual([
       'Workspace',
@@ -231,8 +225,7 @@ describe('AllWorkspacesPage', () => {
   });
 
   it('lists the templates of every workspace, with their own selector', () => {
-    renderPage();
-    openTab(/Templates/);
+    renderPage({}, '/all-workspaces?tab=templates');
 
     expect(headersOf('all-templates-table')).toEqual([
       'Workspace',
@@ -258,8 +251,7 @@ describe('AllWorkspacesPage', () => {
   // `openshell service list --all-workspaces`: WORKSPACE, SANDBOX, SERVICE,
   // TARGET, URL, with "-" for the unnamed service.
   it('lists the service endpoints of every workspace', () => {
-    renderPage();
-    openTab(/Services/);
+    renderPage({}, '/all-workspaces?tab=services');
 
     expect(headersOf('all-services-table')).toEqual([
       'Workspace',
@@ -290,13 +282,11 @@ describe('AllWorkspacesPage', () => {
     );
   });
 
-  it('has no Services tab, and fetches nothing, where services are off', () => {
+  it('shows providers instead of services, and fetches none, where services are off', () => {
     mockServicesFeature = false;
-    renderPage();
+    renderPage({}, '/all-workspaces?tab=services');
 
-    expect(
-      screen.queryByRole('tab', { name: /Services/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('all-providers-table')).toBeInTheDocument();
     expect(mockUseAllServices).toHaveBeenCalledWith({ enabled: false });
   });
 });

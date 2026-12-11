@@ -86,25 +86,25 @@ describe('WorkspaceProposals', () => {
     expect(screen.getByTestId('workspace-proposals-old')).toHaveTextContent(
       '2 waiting',
     );
-    for (const name of ['flagged', 'new', 'old']) {
-      expect(screen.getByTestId(`drafts-of-${name}`)).toBeInTheDocument();
-    }
+    // The most urgent is open; the others wait to be opened.
+    expect(screen.getByTestId('drafts-of-flagged')).toBeInTheDocument();
+    expect(screen.queryByTestId('drafts-of-new')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'new' })).toHaveAttribute(
       'href',
       '/workspaces/team-a/sandboxes/new?tab=proposals',
     );
   });
 
-  // Each open sandbox reads its own proposals, so only the first few start
-  // open, and the rest are read when they are opened.
-  it('opens the first three, and reads the others when they are opened', () => {
+  // Each open sandbox reads its own proposals, so only the first starts open,
+  // and the rest are read when they are opened.
+  it('opens the first, and reads the others when they are opened', () => {
     mockSummary.items = ['a', 'b', 'c', 'd'].map((name, index) =>
       entry(name, { latestDraftMs: 100 - index }),
     );
     renderQueue();
 
-    expect(screen.getByTestId('drafts-of-c')).toBeInTheDocument();
-    expect(screen.queryByTestId('drafts-of-d')).not.toBeInTheDocument();
+    expect(screen.getByTestId('drafts-of-a')).toBeInTheDocument();
+    expect(screen.queryByTestId('drafts-of-b')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Proposals of d' }));
     expect(screen.getByTestId('drafts-of-d')).toBeInTheDocument();
   });

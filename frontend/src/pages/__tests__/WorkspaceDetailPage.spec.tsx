@@ -170,66 +170,32 @@ describe('WorkspaceDetailPage', () => {
 
   // A provider is made from a profile, so the two are managed on one page.
   // Which of the two is open is in the URL, so that a link can say.
-  it('keeps the profiles behind the providers, on a tab of their own', () => {
+  it('shows the providers alone, with no profiles tab', () => {
     renderSection('providers');
-    expect(screen.getByRole('tab', { name: 'Providers' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Profiles' }));
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '/workspaces/team-a/providers?tab=profiles',
-    );
-    expect(screen.getByRole('tab', { name: 'Profiles' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('profiles-tab')).not.toBeInTheDocument();
   });
 
-  it('opens on the profiles when the URL says so', () => {
+  it('gives the provider profiles a page of their own', () => {
+    renderSection('profiles');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Provider profiles' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('profiles-tab')).toBeInTheDocument();
+  });
+
+  it('sends the old profiles tab to the profiles page', () => {
     renderSection('providers', {}, '?tab=profiles');
-    expect(screen.getByRole('tab', { name: 'Profiles' })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/workspaces/team-a/profiles',
     );
   });
 
-  // What `openshell workspace get` prints: id, resource version, creation
-  // time and labels. It is beside the people of the workspace.
-  it('shows the id, resource version, creation time and labels with the members', () => {
+  // The ID, resource version and creation time are the gateway's
+  // bookkeeping; the Workspaces list has the labels and the age.
+  it('shows no workspace metadata on the members page', () => {
     renderSection('members');
-
-    const details = within(screen.getByTestId('workspace-details'));
-    const value = (term: string) =>
-      details.getByText(term).closest('.pf-v6-c-description-list__group');
-
-    expect(value('ID')).toHaveTextContent(
-      '0b9d2f6e-6f0f-4b0b-9c40-3d1f8a9f6a11',
-    );
-    expect(value('Resource version')).toHaveTextContent('7');
-    expect(value('Created')).toHaveTextContent(
-      new Date(createdAtMs).toLocaleString(),
-    );
-    expect(value('Labels')).toHaveTextContent('env=staging');
-    expect(value('Labels')).toHaveTextContent('owner=ml');
-  });
-
-  it('shows a dash for a workspace without labels', () => {
-    mockUseWorkspace.mockReturnValue({
-      isLoading: false,
-      isError: false,
-      data: {
-        ...workspace,
-        metadata: { ...workspace.metadata, labels: undefined },
-      },
-    });
-    renderSection('members');
-
-    const labels = within(screen.getByTestId('workspace-details'))
-      .getByText('Labels')
-      .closest('.pf-v6-c-description-list__group');
-    expect(labels).toHaveTextContent('Labels-');
+    expect(screen.queryByTestId('workspace-details')).not.toBeInTheDocument();
   });
 
   it('does not repeat the workspace details on the other pages', () => {
