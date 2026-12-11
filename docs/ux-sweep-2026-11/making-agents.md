@@ -164,15 +164,18 @@ sign-in off, one platform admin). ADR 0006 records the decisions.
 - **New agent** (`/workspaces/{ws}/new-agent`, the primary button on the
   Sandboxes page) is a gallery of the workspace's agents, then the starters
   it does not have: Claude Code, Codex, GitHub Copilot and OpenCode, all on
-  the community `base` image. Choosing one shows its image and command, a
-  credential in one dropdown (the providers that suit the agent first,
-  recommended and chosen for you: those of its profile, or for an agent
-  with no profile those whose profile lists its program; then the
-  workspace's others, a new one, or none),
-  an optional name, and "What this creates": the steps, and the same steps
-  as `openshell` commands to copy. Create runs them with progress, says
-  which step failed and tries again from there, and opens the sandbox's
-  terminal running the agent.
+  the community `base` image. Choosing one shows a credential in one
+  dropdown (None first; then the workspace's providers, those that suit the
+  agent marked Recommended and chosen for you: those of its profile, or for
+  an agent with no profile those whose profile lists its program; then a
+  new one), an optional name, and a summary of what it creates: template,
+  image, command, credential, provider profile and network policy. The
+  layout follows the one-click deploy mocks: Create agent, or Advanced
+  configuration, which opens Create sandbox filled in with the same
+  template (a starter's image, while its template is not in the workspace),
+  provider, labels and annotations. Create runs the steps with progress,
+  says which step failed and tries again from there, and opens the
+  sandbox's terminal running the agent.
 - **Measured:** a Claude Code agent was created from its starter (profile
   imported, template added, provider saved, sandbox ready) and opened
   running `claude`. Claude Code 2.1.156 then failed: it reaches

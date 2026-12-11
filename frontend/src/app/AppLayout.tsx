@@ -54,8 +54,6 @@ import { useWorkspaces } from '../api/workspaces';
 import CurrentUserModal from '../components/CurrentUserModal';
 import GatewayCompatibilityAlert from '../components/GatewayCompatibilityAlert';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
-import GatewayStatusIndicator from '../components/GatewayStatusIndicator';
-import RoleBadge from '../components/RoleBadge';
 import { useI18n } from '../i18n';
 import { logout } from './logout';
 import { useTheme } from './theme';
@@ -137,7 +135,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   const user = useCurrentUser({ notifySessionExpired: false });
   const {
     isPlatformAdmin,
-    isUser,
     isUnentitled,
     isLoading: isRoleLoading,
   } = useUserRole();
@@ -243,14 +240,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
       <MastheadContent>
         <Toolbar isFullHeight isStatic aria-label={t('header.actions')}>
           <ToolbarContent>
-            {!isUnentitled && (
-              <ToolbarItem align={{ default: 'alignEnd' }} alignSelf="center">
-                <GatewayStatusIndicator />
-              </ToolbarItem>
-            )}
-            <ToolbarItem
-              align={isUnentitled ? { default: 'alignEnd' } : undefined}
-            >
+            <ToolbarItem align={{ default: 'alignEnd' }}>
               <Button
                 variant="plain"
                 onClick={toggleTheme}
@@ -294,15 +284,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
                 </DropdownList>
               </Dropdown>
             </ToolbarItem>
-            {!isRoleLoading && (isPlatformAdmin || isUser) && (
-              <ToolbarItem alignSelf="center">
-                <RoleBadge
-                  isPlatformAdmin={isPlatformAdmin}
-                  isUser={isUser}
-                  isLoading={isRoleLoading}
-                />
-              </ToolbarItem>
-            )}
             <ToolbarItem>
               <Dropdown
                 isOpen={isUserOpen}
@@ -429,7 +410,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
         workspaceNames={workspaceNames}
         selected={currentWorkspace}
         onSelect={switchTo}
-        onClear={() => navigate('/workspaces')}
+        onShowAll={() => navigate('/workspaces')}
       />
     </PageSidebarBody>
   );

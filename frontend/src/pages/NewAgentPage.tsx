@@ -7,14 +7,11 @@ import {
   CardBody,
   CardHeader,
   CardTitle,
-  ClipboardCopyButton,
-  CodeBlock,
-  CodeBlockAction,
-  CodeBlockCode,
   Content,
-  ExpandableSection,
-  Flex,
-  FlexItem,
+  DescriptionList,
+  DescriptionListDescription,
+  DescriptionListGroup,
+  DescriptionListTerm,
   Form,
   FormGroup,
   FormHelperText,
@@ -22,8 +19,7 @@ import {
   HelperText,
   HelperTextItem,
   Label,
-  List,
-  ListItem,
+  LabelGroup,
   PageSection,
   ProgressStep,
   ProgressStepper,
@@ -34,22 +30,20 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 
 import {
-  AGENT_ANNOTATIONS,
-  AGENT_SELECTOR,
   offeredStarters,
   agentFromStarter,
   agentFromTemplate,
-  credentialEnvVar,
   shellWords,
   starterFor,
   templateForStarter,
   upstreamProfileText,
-  upstreamProfileUrl,
   type Agent,
 } from '../agents/agents';
+import { UPSTREAM_PROFILE_RELEASE } from '../agents/upstreamProfiles';
 import {
   AgentStepError,
   runAgentPlan,
+  sandboxRequestOf,
   stepsOf,
   type AgentPlan,
   type AgentProgress,
@@ -74,6 +68,7 @@ import AgentCredentialField, {
   type CredentialMode,
 } from '../components/AgentCredentialField';
 import { shortImage } from '../components/sandbox/StartFromField';
+import type { CreateSandboxPrefill } from '../hooks/useCreateSandboxForm';
 import { useI18n } from '../i18n';
 import type {
   ImportProfileRequest,
@@ -90,6 +85,9 @@ type NewAgentPageProps = {
   // Where to go once the agent is ready: its sandbox, with the command that
   // starts the agent for the terminal to run.
   onCreated: (sandboxName: string, command: string[]) => void;
+  // Advanced configuration: Create sandbox, filled in with this agent.
+  onAdvanced: (prefill: CreateSandboxPrefill) => void;
+  onCancel: () => void;
 };
 
 const NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -193,9 +191,24 @@ const AgentTile: React.FC<{
   );
 };
 
+const SummaryRow: React.FC<{
+  term: string;
+  testId?: string;
+  children: React.ReactNode;
+}> = ({ term, testId, children }) => (
+  <DescriptionListGroup>
+    <DescriptionListTerm>{term}</DescriptionListTerm>
+    <DescriptionListDescription data-testid={testId}>
+      {children}
+    </DescriptionListDescription>
+  </DescriptionListGroup>
+);
+
 const NewAgentPage: React.FC<NewAgentPageProps> = ({
   workspace,
   onCreated,
+  onAdvanced,
+  onCancel,
 }) => {
   const { t } = useI18n('sandboxes');
   const queryClient = useQueryClient();
@@ -236,18 +249,14 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
     agent?.command[0],
   );
   const [mode, setMode] = useState<CredentialMode | null>(null);
-  // A provider that suits the agent is chosen for it; else a new credential
-  // where the person can make one and the agent's profile says what it is.
+  // A provider that suits the agent is chosen for it, else none.
   const credentialMode: CredentialMode =
     mode ??
     (suited[0]
       ? { kind: 'existing', name: suited[0].metadata.name }
-      : profile && isWorkspaceAdmin
-        ? { kind: 'new' }
-        : { kind: 'none' });
+      : { kind: 'none' });
   const [values, setValues] = useState<Record<string, string>>({});
   const [name, setName] = useState('');
-  const [copied, setCopied] = useState(false);
 
   const [progress, setProgress] = useState<AgentProgress | null>(null);
   const [running, setRunning] = useState<AgentStep | undefined>();
@@ -455,51 +464,20 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
   }
 
   const draft = buildPlan();
-  const attachedNames = draft
-    ? [
-        ...(draft.provider ? [draft.provider.name] : []),
-        ...draft.existingProviders,
-      ]
-    : [];
-  const cli = draft
-    ? [
-        ...(draft.profile && agent?.profiles[0]
-          ? [
-              `openshell profile import --workspace ${workspace} \\\n  --url ${upstreamProfileUrl(agent.profiles[0])}`,
-            ]
-          : []),
-        ...(draft.template && agent
-          ? [
-              `openshell sandbox template create ${agent.templateName} --workspace ${workspace} \\\n  --image ${agent.image ?? ''} \\\n  --label ${AGENT_SELECTOR} \\\n${Object.entries(
-                draft.template.annotations ?? {},
-              )
-                .filter(([key]) => key !== AGENT_ANNOTATIONS.starter)
-                .map(
-                  ([key, value]) =>
-                    `  --annotation ${shellWords([`${key}=${value}`])}`,
-                )
-                .join(' \\\n')}`,
-            ]
-          : []),
-        ...(draft.provider && profile
-          ? [
-              `openshell provider create --workspace ${workspace} \\\n  --name ${draft.provider.name} --type ${profile.id} \\\n${credentials
-                .filter((c) => c.required)
-                .map(
-                  (c) =>
-                    `  --credential ${credentialEnvVar(c)}=$${credentialEnvVar(c)}`,
-                )
-                .join(' \\\n')}`,
-            ]
-          : []),
-        `${t('newAgent.creates.cliPolicy')}\nopenshell sandbox create --workspace ${workspace} \\\n  ${draft.sandboxName ? `--name ${draft.sandboxName} ` : ''}--template ${agent?.templateName ?? ''} \\\n${attachedNames.map((n) => `  --provider ${n} \\\n`).join('')}  --policy policy.yaml`,
-        ...(agent && agent.command.length > 0
-          ? [
-              `openshell sandbox exec --workspace ${workspace} -n ${draft.sandboxName || '<name>'} --tty -- ${shellWords(agent.command)}`,
-            ]
-          : []),
-      ].join('\n\n')
-    : '';
+  const starter = choice?.isStarter ? starterFor(agent?.starterId) : undefined;
+  const advanced = (): CreateSandboxPrefill | undefined =>
+    agent && draft
+      ? {
+          name: draft.sandboxName,
+          // A starter's template is not in the workspace yet: its image.
+          ...(draft.template
+            ? { image: agent.image }
+            : { templateName: agent.templateName }),
+          providers: draft.existingProviders,
+          labels: sandboxRequestOf(draft).labels,
+          annotations: sandboxRequestOf(draft).annotations,
+        }
+      : undefined;
 
   return (
     <>
@@ -547,45 +525,9 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
             }}
             data-testid="new-agent-form"
           >
-            <Flex
-              direction={{ default: 'column' }}
-              spaceItems={{ default: 'spaceItemsXs' }}
-            >
-              <FlexItem>
-                <Title headingLevel="h2" size="lg">
-                  {agent.displayName}
-                </Title>
-              </FlexItem>
-              <FlexItem>
-                <Content component="small" data-testid="new-agent-facts">
-                  {t('newAgent.image')}{' '}
-                  <span
-                    className="pf-v6-u-font-family-monospace"
-                    title={agent.image}
-                  >
-                    {agent.image
-                      ? shortImage(agent.image)
-                      : t('newAgent.defaultImage')}
-                  </span>
-                  {agent.command.length > 0 && (
-                    <>
-                      {' · '}
-                      {t('newAgent.runs')}{' '}
-                      <span className="pf-v6-u-font-family-monospace">
-                        {shellWords(agent.command)}
-                      </span>
-                    </>
-                  )}
-                </Content>
-              </FlexItem>
-              {choice.isStarter && (
-                <FlexItem>
-                  <Content component="small">
-                    {t('newAgent.starterHelp')}
-                  </Content>
-                </FlexItem>
-              )}
-            </Flex>
+            <Title headingLevel="h2" size="lg">
+              {agent.displayName}
+            </Title>
             {needsAdmin && (
               <Alert
                 variant="info"
@@ -600,7 +542,6 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
               agentName={agent.displayName}
               program={agent.command[0]}
               profile={profile}
-              importsProfile={Boolean(toImport)}
               providers={providerList}
               profiles={profiles.data ?? []}
               canCreate={isWorkspaceAdmin}
@@ -608,7 +549,6 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
               onChange={setMode}
               values={values}
               onValues={setValues}
-              newProviderName={newProviderName}
               credentialHint={starterFor(agent.starterId)?.credentialHint}
             />
 
@@ -632,77 +572,72 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
             </FormGroup>
 
             {draft && (
-              <ExpandableSection
-                toggleText={t('newAgent.creates.toggle')}
-                data-testid="new-agent-creates"
-              >
-                <List component="ol">
-                  {draft.profile && (
-                    <ListItem>
-                      {t('newAgent.creates.profile', {
-                        profile: draft.profile.id,
-                        workspace,
-                      })}
-                    </ListItem>
+              <Card isCompact data-testid="new-agent-summary">
+                <CardBody>
+                  {starter && (
+                    <LabelGroup className="pf-v6-u-mb-md">
+                      <Label isCompact color="blue">
+                        {t('newAgent.summary.starter')}
+                      </Label>
+                      {starter.verified && (
+                        <Label isCompact variant="outline">
+                          {t('newAgent.summary.verified', {
+                            gateway: starter.verified.gateway,
+                          })}
+                        </Label>
+                      )}
+                    </LabelGroup>
                   )}
-                  {draft.template && (
-                    <ListItem>
-                      {t('newAgent.creates.template', {
-                        template: draft.template.name,
-                        image: shortImage(agent.image ?? ''),
-                      })}
-                    </ListItem>
-                  )}
-                  {draft.provider && (
-                    <ListItem>
-                      {t('newAgent.creates.provider', {
-                        provider: draft.provider.name,
-                      })}
-                    </ListItem>
-                  )}
-                  <ListItem>
-                    {t('newAgent.creates.sandbox', {
-                      providers:
-                        attachedNames.length > 0
-                          ? attachedNames.join(', ')
-                          : t('newAgent.creates.noProviders'),
-                    })}
-                  </ListItem>
-                  {agent.command.length > 0 && (
-                    <ListItem>
-                      {t('newAgent.creates.terminal', {
-                        command: shellWords(agent.command),
-                      })}
-                    </ListItem>
-                  )}
-                </List>
-                <Content component="p" className="pf-v6-u-mt-md">
-                  {t('newAgent.creates.cli')}
-                </Content>
-                <CodeBlock
-                  actions={
-                    <CodeBlockAction>
-                      <ClipboardCopyButton
-                        id="new-agent-cli-copy"
-                        textId="new-agent-cli"
-                        aria-label="Copy the commands"
-                        variant="plain"
-                        onClick={() => {
-                          void navigator.clipboard?.writeText(cli);
-                          setCopied(true);
-                        }}
-                        onTooltipHidden={() => setCopied(false)}
-                      >
-                        {copied ? 'Copied' : 'Copy'}
-                      </ClipboardCopyButton>
-                    </CodeBlockAction>
-                  }
-                >
-                  <CodeBlockCode id="new-agent-cli" data-testid="new-agent-cli">
-                    {cli}
-                  </CodeBlockCode>
-                </CodeBlock>
-              </ExpandableSection>
+                  <DescriptionList
+                    isHorizontal
+                    isCompact
+                    horizontalTermWidthModifier={{ default: '12ch' }}
+                    aria-label={t('newAgent.summary.label')}
+                  >
+                    <SummaryRow term={t('newAgent.summary.template')}>
+                      <code>{agent.templateName}</code>
+                      {draft.template && ` (${t('newAgent.summary.added')})`}
+                    </SummaryRow>
+                    <SummaryRow term={t('newAgent.summary.image')}>
+                      {agent.image ? (
+                        <code title={agent.image}>
+                          {shortImage(agent.image)}
+                        </code>
+                      ) : (
+                        t('newAgent.summary.defaultImage')
+                      )}
+                    </SummaryRow>
+                    {agent.command.length > 0 && (
+                      <SummaryRow term={t('newAgent.summary.command')}>
+                        <code>{shellWords(agent.command)}</code>
+                      </SummaryRow>
+                    )}
+                    <SummaryRow
+                      term={t('newAgent.summary.credential')}
+                      testId="new-agent-summary-credential"
+                    >
+                      {draft.provider
+                        ? t('newAgent.summary.newProvider', {
+                            provider: draft.provider.name,
+                          })
+                        : (draft.existingProviders[0] ??
+                          t('newAgent.summary.none'))}
+                    </SummaryRow>
+                    {profile && (
+                      <SummaryRow term={t('newAgent.summary.profile')}>
+                        <code>{profile.id}</code>
+                        {draft.profile &&
+                          ` (${t('newAgent.summary.imported', {
+                            release: UPSTREAM_PROFILE_RELEASE,
+                          })})`}
+                      </SummaryRow>
+                    )}
+                    <SummaryRow term={t('newAgent.summary.policy')}>
+                      {t('newAgent.summary.defaultPolicy')}
+                    </SummaryRow>
+                  </DescriptionList>
+                </CardBody>
+              </Card>
             )}
 
             <ActionGroup>
@@ -713,6 +648,20 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
                 data-testid="new-agent-submit"
               >
                 {t('newAgent.submit')}
+              </Button>
+              <Button
+                variant="secondary"
+                isDisabled={!advanced() || needsAdmin}
+                onClick={() => {
+                  const prefill = advanced();
+                  if (prefill) onAdvanced(prefill);
+                }}
+                data-testid="new-agent-advanced"
+              >
+                {t('newAgent.advanced')}
+              </Button>
+              <Button variant="link" onClick={onCancel}>
+                {t('newAgent.cancel')}
               </Button>
             </ActionGroup>
           </Form>

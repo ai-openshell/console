@@ -150,8 +150,8 @@ export const STARTER_AGENTS: StarterAgent[] = [
     profile: 'claude-code',
     credentialHint: 'An Anthropic API key, from console.anthropic.com.',
     prerequisites: [
-      'Attach a provider of the claude-code profile. It holds the Anthropic key; the sandbox only sees a placeholder.',
-      'Claude Code 2.1.156 also reaches platform.claude.com, which the profile does not name: allow that proposal the first time it is blocked.',
+      'Requires a provider of the claude-code profile.',
+      "Claude Code 2.1.156 also connects to platform.claude.com, which the profile doesn't include. Approve the proposal the first time it's blocked.",
     ],
     verified: { gateway: '0.1.9', drivers: ['docker'], date: '2026-12-03' },
   },
@@ -163,9 +163,9 @@ export const STARTER_AGENTS: StarterAgent[] = [
     command: ['codex'],
     profile: 'codex',
     credentialHint:
-      'The values in ~/.codex/auth.json on a machine where you ran codex login.',
+      'Copy the values from ~/.codex/auth.json after running codex login.',
     prerequisites: [
-      'Attach a provider of the codex profile, holding the OAuth values from ~/.codex/auth.json.',
+      'Requires a provider of the codex profile, with the sign-in values from ~/.codex/auth.json.',
     ],
   },
   {
@@ -177,7 +177,7 @@ export const STARTER_AGENTS: StarterAgent[] = [
     profile: 'copilot',
     credentialHint: 'A GitHub token with Copilot access.',
     prerequisites: [
-      'Attach a provider of the copilot profile, holding a GitHub token with Copilot access.',
+      'Requires a provider of the copilot profile, with a GitHub token that has Copilot access.',
     ],
   },
   {
@@ -188,9 +188,9 @@ export const STARTER_AGENTS: StarterAgent[] = [
     image: COMMUNITY_BASE,
     command: ['opencode'],
     prerequisites: [
-      "Attach a provider for the model endpoint whose profile lists OpenCode's binaries: /usr/bin/opencode and /usr/lib/node_modules/opencode-ai/** (the connection comes from /usr/lib/node_modules/opencode-ai/bin/.opencode). Upstream's openai and anthropic example profiles list only curl, so they do not let OpenCode through.",
-      'For an endpoint of your own, point OpenCode at it in /sandbox/.config/opencode/opencode.json, with apiKey "{env:<the profile\'s env var>}": the gateway swaps in the real key.',
-      'OpenCode also tries models.dev, which stays blocked; it works without it.',
+      "Requires a provider whose profile allows /usr/bin/opencode and /usr/lib/node_modules/opencode-ai/**. OpenShell's openai and anthropic example profiles allow only curl.",
+      'For a self-hosted endpoint, set it in /sandbox/.config/opencode/opencode.json with apiKey "{env:<variable>}". The gateway substitutes the key.',
+      'OpenCode also contacts models.dev, which stays blocked. It works without it.',
     ],
     verified: { gateway: '0.1.12', drivers: ['docker'], date: '2026-12-10' },
   },

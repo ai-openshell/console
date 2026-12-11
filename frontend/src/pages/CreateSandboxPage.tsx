@@ -64,6 +64,7 @@ import StartFromField from '../components/sandbox/StartFromField';
 import {
   useCreateSandboxForm,
   type CreateSandboxForm,
+  type CreateSandboxPrefill,
 } from '../hooks/useCreateSandboxForm';
 import { useI18n } from '../i18n';
 import type { Sandbox } from '../types';
@@ -75,6 +76,8 @@ type CreateSandboxPageProps = {
   // creating one.
   onCreated: (name: string) => void;
   onCancel: () => void;
+  // What the form starts with, when another page hands a sandbox over.
+  initial?: CreateSandboxPrefill;
 };
 
 // The levels the sandbox supervisor logs at. Empty leaves the choice to the
@@ -304,10 +307,14 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
   workspace,
   onCreated,
   onCancel,
+  initial,
 }) => {
   const { t } = useI18n('sandboxes');
   const defaultImage = useDefaultSandboxImage();
-  const form = useCreateSandboxForm({ defaultImage: defaultImage?.image });
+  const form = useCreateSandboxForm({
+    defaultImage: defaultImage?.image,
+    initial,
+  });
   const createSandbox = useCreateSandbox(workspace);
   const createFromTemplate = useCreateSandboxFromTemplate(workspace);
   const approvalMode = useApplyApprovalMode(workspace);

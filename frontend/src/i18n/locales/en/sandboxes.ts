@@ -111,81 +111,62 @@ export default {
   // one (frontend/src/agents/agents.ts).
   newAgent: {
     title: 'New agent',
-    intro:
-      'Pick an agent, give it a credential, and it opens in a terminal, ready to work.',
+    intro: 'Create a sandbox that runs a coding agent.',
     action: 'New agent',
     gallery: 'Agents',
     starter: 'Starter',
-    starterHelp:
-      "Comes with the console. Creating it adds its template and profile to this workspace, so it's here next time.",
-    adminOnly:
-      'A workspace admin adds this agent to the workspace once. Ask one to create it first.',
-    custom: 'Your own agent',
+    adminOnly: 'Only a workspace admin can add this agent to the workspace.',
     customHelp:
-      'Any image can be an agent: create a template with the label console.openshell.ai/kind=agent and a command annotation.',
+      'To add your own agent, create a template with the label console.openshell.ai/kind=agent and a command annotation.',
     templatesError: "Couldn't load this workspace's templates.",
-    image: 'Image',
-    defaultImage: 'the default image',
-    runs: 'Starts',
     credential: {
       label: 'Credential',
-      recommended: 'recommended',
-      // {{agent}} is an agent's display name.
-      forAgent: 'For {{agent}}',
-      // {{program}} is the agent's program, such as opencode.
-      lists: 'Profiles that let {{program}} through',
-      others: 'Other providers',
-      inWorkspace: 'Providers in {{workspace}}',
+      recommended: 'Recommended',
       // {{profile}} is a provider profile's display name.
-      ofProfile: '{{profile}} profile',
       newFor: 'New {{profile}} credential',
-      newHelp: 'Paste a key; it is saved as a provider in this workspace.',
-      // {{profile}} is a provider profile id.
-      newImportsHelp:
-        "Paste a key. Imports OpenShell's {{profile}} profile first: this workspace doesn't have it yet.",
-      newProvider: 'New provider…',
-      newProviderHelp:
-        'Opens Add provider, with every profile and a custom endpoint.',
-      none: 'None for now',
-      existingHelp:
-        'The sandbox gets a placeholder; the gateway swaps in the real value on outgoing requests.',
-      // {{profile}} is a profile's display name, {{agent}} an agent's.
+      newProvider: 'New provider',
+      none: 'None',
+      noneHelp: "You can attach one later from the sandbox's Providers tab.",
+      // {{agent}} is an agent's display name.
       otherHelp:
-        "This provider isn't a {{profile}} credential, so {{agent}} may not use it.",
-      // {{hosts}} is the endpoints the provider would allow.
-      noneHelp:
-        "The agent can't reach {{hosts}} until you attach a provider. You can sign in from inside the agent if it supports that.",
-      noneAnyHelp:
-        'The sandbox starts with no provider. Attach one later from its Providers tab.',
-      // {{provider}} is the new provider's name, {{profile}} its profile id.
-      saved: 'Saved as the provider {{provider}}, of the {{profile}} profile.',
-      imports:
-        "This workspace doesn't have that profile yet, so OpenShell's example is imported with it.",
-      whyProfile:
-        "{{agent}}'s template names the {{profile}} provider profile (its console.openshell.ai/profiles annotation). A credential is a provider of that profile: the profile says which keys it holds and which hosts the agent may reach with them.",
-      whyAny:
-        "{{agent}} works with any model provider, so its template names no profile. The providers recommended are those whose profile lists the agent's program as a binary: a profile that doesn't is blocked when the agent uses it.",
+        "This provider has a different profile. {{agent}}'s requests might be blocked.",
+      // {{program}} is the agent's program, such as opencode.
       noProfile:
-        "Its profile must list the agent's binary as it's installed in the image, or the agent's requests are blocked.",
+        "This provider's profile doesn't allow {{program}}. Its requests will be blocked.",
+      // {{profile}} is a provider profile id.
+      whyProfile:
+        'The agent uses a provider of the {{profile}} profile. The profile defines the credential keys and the hosts the agent can reach with them.',
+      // {{agent}} is an agent's display name, {{program}} its program.
+      whyAny:
+        '{{agent}} works with any model provider. Recommended providers have a profile that allows {{program}}; requests from other providers are blocked.',
     },
     name: 'Name',
-    nameHelp: 'Optional. Leave it empty to get a generated name.',
+    nameHelp: 'Optional. Leave it empty to generate a name.',
     nameInvalid:
       'Lowercase letters, digits and hyphens, starting and ending with a letter or digit.',
-    creates: {
-      toggle: 'What this creates',
-      profile: 'Imports the provider profile {{profile}} into {{workspace}}',
-      template: 'Adds the template {{template}}, image {{image}}',
-      provider: 'Creates the provider {{provider}}, holding your credential',
-      sandbox:
-        'Creates a sandbox from the template, with the default policy and {{providers}}',
-      noProviders: 'no providers',
-      terminal: 'Opens a terminal running {{command}}',
-      cli: 'The same with the openshell CLI:',
-      cliPolicy:
-        '# policy.yaml: the default policy, from Policy file on Create sandbox',
+    summary: {
+      label: 'Summary',
+      starter: 'Starter',
+      // {{gateway}} is a gateway version.
+      verified: 'Verified on gateway {{gateway}}',
+      template: 'Template',
+      image: 'Image',
+      defaultImage: 'Gateway default',
+      command: 'Command',
+      credential: 'Credential',
+      // {{provider}} is the name of the provider that will be created.
+      newProvider: 'New provider {{provider}}',
+      none: 'None',
+      profile: 'Provider profile',
+      policy: 'Network policy',
+      defaultPolicy: 'Default',
+      added: 'added to this workspace',
+      // {{release}} is an OpenShell release, such as v0.1.9.
+      imported: 'imported from OpenShell {{release}}',
     },
     submit: 'Create agent',
+    advanced: 'Advanced configuration',
+    cancel: 'Cancel',
     progress: {
       // {{name}} is the agent's display name.
       title: 'Creating {{name}}',
@@ -196,7 +177,7 @@ export default {
       ready: 'Wait for the sandbox to start',
       failed: '{{step}}: failed',
       retry: 'Try again',
-      openSandbox: 'Open the sandbox as it is',
+      openSandbox: 'Open the sandbox',
       back: 'Back',
     },
     toast: '{{name}} is ready',

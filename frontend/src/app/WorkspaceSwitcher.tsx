@@ -1,15 +1,11 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
-  Button,
+  Divider,
   MenuToggle,
   Select,
   SelectList,
   SelectOption,
-  TextInputGroup,
-  TextInputGroupMain,
-  TextInputGroupUtilities,
 } from '@patternfly/react-core';
-import { TimesIcon } from '@patternfly/react-icons';
 
 import { useI18n } from '../i18n';
 
@@ -18,105 +14,49 @@ type WorkspaceSwitcherProps = {
   // The workspace the navigation is in; none on the list of workspaces.
   selected?: string;
   onSelect: (value: string) => void;
-  // Clearing the switcher is the way back to the list of workspaces.
-  onClear: () => void;
+  // The list of workspaces, the last entry of the menu.
+  onShowAll: () => void;
 };
 
-// A typeahead: the workspace in the field, typing filters the list, and the
-// clear button leaves the workspace for the list of them.
+const ALL = '\u0000all';
+
+// A plain select: the workspace on the toggle, the workspaces in the menu,
+// and the list of them at the bottom.
 const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
   workspaceNames,
   selected,
   onSelect,
-  onClear,
+  onShowAll,
 }) => {
   const { t } = useI18n();
   const [isOpen, setOpen] = useState(false);
-  // What is typed, while something is; the field shows the selection otherwise.
-  const [filter, setFilter] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const term = (filter ?? '').trim().toLowerCase();
-  const matches = workspaceNames.filter(
-    (name) => !term || name.toLowerCase().includes(term),
-  );
-
-  const close = () => {
-    setOpen(false);
-    setFilter(null);
-  };
-  const choose = (value: string) => {
-    close();
-    onSelect(value);
-  };
 
   return (
     <Select
       isOpen={isOpen}
       selected={selected}
-      onSelect={(_event, value) => choose(String(value))}
-      onOpenChange={(open) => (open ? setOpen(true) : close())}
+      onSelect={(_event, value) => {
+        setOpen(false);
+        if (value === ALL) onShowAll();
+        else onSelect(String(value));
+      }}
+      onOpenChange={setOpen}
       isScrollable
       toggle={(ref) => (
         <MenuToggle
           ref={ref}
-          variant="typeahead"
           isFullWidth
           isExpanded={isOpen}
           onClick={() => setOpen((open) => !open)}
+          aria-label={t('nav.workspace')}
           data-testid="workspace-switcher"
         >
-          <TextInputGroup isPlain>
-            <TextInputGroupMain
-              value={filter ?? selected ?? ''}
-              // The typeahead toggle listens on its caret only.
-              onClick={() => setOpen(true)}
-              onChange={(_event, value) => {
-                setFilter(value);
-                setOpen(true);
-              }}
-              onFocus={(event) => event.currentTarget.select()}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && matches.length > 0) {
-                  event.preventDefault();
-                  choose(matches[0]);
-                } else if (event.key === 'Escape') {
-                  close();
-                }
-              }}
-              placeholder={t('nav.selectWorkspace')}
-              innerRef={inputRef}
-              role="combobox"
-              isExpanded={isOpen}
-              aria-controls="workspace-switcher-listbox"
-              autoComplete="off"
-              inputProps={{
-                'aria-label': t('nav.workspace'),
-                'data-testid': 'workspace-switcher-input',
-              }}
-            />
-            {(selected || filter) && (
-              <TextInputGroupUtilities>
-                <Button
-                  variant="plain"
-                  icon={<TimesIcon />}
-                  aria-label={t('nav.clearWorkspace')}
-                  data-testid="workspace-switcher-clear"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    close();
-                    onClear();
-                    inputRef.current?.blur();
-                  }}
-                />
-              </TextInputGroupUtilities>
-            )}
-          </TextInputGroup>
+          {selected ?? t('nav.selectWorkspace')}
         </MenuToggle>
       )}
     >
-      <SelectList id="workspace-switcher-listbox">
-        {matches.map((name) => (
+      <SelectList>
+        {workspaceNames.map((name) => (
           <SelectOption
             key={name}
             value={name}
@@ -125,11 +65,12 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
             {name}
           </SelectOption>
         ))}
-        {matches.length === 0 && (
-          <SelectOption isDisabled value="">
-            {t('nav.noWorkspaceMatches', { filter: filter ?? '' })}
-          </SelectOption>
-        )}
+      </SelectList>
+      <Divider />
+      <SelectList>
+        <SelectOption value={ALL} data-testid="workspace-switcher-all">
+          {t('nav.allWorkspaces')}
+        </SelectOption>
       </SelectList>
     </Select>
   );

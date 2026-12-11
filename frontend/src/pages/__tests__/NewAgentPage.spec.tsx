@@ -49,11 +49,17 @@ jest.mock('../../app/AlertContext', () => ({
 }));
 
 const onCreated = jest.fn();
+const onAdvanced = jest.fn();
 
 const renderPage = () =>
   render(
     <MemoryRouter>
-      <NewAgentPage workspace="team-a" onCreated={onCreated} />
+      <NewAgentPage
+        workspace="team-a"
+        onCreated={onCreated}
+        onAdvanced={onAdvanced}
+        onCancel={jest.fn()}
+      />
     </MemoryRouter>,
   );
 
@@ -126,6 +132,7 @@ describe('NewAgentPage', () => {
   it('makes Claude Code from its starter in one go, and opens it running', async () => {
     renderPage();
     pick('claude-code');
+    chooseCredential('new-agent-add-credential');
     type('new-agent-credential-api_key', 'test-key');
     fireEvent.click(screen.getByTestId('new-agent-submit'));
 
@@ -189,9 +196,11 @@ describe('NewAgentPage', () => {
       } as Provider,
     ];
     renderPage();
-    expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
-      'anthropic-team · recommended',
-    );
+    const toggle = screen.getByTestId('new-agent-credential-toggle');
+    expect(toggle).toHaveTextContent('anthropic-team');
+    expect(
+      within(toggle).getByTestId('new-agent-recommended'),
+    ).toHaveTextContent('Recommended');
     fireEvent.click(screen.getByTestId('new-agent-submit'));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
@@ -220,6 +229,11 @@ describe('NewAgentPage', () => {
       },
     ];
     renderPage();
+    // Nothing suits it yet, so it starts with none.
+    expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
+      'None',
+    );
+    chooseCredential('new-agent-add-credential');
     expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
       'New Claude Code credential',
     );
@@ -260,9 +274,9 @@ describe('NewAgentPage', () => {
     ];
     renderPage();
     pick('opencode');
-    expect(screen.getByTestId('new-agent-credential-toggle')).toHaveTextContent(
-      'local-llm · recommended',
-    );
+    const toggle = screen.getByTestId('new-agent-credential-toggle');
+    expect(toggle).toHaveTextContent('local-llm');
+    expect(within(toggle).getByTestId('new-agent-recommended')).toBeVisible();
     chooseCredential('new-agent-existing-anthropic');
     expect(screen.getByTestId('new-agent-credential-help')).toHaveTextContent(
       'blocked',
@@ -286,6 +300,7 @@ describe('NewAgentPage', () => {
   it('waits for a required credential before it creates', () => {
     renderPage();
     pick('codex');
+    chooseCredential('new-agent-add-credential');
     expect(screen.getByTestId('new-agent-submit')).toBeDisabled();
     chooseCredential('new-agent-no-credential');
     expect(screen.getByTestId('new-agent-submit')).toBeEnabled();
@@ -303,25 +318,28 @@ describe('NewAgentPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the same steps as openshell commands', () => {
+  it('sums up what it creates, and hands it to Create sandbox', () => {
     renderPage();
     pick('claude-code');
     type('new-agent-name', 'my-claude');
-    const cli = screen.getByTestId('new-agent-cli').textContent ?? '';
-    expect(cli).toContain(
-      'openshell profile import --workspace team-a \\\n  --url https://raw.githubusercontent.com/NVIDIA/OpenShell/v0.1.9/providers/claude-code.yaml',
+    chooseCredential('new-agent-add-credential');
+    expect(
+      screen.getByTestId('new-agent-summary-credential'),
+    ).toHaveTextContent('New provider claude-code');
+    expect(screen.getByTestId('new-agent-summary')).toHaveTextContent(
+      'imported from OpenShell v0.1.9',
     );
-    expect(cli).toContain(
-      '--annotation \'console.openshell.ai/command=["claude"]\'',
-    );
-    expect(cli).toContain('--credential ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY');
-    expect(cli).toContain(
-      'openshell sandbox exec --workspace team-a -n my-claude --tty -- claude',
-    );
-    // No value typed into the form ever reaches the commands.
-    type('new-agent-credential-api_key', 'test-key');
-    expect(screen.getByTestId('new-agent-cli').textContent).not.toContain(
-      'test-key',
+    fireEvent.click(screen.getByTestId('new-agent-advanced'));
+    // A starter's template isn't in the workspace yet, so its image goes.
+    expect(onAdvanced).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'my-claude',
+        image: 'ghcr.io/nvidia/openshell-community/sandboxes/base:latest',
+        providers: [],
+        annotations: expect.objectContaining({
+          'console.openshell.ai/command': '["claude"]',
+        }),
+      }),
     );
   });
 
@@ -331,6 +349,7 @@ describe('NewAgentPage', () => {
       .mockResolvedValue({});
     renderPage();
     pick('claude-code');
+    chooseCredential('new-agent-add-credential');
     type('new-agent-credential-api_key', 'test-key');
     fireEvent.click(screen.getByTestId('new-agent-submit'));
 

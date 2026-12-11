@@ -14,6 +14,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -29,6 +30,7 @@ import ProviderProfilesPage from '../pages/ProviderProfilesPage';
 import GlobalPolicyPage from '../pages/GlobalPolicyPage';
 import CreateSandboxPage from '../pages/CreateSandboxPage';
 import NewAgentPage from '../pages/NewAgentPage';
+import type { CreateSandboxPrefill } from '../hooks/useCreateSandboxForm';
 import SettingsPage from '../pages/SettingsPage';
 import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
@@ -155,9 +157,19 @@ const SandboxDetailRoute: React.FC = () => {
   );
 };
 
+// What another page handed over to finish in Create sandbox, carried in the
+// navigation state: New agent's Advanced configuration.
+const prefillOf = (state: unknown): CreateSandboxPrefill | undefined => {
+  const prefill = (state as { prefill?: unknown } | null)?.prefill;
+  return prefill && typeof prefill === 'object'
+    ? (prefill as CreateSandboxPrefill)
+    : undefined;
+};
+
 const CreateSandboxRoute: React.FC = () => {
   const { workspace } = useParams<{ workspace: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   if (!workspace) {
     return <Navigate to="/workspaces" replace />;
   }
@@ -174,6 +186,7 @@ const CreateSandboxRoute: React.FC = () => {
           navigate(`/workspaces/${workspace}/sandboxes/${name}`)
         }
         onCancel={() => navigate(sectionPath(workspace, 'sandboxes'))}
+        initial={prefillOf(location.state)}
       />
     </>
   );
@@ -205,6 +218,12 @@ const NewAgentRoute: React.FC = () => {
               : undefined,
           )
         }
+        onAdvanced={(prefill) =>
+          navigate(`/workspaces/${workspace}/create-sandbox`, {
+            state: { prefill },
+          })
+        }
+        onCancel={() => navigate(sectionPath(workspace, 'sandboxes'))}
       />
     </>
   );

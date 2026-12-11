@@ -73,3 +73,25 @@ export const parseCredentialExpiry = (
   }
   return Number.isSafeInteger(ms) && ms > nowMs ? ms : NaN;
 };
+
+// A profile credential's name as a field label: `api_key` is "API key",
+// `account_id` "Account ID". The profile's own description is written for
+// one product ("Anthropic API key used by Claude Code"), so the label is made
+// from the name, which every profile spells the same way.
+const ACRONYMS: Record<string, string> = {
+  api: 'API',
+  id: 'ID',
+  url: 'URL',
+  oauth: 'OAuth',
+  pat: 'PAT',
+};
+export const credentialLabel = (name: string): string =>
+  name
+    .split(/[_\-\s]+/)
+    .filter(Boolean)
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (ACRONYMS[lower]) return ACRONYMS[lower];
+      return index === 0 ? lower[0].toUpperCase() + lower.slice(1) : lower;
+    })
+    .join(' ');

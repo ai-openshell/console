@@ -16,9 +16,8 @@ export default {
     // The switcher above the workspace's entries.
     workspace: 'Workspace',
     selectWorkspace: 'Select workspace',
-    // The switcher's clear button, which leads to the list of workspaces.
-    clearWorkspace: 'Back to all workspaces',
-    noWorkspaceMatches: 'No workspace matches “{{filter}}”',
+    // The switcher's last entry, which leads to the list of workspaces.
+    allWorkspaces: 'All workspaces',
     primary: 'Primary navigation',
     global: 'Global navigation',
   },

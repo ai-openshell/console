@@ -161,7 +161,7 @@ describe('AppLayout navigation', () => {
     workspaces('team-a', 'team-b');
     renderShell('/workspaces/team-b/providers');
 
-    expect(screen.getByTestId('workspace-switcher-input')).toHaveValue(
+    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
       'team-b',
     );
     expect(navLinks()).toEqual(WORKSPACE_ENTRIES('team-b'));
@@ -197,7 +197,7 @@ describe('AppLayout navigation', () => {
     first.unmount();
     renderShell('/gateway');
 
-    expect(screen.getByTestId('workspace-switcher-input')).toHaveValue(
+    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
       'team-b',
     );
     expect(currentNavItem()).toHaveTextContent(/^Gateway$/);
@@ -237,13 +237,13 @@ describe('AppLayout navigation', () => {
     workspaces('team-a', 'team-b');
     renderShell('/workspaces/team-a/providers');
 
-    fireEvent.click(screen.getByTestId('workspace-switcher-input'));
+    fireEvent.click(screen.getByTestId('workspace-switcher'));
     fireEvent.click(
       within(await screen.findByTestId('workspace-option-team-b')).getByRole(
         'option',
       ),
     );
-    expect(screen.getByTestId('workspace-switcher-input')).toHaveValue(
+    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
       'team-b',
     );
     expect(currentNavItem()).toHaveAttribute(
@@ -300,37 +300,24 @@ describe('AppLayout navigation', () => {
     });
   });
 
-  // Clearing the switcher is the way back to the list of workspaces, for
-  // everyone, and there it holds no workspace.
-  it('goes to the list of workspaces when the switcher is cleared', async () => {
+  // The last entry of the switcher is the way back to the list of
+  // workspaces, for everyone, and there it holds no workspace.
+  it('goes to the list of workspaces from the switcher', async () => {
     mockIsPlatformAdmin = true;
     workspaces('team-a', 'team-b');
     renderShell('/workspaces/team-b/providers');
 
-    fireEvent.click(screen.getByTestId('workspace-switcher-clear'));
-    expect(await screen.findByTestId('workspace-switcher-input')).toHaveValue(
-      '',
+    fireEvent.click(screen.getByTestId('workspace-switcher'));
+    fireEvent.click(
+      within(await screen.findByTestId('workspace-switcher-all')).getByRole(
+        'option',
+      ),
     );
-    expect(screen.getByTestId('workspace-switcher-input')).toHaveAttribute(
-      'placeholder',
+    expect(await screen.findByTestId('workspace-switcher')).toHaveTextContent(
       'Select workspace',
     );
-    expect(screen.queryByTestId('workspace-switcher-clear')).toBeNull();
     // With no workspace chosen, the navigation holds the platform's pages.
     expect(navLinks()).toEqual(PLATFORM_ENTRIES);
-  });
-
-  it('narrows the workspaces to what is typed', async () => {
-    workspaces('team-a', 'team-b');
-    renderShell('/workspaces/team-a/sandboxes');
-
-    fireEvent.change(screen.getByTestId('workspace-switcher-input'), {
-      target: { value: 'b' },
-    });
-    expect(
-      await screen.findByTestId('workspace-option-team-b'),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId('workspace-option-team-a')).toBeNull();
   });
 
   // The shell reads it on every page, so at the navigation's pace, and not

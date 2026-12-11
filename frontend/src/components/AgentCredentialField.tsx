@@ -1,21 +1,26 @@
 import { useState } from 'react';
 import {
-  Divider,
+  Flex,
+  FlexItem,
   FormGroup,
   FormHelperText,
   HelperText,
   HelperTextItem,
+  Label,
   MenuToggle,
   Select,
-  SelectGroup,
   SelectList,
   SelectOption,
   TextInput,
 } from '@patternfly/react-core';
+import { CheckCircleIcon } from '@patternfly/react-icons';
 
 import { useI18n } from '../i18n';
 import type { Provider, ProviderProfile } from '../types';
-import { credentialStorageKey } from '../utils/providerCredentials';
+import {
+  credentialLabel,
+  credentialStorageKey,
+} from '../utils/providerCredentials';
 import FieldHelp from './FieldHelp';
 import CustomEndpointProviderModal from './provider/CustomEndpointProviderModal';
 import ProviderFormModal from './provider/ProviderFormModal';
@@ -34,8 +39,6 @@ type AgentCredentialFieldProps = {
   // it will be once imported. Absent for an agent that works with any model
   // provider.
   profile?: ProviderProfile;
-  // True when creating a credential imports the profile first.
-  importsProfile: boolean;
   providers: Provider[];
   // The profiles the workspace sees, to tell which providers serve models.
   profiles: ProviderProfile[];
@@ -45,7 +48,6 @@ type AgentCredentialFieldProps = {
   // The values typed for a new credential, by storage key.
   values: Record<string, string>;
   onValues: (values: Record<string, string>) => void;
-  newProviderName: string;
   credentialHint?: string;
 };
 
@@ -86,14 +88,14 @@ export const recommendedProviders = (
         })
       : [];
 
-// One dropdown for every agent: the providers that suit it first, then the
-// workspace's others, then a new one, then none.
+// One dropdown for every agent: none at the top, the workspace's providers
+// with the ones that suit the agent first and marked, a new one at the
+// bottom.
 const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
   workspace,
   agentName,
   program,
   profile,
-  importsProfile,
   providers,
   profiles,
   canCreate,
@@ -101,7 +103,6 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
   onChange,
   values,
   onValues,
-  newProviderName,
   credentialHint,
 }) => {
   const { t } = useI18n('sandboxes');
@@ -115,39 +116,30 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
     profiles,
     program,
   );
-  const others = providers.filter(
-    (provider) => !recommended.includes(provider),
-  );
+  const ordered = [
+    ...recommended,
+    ...providers.filter((provider) => !recommended.includes(provider)),
+  ];
   const selected =
     value.kind === 'existing'
       ? providers.find((provider) => provider.metadata.name === value.name)
       : undefined;
   const isRecommended = selected ? recommended.includes(selected) : false;
-  const hosts = (profile?.endpoints ?? []).join(', ');
   const profileName = (type: string) =>
     profiles.find((candidate) => candidate.id === type)?.displayName ?? type;
 
   const newLabel = profile
     ? t('newAgent.credential.newFor', { profile: profile.displayName })
     : t('newAgent.credential.newProvider');
-  const toggleText =
-    value.kind === 'existing'
-      ? value.name
-      : value.kind === 'new'
-        ? newLabel
-        : t('newAgent.credential.none');
-
-  const option = (provider: Provider) => (
-    <SelectOption
-      key={provider.metadata.name}
-      value={provider.metadata.name}
-      description={t('newAgent.credential.ofProfile', {
-        profile: profileName(provider.type),
-      })}
-      data-testid={`new-agent-existing-${provider.metadata.name}`}
+  const badge = (
+    <Label
+      isCompact
+      color="green"
+      icon={<CheckCircleIcon />}
+      data-testid="new-agent-recommended"
     >
-      {provider.metadata.name}
-    </SelectOption>
+      {t('newAgent.credential.recommended')}
+    </Label>
   );
 
   const onSelect = (picked: string) => {
@@ -163,18 +155,11 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
 
   const help =
     value.kind === 'none'
-      ? profile
-        ? t('newAgent.credential.noneHelp', { hosts })
-        : t('newAgent.credential.noneAnyHelp')
-      : value.kind === 'existing'
-        ? isRecommended
-          ? t('newAgent.credential.existingHelp')
-          : profile
-            ? t('newAgent.credential.otherHelp', {
-                profile: profile.displayName,
-                agent: agentName,
-              })
-            : t('newAgent.credential.noProfile')
+      ? t('newAgent.credential.noneHelp')
+      : value.kind === 'existing' && !isRecommended
+        ? profile
+          ? t('newAgent.credential.otherHelp', { agent: agentName })
+          : t('newAgent.credential.noProfile', { program })
         : undefined;
 
   return (
@@ -183,11 +168,8 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
       labelHelp={
         <FieldHelp label={t('newAgent.credential.label')}>
           {profile
-            ? t('newAgent.credential.whyProfile', {
-                agent: agentName,
-                profile: profile.id,
-              })
-            : t('newAgent.credential.whyAny', { agent: agentName })}
+            ? t('newAgent.credential.whyProfile', { profile: profile.id })
+            : t('newAgent.credential.whyAny', { agent: agentName, program })}
         </FieldHelp>
       }
       fieldId="new-agent-credential"
@@ -214,66 +196,56 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
             onClick={() => setOpen((open) => !open)}
             data-testid="new-agent-credential-toggle"
           >
-            {toggleText}
-            {isRecommended && ` · ${t('newAgent.credential.recommended')}`}
+            <Flex
+              spaceItems={{ default: 'spaceItemsSm' }}
+              alignItems={{ default: 'alignItemsCenter' }}
+              flexWrap={{ default: 'nowrap' }}
+            >
+              <FlexItem>
+                {value.kind === 'existing'
+                  ? value.name
+                  : value.kind === 'new'
+                    ? newLabel
+                    : t('newAgent.credential.none')}
+              </FlexItem>
+              {isRecommended && <FlexItem>{badge}</FlexItem>}
+            </Flex>
           </MenuToggle>
         )}
       >
-        {recommended.length > 0 && (
-          <SelectGroup
-            label={
-              profile
-                ? t('newAgent.credential.forAgent', { agent: agentName })
-                : t('newAgent.credential.lists', { program })
-            }
-          >
-            <SelectList>{recommended.map(option)}</SelectList>
-          </SelectGroup>
-        )}
-        {others.length > 0 && (
-          <SelectGroup
-            label={
-              recommended.length > 0
-                ? t('newAgent.credential.others')
-                : t('newAgent.credential.inWorkspace', { workspace })
-            }
-          >
-            <SelectList>{others.map(option)}</SelectList>
-          </SelectGroup>
-        )}
-        {providers.length > 0 && <Divider />}
         <SelectList>
-          {canCreate && (
-            <SelectOption
-              value={NEW}
-              description={
-                profile
-                  ? importsProfile
-                    ? t('newAgent.credential.newImportsHelp', {
-                        profile: profile.id,
-                      })
-                    : t('newAgent.credential.newHelp')
-                  : t('newAgent.credential.newProviderHelp')
-              }
-              data-testid="new-agent-add-credential"
-            >
-              {newLabel}
-            </SelectOption>
-          )}
           <SelectOption value={NONE} data-testid="new-agent-no-credential">
             {t('newAgent.credential.none')}
           </SelectOption>
+          {ordered.map((provider) => (
+            <SelectOption
+              key={provider.metadata.name}
+              value={provider.metadata.name}
+              description={profileName(provider.type)}
+              data-testid={`new-agent-existing-${provider.metadata.name}`}
+            >
+              <Flex
+                justifyContent={{ default: 'justifyContentSpaceBetween' }}
+                alignItems={{ default: 'alignItemsCenter' }}
+                flexWrap={{ default: 'nowrap' }}
+              >
+                <FlexItem>{provider.metadata.name}</FlexItem>
+                {recommended.includes(provider) && <FlexItem>{badge}</FlexItem>}
+              </Flex>
+            </SelectOption>
+          ))}
+          {canCreate && (
+            <SelectOption value={NEW} data-testid="new-agent-add-credential">
+              {newLabel}
+            </SelectOption>
+          )}
         </SelectList>
       </Select>
       {help && (
         <FormHelperText>
           <HelperText>
             <HelperTextItem
-              variant={
-                value.kind === 'existing' && !isRecommended && profile
-                  ? 'warning'
-                  : 'default'
-              }
+              variant={value.kind === 'existing' ? 'warning' : 'default'}
               data-testid="new-agent-credential-help"
             >
               {help}
@@ -288,7 +260,7 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
             return (
               <FormGroup
                 key={credential.name}
-                label={credential.description || credential.name}
+                label={credentialLabel(credential.name)}
                 isRequired={credential.required}
                 fieldId={`new-agent-credential-${credential.name}`}
                 className="pf-v6-u-mb-sm"
@@ -306,17 +278,13 @@ const AgentCredentialField: React.FC<AgentCredentialFieldProps> = ({
               </FormGroup>
             );
           })}
-          <HelperText>
-            <HelperTextItem>
-              {credentialHint ? `${credentialHint} ` : ''}
-              {t('newAgent.credential.saved', {
-                provider: newProviderName,
-                profile: profile.id,
-              })}
-              {importsProfile &&
-                ` ${t('newAgent.credential.imports', { profile: profile.id })}`}
-            </HelperTextItem>
-          </HelperText>
+          {credentialHint && (
+            <HelperText>
+              <HelperTextItem data-testid="new-agent-credential-hint">
+                {credentialHint}
+              </HelperTextItem>
+            </HelperText>
+          )}
         </div>
       )}
       {isFormOpen && (

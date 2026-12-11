@@ -143,51 +143,8 @@ describe('AppLayout role badge', () => {
     mockUser();
   });
 
-  it('shows Standard user when roles include a non-admin role', () => {
-    mockUser({ roles: ['user'] });
-    renderShell('/workspaces', page);
-
-    expect(screen.getByTestId('role-badge-region')).toHaveTextContent(
-      /Role:\s*Standard user/,
-    );
-    expect(screen.getByTestId('role-badge')).toHaveTextContent('Standard user');
-  });
-
-  it('shows Platform admin when roles include the admin role', () => {
+  it('shows no role in the masthead: View identity has it', () => {
     mockUser({ roles: ['admin'] });
-    renderShell('/workspaces', page);
-
-    expect(screen.getByTestId('role-badge-region')).toHaveTextContent(
-      /Role:\s*Platform admin/,
-    );
-    expect(screen.getByTestId('role-badge')).toHaveTextContent(
-      'Platform admin',
-    );
-  });
-
-  it('hides the badge when roles are empty', () => {
-    mockUser({ roles: [] });
-    renderShell('/workspaces', page);
-
-    expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();
-  });
-
-  it('hides the badge when roles are only IdP defaults', () => {
-    mockUser({ roles: ['offline_access', 'default-roles-openshell'] });
-    renderShell('/workspaces', page);
-
-    expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();
-  });
-
-  it('hides the badge when roles are null', () => {
-    mockUser({ roles: null });
-    renderShell('/workspaces', page);
-
-    expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();
-  });
-
-  it('hides the badge while the role is loading', () => {
-    mockUser({ roles: ['user'], isLoading: true });
     renderShell('/workspaces', page);
 
     expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();

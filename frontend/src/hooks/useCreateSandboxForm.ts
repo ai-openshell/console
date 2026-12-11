@@ -77,21 +77,48 @@ type CreateSandboxFormOptions = {
   // is sent as the sandbox's image, so that what the form shows is what the
   // sandbox runs. Without one, no image is sent and the gateway decides.
   defaultImage?: string;
+  // What the form starts with, when another page hands over a sandbox to
+  // finish here (New agent's Advanced configuration).
+  initial?: CreateSandboxPrefill;
 };
+
+export type CreateSandboxPrefill = {
+  name?: string;
+  // A template the workspace has, or else an image.
+  templateName?: string;
+  image?: string;
+  providers?: string[];
+  labels?: Record<string, string>;
+  annotations?: Record<string, string>;
+};
+
+const rowsOf = (record: Record<string, string> | undefined): KeyValueRow[] =>
+  Object.entries(record ?? {}).map(([key, value]) => ({ key, value }));
 
 export const useCreateSandboxForm = ({
   defaultImage = '',
+  initial,
 }: CreateSandboxFormOptions = {}) => {
-  const [name, setName] = useState('');
-  const [startFrom, setStartFrom] = useState<StartFrom>({ kind: 'default' });
+  const [name, setName] = useState(initial?.name ?? '');
+  const [startFrom, setStartFrom] = useState<StartFrom>(
+    initial?.templateName
+      ? { kind: 'template', name: initial.templateName }
+      : initial?.image
+        ? { kind: 'image' }
+        : { kind: 'default' },
+  );
   const isFromTemplate = startFrom.kind === 'template';
   // The image typed for "An image of my own". It is kept while another start
   // is chosen, so that coming back finds it.
-  const [image, setImage] = useState('');
+  const [image, setImage] = useState(
+    initial?.templateName ? '' : (initial?.image ?? ''),
+  );
   const [gpuCount, setGpuCount] = useState('');
   const [cpu, setCpu] = useState('');
   const [memory, setMemory] = useState('');
-  const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
+  const [selectedProviders, setSelectedProviders] = useState<string[]>(
+    initial?.providers ?? [],
+  );
 
   // The policy is held once, as the text of its file. The form's fields are
   // views of parts of it: each reads its part from the policy the text reads
@@ -172,12 +199,18 @@ export const useCreateSandboxForm = ({
   // Run and resources. All of them are optional, and a form that leaves them
   // alone sends the request it always sent.
   const [envRows, setEnvRows] = useState<KeyValueRow[]>([]);
-  const [labelRows, setLabelRows] = useState<KeyValueRow[]>([]);
-  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>([]);
+  const [labelRows, setLabelRows] = useState<KeyValueRow[]>(() =>
+    rowsOf(initial?.labels),
+  );
+  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>(() =>
+    rowsOf(initial?.annotations),
+  );
   const [logLevel, setLogLevel] = useState('');
   const [runtimeClassName, setRuntimeClassName] = useState('');
   const [driverConfigText, setDriverConfigText] = useState('');
-  const [isAdvancedExpanded, setAdvancedExpanded] = useState(false);
+  const [isAdvancedExpanded, setAdvancedExpanded] = useState(
+    Boolean(initial?.labels || initial?.annotations),
+  );
   const launch = useSandboxLaunchOptions();
 
   const gpuInvalid = gpuCount !== '' && !/^[0-9]+$/.test(gpuCount);
