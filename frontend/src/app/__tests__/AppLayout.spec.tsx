@@ -219,7 +219,6 @@ describe('AppLayout platform-admin gating', () => {
     renderShell('/workspaces', page);
 
     expect(navLink('Gateway')).toBeInTheDocument();
-    expect(screen.getByTestId('nav-all-workspaces')).toBeInTheDocument();
     expect(navLink('Global policy')).toBeInTheDocument();
     expect(navLink('Settings')).toBeInTheDocument();
   });

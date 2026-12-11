@@ -1,8 +1,6 @@
 export default {
   nav: {
     gateway: 'Gateway',
-    // The link above the switcher, to the list of workspaces.
-    allWorkspaces: 'All workspaces',
     // The heading over the platform admin's pages.
     platform: 'Platform',
     proposals: 'Proposals',
@@ -17,11 +15,10 @@ export default {
     members: 'Members',
     // The switcher above the workspace's entries.
     workspace: 'Workspace',
-    // The switcher's entry that shows every workspace's things together. Not
-    // "All workspaces", which is the list of workspaces above it.
-    allWorkspacesScope: 'Every workspace',
-    allWorkspacesScopeDetail: 'Sandboxes, providers and more from all of them',
-    noWorkspace: 'No workspace',
+    selectWorkspace: 'Select workspace',
+    // The switcher's clear button, which leads to the list of workspaces.
+    clearWorkspace: 'Back to all workspaces',
+    noWorkspaceMatches: 'No workspace matches “{{filter}}”',
     primary: 'Primary navigation',
     global: 'Global navigation',
   },

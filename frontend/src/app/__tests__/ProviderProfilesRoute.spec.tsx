@@ -64,7 +64,6 @@ jest.mock('../../pages/WorkspaceDetailPage', () => mockPage('workspace'));
 jest.mock('../../pages/SandboxDetailPage', () => mockPage('sandbox'));
 jest.mock('../../pages/ProviderDetailPage', () => mockPage('provider'));
 jest.mock('../../pages/GlobalPolicyPage', () => mockPage('global-policy'));
-jest.mock('../../pages/ProposalsPage', () => mockPage('proposals'));
 jest.mock('../../pages/SettingsPage', () => mockPage('settings'));
 
 import AuthenticatedRoutes from '../AuthenticatedRoutes';

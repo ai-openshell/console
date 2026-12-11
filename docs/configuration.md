@@ -38,7 +38,7 @@ Six variables hide features in the UI. Each is on unless set to something other 
 | `FEATURE_FILE_TRANSFER` | The sandbox Files tab |
 | `FEATURE_SETTINGS` | Settings in the navigation, the sandbox Settings tab, and the proposal-approval field of the create forms |
 | `FEATURE_GLOBAL_POLICY` | Global policy in the navigation |
-| `FEATURE_SERVICES` | The Services tabs of a sandbox, a workspace and the all-workspaces page |
+| `FEATURE_SERVICES` | The Services tabs of a sandbox and a workspace |
 | `FEATURE_DRAFT_POLICY` | The sandbox Proposals tab and the pending proposals in the sandbox list |
 
 Flags hide features in the UI; they are not access control. The BFF serves every route whatever they say, the Settings and Global policy pages still open by their address, and the gateway decides access. The Helm chart sets none, so a chart install has every feature on.

@@ -1,9 +1,7 @@
 // The workspace the navigation is in. Almost everything a person does is in
 // one workspace (its sandboxes, providers, proposals), so the navigation
 // holds one, shows that workspace's things as its entries, and offers a
-// switcher above them. A platform admin can also choose every workspace at
-// once, which is the scope the gateway serves its cross-workspace lists in
-// (hard fact 12), to platform admins only.
+// switcher above them.
 
 export type NavSection =
   | 'sandboxes'
@@ -24,62 +22,33 @@ export const NAV_SECTIONS: NavSection[] = [
   'members',
 ];
 
-// What a URL says about the scope: a workspace's name, every workspace, or
-// nothing (a platform page, which belongs to no workspace).
+// What a URL says about the scope: a workspace's name, or nothing (a
+// platform page, or the list of workspaces, which belong to none).
 export type LocationScope = {
   workspace?: string;
-  isAll: boolean;
   section?: NavSection;
 };
 
 const isSection = (value: string | undefined): value is NavSection =>
   NAV_SECTIONS.includes(value as NavSection);
 
-export const scopeOfLocation = (
-  pathname: string,
-  search = '',
-): LocationScope => {
+export const scopeOfLocation = (pathname: string): LocationScope => {
   const inWorkspace = /^\/workspaces\/([^/]+)(?:\/([^/]+))?/.exec(pathname);
   if (inWorkspace) {
     const [, workspace, segment] = inWorkspace;
     return {
       workspace: decodeURIComponent(workspace),
-      isAll: false,
       // Creating a sandbox is part of Sandboxes; the bare workspace URL
       // leads there too.
       section: isSection(segment) ? segment : 'sandboxes',
     };
   }
-  if (pathname === '/sandboxes') return { isAll: true, section: 'sandboxes' };
-  if (pathname === '/proposals') return { isAll: true, section: 'proposals' };
-  if (pathname === '/all-workspaces') {
-    const tab = new URLSearchParams(search).get('tab') ?? undefined;
-    return { isAll: true, section: isSection(tab) ? tab : 'providers' };
-  }
-  return { isAll: false };
+  return {};
 };
 
-// Where a section is, in a workspace or across all of them. Members exist in
-// one workspace only, so across all of them the way leads to Sandboxes.
-export const sectionPath = (
-  scope: { workspace: string } | 'all',
-  section: NavSection,
-): string => {
-  if (scope !== 'all') {
-    return `/workspaces/${encodeURIComponent(scope.workspace)}/${section}`;
-  }
-  switch (section) {
-    case 'proposals':
-      return '/proposals';
-    case 'providers':
-      return '/all-workspaces';
-    case 'templates':
-    case 'services':
-      return `/all-workspaces?tab=${section}`;
-    default:
-      return '/sandboxes';
-  }
-};
+// Where a section of a workspace is.
+export const sectionPath = (workspace: string, section: NavSection): string =>
+  `/workspaces/${encodeURIComponent(workspace)}/${section}`;
 
 // The section a `?tab=` of the old one-page workspace view leads to now.
 export const sectionOfLegacyTab = (

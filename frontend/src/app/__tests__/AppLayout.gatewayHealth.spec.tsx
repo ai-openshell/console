@@ -24,10 +24,7 @@ jest.mock('../../api/draftSummary', () => ({
   useAllWorkspacesDraftSummary: () => ({ totalPending: 0, items: [] }),
   useWorkspaceDraftSummary: () => ({ totalPending: 0, items: [] }),
 }));
-// The shell counts sandboxes and workspaces for their nav badges. None here.
-jest.mock('../../api/allWorkspaces', () => ({
-  useAllSandboxes: () => ({ data: [] }),
-}));
+// The shell reads the workspaces for its switcher. None here.
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: () => ({ data: [] }),
 }));

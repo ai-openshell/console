@@ -29,15 +29,11 @@ import {
   PageSidebar,
   PageSidebarBody,
   PageToggleButton,
-  Select,
-  SelectList,
-  SelectOption,
   Toolbar,
   ToolbarContent,
   ToolbarItem,
 } from '@patternfly/react-core';
 import {
-  AngleLeftIcon,
   BarsIcon,
   MoonIcon,
   QuestionCircleIcon,
@@ -47,7 +43,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import openshellLogo from '~/assets/openshell-logo.svg';
 import openshellLogoDark from '~/assets/openshell-logo-dark.svg';
-import { useAllSandboxes } from '../api/allWorkspaces';
 import { useGatewayCompatibility } from '../api/gateway';
 import { useCurrentUser, useFeatureFlags } from '../api/auth';
 import {
@@ -58,6 +53,7 @@ import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
 import CurrentUserModal from '../components/CurrentUserModal';
 import GatewayCompatibilityAlert from '../components/GatewayCompatibilityAlert';
+import WorkspaceSwitcher from './WorkspaceSwitcher';
 import GatewayStatusIndicator from '../components/GatewayStatusIndicator';
 import RoleBadge from '../components/RoleBadge';
 import { useI18n } from '../i18n';
@@ -134,15 +130,11 @@ const PLATFORM_ENTRIES: {
   { path: '/settings', labelKey: 'nav.settings', featureKey: 'settings' },
 ];
 
-// The switcher's value for every workspace at once.
-const ALL_WORKSPACES = '\u0000all';
-
 const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   const { t } = useI18n('common');
   const location = useLocation();
   const navigate = useNavigate();
   const user = useCurrentUser({ notifySessionExpired: false });
-  const [isSwitcherOpen, setSwitcherOpen] = useState(false);
   const {
     isPlatformAdmin,
     isUser,
@@ -175,39 +167,29 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   // page and the Gateway page use, so an admin on either is not polling it
   // twice. The BFF answers it with one draft read per sandbox on the gateway,
   // so the shell's own pace is NAV_COUNT_POLL_MS, not the pages'.
-  const { totalPending: pendingProposals, items: pendingBySandbox } =
-    useAllWorkspacesDraftSummary(features.draftPolicy && isPlatformAdmin, {
+  const { items: pendingBySandbox } = useAllWorkspacesDraftSummary(
+    features.draftPolicy && isPlatformAdmin,
+    {
       refetchInterval: NAV_COUNT_POLL_MS,
-    });
-  // How many sandboxes the gateway has, on the Sandboxes entry. The unfiltered
-  // all-workspaces list — the same query the Sandboxes page reads when no
-  // label selector is set — so an admin looking at that list is not polling
-  // it twice. A platform admin only: the gateway refuses the list to anyone
-  // else, and the shell is mounted on every page.
-  const { data: allSandboxes } = useAllSandboxes(undefined, {
-    enabled: isPlatformAdmin,
-    refetchInterval: NAV_COUNT_POLL_MS,
-  });
-  const sandboxCount = allSandboxes?.length ?? 0;
-  // How many workspaces the signed-in user can see, on the Workspaces entry.
-  // The same unfiltered list the Workspaces page reads, so looking at that
-  // list is not a second poll. Unlike the sandboxes count this is for every
-  // user with a role: the gateway answers each with the workspaces they are
-  // in. A user with no role is shown the entitlement page and no navigation,
+    },
+  );
+  // The workspaces the signed-in user can see, for the switcher. The same
+  // unfiltered list the Workspaces page reads, so looking at that list is
+  // not a second poll. The gateway answers each user with the workspaces
+  // they are in. A user with no role is shown the entitlement page and no navigation,
   // so nothing is asked for them.
   const { data: workspaces } = useWorkspaces(undefined, {
     enabled: !isRoleLoading && !isUnentitled,
     refetchInterval: NAV_COUNT_POLL_MS,
   });
-  const workspaceCount = workspaces?.length ?? 0;
 
   // The workspace the navigation is in: the one the URL names, else, on a
-  // page that belongs to none, the one last worked in. Every workspace at
-  // once is a scope of its own, for platform admins.
-  const here = scopeOfLocation(location.pathname, location.search);
+  // platform page, the one last worked in. On the list of workspaces none is
+  // chosen, and the navigation holds the platform's pages only.
+  const here = scopeOfLocation(location.pathname);
   const workspaceNames = (workspaces ?? []).map((w) => w.metadata.name);
-  const isAllScope = here.isAll && isPlatformAdmin;
-  const currentWorkspace = isAllScope
+  const isWorkspaceList = location.pathname === '/workspaces';
+  const currentWorkspace = isWorkspaceList
     ? undefined
     : (here.workspace ?? defaultWorkspace(workspaceNames, recallWorkspace()));
   useEffect(() => {
@@ -381,38 +363,20 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
     </Masthead>
   );
 
-  const scope = isAllScope
-    ? ('all' as const)
-    : currentWorkspace
-      ? { workspace: currentWorkspace }
-      : undefined;
-  // An entry is the current one only while the URL is in the scope the
-  // navigation shows: on a platform page none of the workspace's entries is.
-  const inScope = isAllScope || !!here.workspace;
-  const sectionEntries: NavEntry[] = scope
+  // An entry is the current one only while the URL is in the workspace: on a
+  // platform page none of the workspace's entries is.
+  const sectionEntries: NavEntry[] = currentWorkspace
     ? SECTION_ENTRIES.filter(
-        (entry) =>
-          (!entry.featureKey || features[entry.featureKey]) &&
-          // Members and profiles are of one workspace: there is no list of
-          // either across workspaces.
-          !(
-            scope === 'all' &&
-            (entry.section === 'members' || entry.section === 'profiles')
-          ),
+        (entry) => !entry.featureKey || features[entry.featureKey],
       ).map((entry) => ({
         id: `section-${entry.section}`,
         label: t(entry.labelKey),
-        to: sectionPath(scope, entry.section),
-        isActive: inScope && here.section === entry.section,
+        to: sectionPath(currentWorkspace, entry.section),
+        isActive: !!here.workspace && here.section === entry.section,
         badge:
           entry.section === 'proposals'
-            ? {
-                count: scope === 'all' ? pendingProposals : pendingHere,
-                testId: 'proposals-badge',
-              }
-            : entry.section === 'sandboxes' && scope === 'all'
-              ? { count: sandboxCount, testId: 'sandboxes-badge' }
-              : undefined,
+            ? { count: pendingHere, testId: 'proposals-badge' }
+            : undefined,
       }))
     : [];
   const platformEntries: NavEntry[] = isPlatformAdmin
@@ -450,98 +414,23 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
 
   // Changing the workspace keeps the place: Providers of one becomes
   // Providers of the other.
-  const switchTo = (value: string) => {
-    setSwitcherOpen(false);
-    const section = (inScope && here.section) || 'sandboxes';
-    navigate(
-      sectionPath(
-        value === ALL_WORKSPACES ? 'all' : { workspace: value },
-        section,
-      ),
-    );
-  };
+  const switchTo = (workspace: string) =>
+    navigate(sectionPath(workspace, here.section ?? 'sandboxes'));
 
   const switcher = (workspaceNames.length > 0 || isPlatformAdmin) && (
     <PageSidebarBody isFilled={false}>
-      {/* The list of workspaces is above the one that is open, as the way
-          back out of it. */}
-      {isPlatformAdmin && (
-        <Button
-          variant="link"
-          isInline
-          icon={<AngleLeftIcon />}
-          component={(props) => <Link {...props} to="/workspaces" />}
-          className="pf-v6-u-mb-sm"
-          data-testid="nav-all-workspaces"
-          aria-current={
-            location.pathname === '/workspaces' ? 'page' : undefined
-          }
-        >
-          {t('nav.allWorkspaces')}
-          {workspaceCount > 0 && (
-            <Badge
-              isRead
-              className="pf-v6-u-ml-sm"
-              data-testid="workspaces-badge"
-            >
-              {workspaceCount}
-            </Badge>
-          )}
-        </Button>
-      )}
       <Content
         component="small"
-        id="workspace-switcher-label"
         className="pf-v6-u-display-block pf-v6-u-mb-xs"
       >
         {t('nav.workspace')}
       </Content>
-      <Select
-        isOpen={isSwitcherOpen}
-        selected={isAllScope ? ALL_WORKSPACES : currentWorkspace}
-        onSelect={(_event, value) => switchTo(String(value))}
-        onOpenChange={setSwitcherOpen}
-        aria-labelledby="workspace-switcher-label"
-        isScrollable
-        toggle={(ref) => (
-          <MenuToggle
-            ref={ref}
-            isFullWidth
-            isExpanded={isSwitcherOpen}
-            onClick={() => setSwitcherOpen((open) => !open)}
-            aria-labelledby="workspace-switcher-label"
-            data-testid="workspace-switcher"
-          >
-            {isAllScope
-              ? t('nav.allWorkspacesScope')
-              : (currentWorkspace ?? t('nav.noWorkspace'))}
-          </MenuToggle>
-        )}
-      >
-        <SelectList>
-          {isPlatformAdmin && (
-            <SelectOption
-              value={ALL_WORKSPACES}
-              description={t('nav.allWorkspacesScopeDetail')}
-              data-testid="workspace-option-all"
-            >
-              {t('nav.allWorkspacesScope')}
-            </SelectOption>
-          )}
-          {isPlatformAdmin && workspaceNames.length > 0 && (
-            <Divider component="li" />
-          )}
-          {workspaceNames.map((name) => (
-            <SelectOption
-              key={name}
-              value={name}
-              data-testid={`workspace-option-${name}`}
-            >
-              {name}
-            </SelectOption>
-          ))}
-        </SelectList>
-      </Select>
+      <WorkspaceSwitcher
+        workspaceNames={workspaceNames}
+        selected={currentWorkspace}
+        onSelect={switchTo}
+        onClear={() => navigate('/workspaces')}
+      />
     </PageSidebarBody>
   );
 

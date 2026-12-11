@@ -19,8 +19,6 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 
-import AllSandboxesPage from '../pages/AllSandboxesPage';
-import AllWorkspacesPage from '../pages/AllWorkspacesPage';
 import EntitlementPage from '../pages/EntitlementPage';
 import GatewayOverviewPage from '../pages/GatewayOverviewPage';
 import WorkspaceListPage from '../pages/WorkspaceListPage';
@@ -31,7 +29,6 @@ import ProviderProfilesPage from '../pages/ProviderProfilesPage';
 import GlobalPolicyPage from '../pages/GlobalPolicyPage';
 import CreateSandboxPage from '../pages/CreateSandboxPage';
 import NewAgentPage from '../pages/NewAgentPage';
-import ProposalsPage from '../pages/ProposalsPage';
 import SettingsPage from '../pages/SettingsPage';
 import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
@@ -70,10 +67,7 @@ const SectionCrumbs: React.FC<{
       <Breadcrumb>
         <BreadcrumbItem
           render={({ className }) => (
-            <Link
-              className={className}
-              to={sectionPath({ workspace }, section)}
-            >
+            <Link className={className} to={sectionPath(workspace, section)}>
               {t(`nav.${section}`)}
             </Link>
           )}
@@ -94,7 +88,7 @@ const WorkspaceHomeRedirect: React.FC = () => {
   }
   const { section, search } = sectionOfLegacyTab(searchParams.get('tab'));
   return (
-    <Navigate to={`${sectionPath({ workspace }, section)}${search}`} replace />
+    <Navigate to={`${sectionPath(workspace, section)}${search}`} replace />
   );
 };
 
@@ -114,7 +108,7 @@ const HomeRedirect: React.FC = () => {
   );
   return (
     <Navigate
-      to={workspace ? sectionPath({ workspace }, 'sandboxes') : '/workspaces'}
+      to={workspace ? sectionPath(workspace, 'sandboxes') : '/workspaces'}
       replace
     />
   );
@@ -179,7 +173,7 @@ const CreateSandboxRoute: React.FC = () => {
         onCreated={(name) =>
           navigate(`/workspaces/${workspace}/sandboxes/${name}`)
         }
-        onCancel={() => navigate(sectionPath({ workspace }, 'sandboxes'))}
+        onCancel={() => navigate(sectionPath(workspace, 'sandboxes'))}
       />
     </>
   );
@@ -307,22 +301,11 @@ const AuthenticatedRoutes: React.FC<{ sessionAlert?: React.ReactNode }> = ({
           </AdminRoute>
         }
       />
-      <Route
-        path="/sandboxes"
-        element={
-          <AdminRoute>
-            <AllSandboxesPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/all-workspaces"
-        element={
-          <AdminRoute>
-            <AllWorkspacesPage />
-          </AdminRoute>
-        }
-      />
+      {/* The lists across every workspace that used to be here: an old link
+          lands in the workspace last worked in. */}
+      {['/sandboxes', '/all-workspaces', '/proposals'].map((path) => (
+        <Route key={path} path={path} element={<Navigate to="/" replace />} />
+      ))}
       <Route
         path="/provider-profiles"
         element={
@@ -331,11 +314,6 @@ const AuthenticatedRoutes: React.FC<{ sessionAlert?: React.ReactNode }> = ({
           </AdminRoute>
         }
       />
-      {/* Not behind AdminRoute: proposals are a sandbox's, and a standard
-          user reviews the ones in the workspaces they are a member of. Only
-          the cross-workspace rollup needs a platform admin, and the page
-          falls back to a request per workspace without one. */}
-      <Route path="/proposals" element={<ProposalsPage />} />
       <Route path="/workspaces" element={<WorkspaceListRoute />} />
       <Route
         path="/workspaces/:workspace"

@@ -59,8 +59,6 @@ jest.mock('../../pages/WorkspaceDetailPage', () => {
   };
   return { __esModule: true, default: MockWorkspacePage };
 });
-jest.mock('../../pages/AllSandboxesPage', () => mockPage('sandboxes'));
-jest.mock('../../pages/AllWorkspacesPage', () => mockPage('all-workspaces'));
 jest.mock('../../pages/EntitlementPage', () => mockPage('entitlement-screen'));
 jest.mock('../../pages/GatewayOverviewPage', () => mockPage('gateway'));
 jest.mock('../../pages/WorkspaceListPage', () => mockPage('workspace-list'));
@@ -88,22 +86,14 @@ describe('AuthenticatedRoutes', () => {
     window.localStorage.clear();
   });
 
-  // The gateway answers the lists across workspaces for platform admins
-  // only. The route does not decide that: it just does not send anyone else
-  // to a page that could only show them a refusal.
-  it('shows the all-workspaces page to a platform admin', () => {
-    mockRole = { ...entitledUser(), isPlatformAdmin: true };
-    renderAt('/all-workspaces');
-
-    expect(screen.getByTestId('all-workspaces')).toBeInTheDocument();
-  });
-
-  // Said, not redirected: a shared link or a typed URL would otherwise land
-  // on Workspaces with no word of why.
+  // A platform page is for platform admins. The route does not decide that
+  // for the gateway: it just does not send anyone else to a page that could
+  // only show them a refusal. Said, not redirected: a shared link or a typed
+  // URL would otherwise land on Workspaces with no word of why.
   it('tells anyone else the page needs a platform admin', () => {
-    renderAt('/all-workspaces');
+    renderAt('/settings');
 
-    expect(screen.queryByTestId('all-workspaces')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('settings')).not.toBeInTheDocument();
     expect(screen.getByTestId('admin-only-page')).toHaveTextContent(
       'This page needs a platform admin',
     );
@@ -113,25 +103,25 @@ describe('AuthenticatedRoutes', () => {
     );
   });
 
-  it('shows the sandboxes page to a platform admin', () => {
-    mockRole = { ...entitledUser(), isPlatformAdmin: true };
-    renderAt('/sandboxes');
-
-    expect(screen.getByTestId('sandboxes')).toBeInTheDocument();
-  });
-
-  it('keeps anyone else out of the sandboxes of every workspace', () => {
-    renderAt('/sandboxes');
-
-    expect(screen.queryByTestId('sandboxes')).not.toBeInTheDocument();
-    expect(screen.getByTestId('admin-only-page')).toBeInTheDocument();
-  });
+  // The lists across every workspace are gone; an old link to one lands in
+  // the workspace last worked in.
+  it.each([['/sandboxes'], ['/all-workspaces'], ['/proposals']])(
+    'sends %s to the sandboxes of a workspace',
+    (route) => {
+      mockRole = { ...entitledUser(), isPlatformAdmin: true };
+      mockWorkspaces = [{ metadata: { name: 'team-a' } }];
+      renderAt(route);
+      expect(screen.getByTestId('workspace')).toHaveTextContent(
+        'team-a/sandboxes',
+      );
+    },
+  );
 
   it('decides nothing while the role is still loading', () => {
     mockRole = { ...entitledUser(), isLoading: true };
-    renderAt('/all-workspaces');
+    renderAt('/settings');
 
-    expect(screen.queryByTestId('all-workspaces')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('settings')).not.toBeInTheDocument();
     expect(screen.queryByTestId('workspace-list')).not.toBeInTheDocument();
     expect(screen.queryByTestId('admin-only-page')).not.toBeInTheDocument();
   });

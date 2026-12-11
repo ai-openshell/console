@@ -67,7 +67,6 @@ jest.mock('~/assets/openshell-logo-dark.svg', () => ({
   default: 'openshell-logo-dark.svg',
 }));
 
-import { useAllSandboxes } from '../../api/allWorkspaces';
 import {
   useAllWorkspacesDraftSummary,
   useWorkspaceDraftSummary,
@@ -76,7 +75,6 @@ import { NAV_COUNT_POLL_MS } from '../../constants';
 import { useWorkspaces } from '../../api/workspaces';
 import AppLayout from '../AppLayout';
 
-const mockUseAllSandboxes = useAllSandboxes as jest.Mock;
 const mockUseWorkspaces = useWorkspaces as jest.Mock;
 
 const renderShell = (route: string) =>
@@ -133,8 +131,6 @@ describe('AppLayout navigation', () => {
     mockPendingItems = [];
     mockPendingHere = 0;
     window.localStorage.clear();
-    mockUseAllSandboxes.mockReset();
-    mockUseAllSandboxes.mockReturnValue({ data: [] });
     mockUseWorkspaces.mockReset();
     mockUseWorkspaces.mockReturnValue({ data: [] });
   });
@@ -165,7 +161,7 @@ describe('AppLayout navigation', () => {
     workspaces('team-a', 'team-b');
     renderShell('/workspaces/team-b/providers');
 
-    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
+    expect(screen.getByTestId('workspace-switcher-input')).toHaveValue(
       'team-b',
     );
     expect(navLinks()).toEqual(WORKSPACE_ENTRIES('team-b'));
@@ -184,18 +180,12 @@ describe('AppLayout navigation', () => {
     expect(primaryNav().getByTestId('nav-platform-group')).toHaveTextContent(
       /^Platform/,
     );
-    // The way back to the list of workspaces is above the switcher.
-    expect(screen.getByTestId('nav-all-workspaces')).toHaveAttribute(
-      'href',
-      '/workspaces',
-    );
   });
 
-  it('shows a standard user no Platform heading and no link to every workspace', () => {
+  it('shows a standard user no Platform heading', () => {
     workspaces('team-a');
     renderShell('/workspaces/team-a/sandboxes');
     expect(primaryNav().queryByTestId('nav-platform-group')).toBeNull();
-    expect(screen.queryByTestId('nav-all-workspaces')).toBeNull();
   });
 
   // A platform page belongs to no workspace. The navigation stays in the one
@@ -207,7 +197,7 @@ describe('AppLayout navigation', () => {
     first.unmount();
     renderShell('/gateway');
 
-    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
+    expect(screen.getByTestId('workspace-switcher-input')).toHaveValue(
       'team-b',
     );
     expect(currentNavItem()).toHaveTextContent(/^Gateway$/);
@@ -225,45 +215,6 @@ describe('AppLayout navigation', () => {
     expect(primaryNav().queryAllByRole('link', { hidden: true })).toEqual([]);
   });
 
-  // Every workspace at once is the scope the gateway serves its
-  // cross-workspace lists in, to platform admins only. Members are of one
-  // workspace, so that entry goes.
-  it('shows the lists across workspaces in the All workspaces scope', () => {
-    mockIsPlatformAdmin = true;
-    workspaces('team-a');
-    renderShell('/sandboxes');
-
-    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
-      'Every workspace',
-    );
-    expect(navLinks()).toEqual([
-      ['Sandboxes', '/sandboxes'],
-      ['Providers', '/all-workspaces'],
-      ['Proposals', '/proposals'],
-      ['Templates', '/all-workspaces?tab=templates'],
-      ['Services', '/all-workspaces?tab=services'],
-      ...PLATFORM_ENTRIES,
-    ]);
-    expect(mockUseAllSandboxes).toHaveBeenCalledWith(undefined, {
-      enabled: true,
-      refetchInterval: NAV_COUNT_POLL_MS,
-    });
-  });
-
-  it('does not put anyone else in the All workspaces scope', () => {
-    workspaces('team-a');
-    renderShell('/proposals');
-
-    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
-      'team-a',
-    );
-    expect(navLinks()).toEqual(WORKSPACE_ENTRIES('team-a'));
-    expect(mockUseAllSandboxes).toHaveBeenCalledWith(undefined, {
-      enabled: false,
-      refetchInterval: NAV_COUNT_POLL_MS,
-    });
-  });
-
   // Each entry is current only on its own pages: a sandbox's page and the
   // create page are part of Sandboxes.
   it.each([
@@ -271,9 +222,6 @@ describe('AppLayout navigation', () => {
     ['/workspaces/team-a/create-sandbox', 'Sandboxes'],
     ['/workspaces/team-a/providers/claude', 'Providers'],
     ['/workspaces/team-a/proposals', 'Proposals'],
-    ['/sandboxes', 'Sandboxes'],
-    ['/all-workspaces', 'Providers'],
-    ['/all-workspaces?tab=services', 'Services'],
     ['/provider-profiles', 'Provider profiles'],
   ])('marks the right entry as current on %s', (route, entry) => {
     mockIsPlatformAdmin = true;
@@ -289,37 +237,19 @@ describe('AppLayout navigation', () => {
     workspaces('team-a', 'team-b');
     renderShell('/workspaces/team-a/providers');
 
-    fireEvent.click(screen.getByTestId('workspace-switcher'));
+    fireEvent.click(screen.getByTestId('workspace-switcher-input'));
     fireEvent.click(
       within(await screen.findByTestId('workspace-option-team-b')).getByRole(
         'option',
       ),
     );
-    expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
+    expect(screen.getByTestId('workspace-switcher-input')).toHaveValue(
       'team-b',
     );
     expect(currentNavItem()).toHaveAttribute(
       'href',
       '/workspaces/team-b/providers',
     );
-
-    fireEvent.click(screen.getByTestId('workspace-switcher'));
-    fireEvent.click(
-      within(await screen.findByTestId('workspace-option-all')).getByRole(
-        'option',
-      ),
-    );
-    expect(currentNavItem()).toHaveAttribute('href', '/all-workspaces');
-  });
-
-  it('offers All workspaces to a platform admin only', async () => {
-    workspaces('team-a');
-    renderShell('/workspaces/team-a/sandboxes');
-    fireEvent.click(screen.getByTestId('workspace-switcher'));
-    await screen.findByTestId('workspace-option-team-a');
-    expect(
-      screen.queryByTestId('workspace-option-all'),
-    ).not.toBeInTheDocument();
   });
 
   // The badge is the whole point of the entry: how many requests are waiting
@@ -338,14 +268,6 @@ describe('AppLayout navigation', () => {
     expect(screen.getByTestId('proposals-badge')).toHaveTextContent('2');
     // No second read for it.
     expect(useWorkspaceDraftSummary).toHaveBeenCalledWith('team-a', false);
-  });
-
-  it('counts every workspace in the All workspaces scope', () => {
-    mockIsPlatformAdmin = true;
-    mockPendingProposals = 5;
-    workspaces('team-a');
-    renderShell('/proposals');
-    expect(screen.getByTestId('proposals-badge')).toHaveTextContent('5');
   });
 
   // A standard user's count is one request, for the workspace they are in.
@@ -378,29 +300,37 @@ describe('AppLayout navigation', () => {
     });
   });
 
-  it("counts the sandboxes of every workspace on that scope's entry", () => {
-    mockIsPlatformAdmin = true;
-    mockUseAllSandboxes.mockReturnValue({ data: [{}, {}, {}] });
-    workspaces('team-a');
-    renderShell('/sandboxes');
-    expect(screen.getByTestId('sandboxes-badge')).toHaveTextContent('3');
-  });
-
-  it('marks the All workspaces link as current on the list of workspaces', () => {
-    mockIsPlatformAdmin = true;
-    workspaces('team-a');
-    renderShell('/workspaces');
-    expect(screen.getByTestId('nav-all-workspaces')).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-  });
-
-  it('counts the workspaces on the All workspaces link', () => {
+  // Clearing the switcher is the way back to the list of workspaces, for
+  // everyone, and there it holds no workspace.
+  it('goes to the list of workspaces when the switcher is cleared', async () => {
     mockIsPlatformAdmin = true;
     workspaces('team-a', 'team-b');
-    renderShell('/workspaces');
-    expect(screen.getByTestId('workspaces-badge')).toHaveTextContent('2');
+    renderShell('/workspaces/team-b/providers');
+
+    fireEvent.click(screen.getByTestId('workspace-switcher-clear'));
+    expect(await screen.findByTestId('workspace-switcher-input')).toHaveValue(
+      '',
+    );
+    expect(screen.getByTestId('workspace-switcher-input')).toHaveAttribute(
+      'placeholder',
+      'Select workspace',
+    );
+    expect(screen.queryByTestId('workspace-switcher-clear')).toBeNull();
+    // With no workspace chosen, the navigation holds the platform's pages.
+    expect(navLinks()).toEqual(PLATFORM_ENTRIES);
+  });
+
+  it('narrows the workspaces to what is typed', async () => {
+    workspaces('team-a', 'team-b');
+    renderShell('/workspaces/team-a/sandboxes');
+
+    fireEvent.change(screen.getByTestId('workspace-switcher-input'), {
+      target: { value: 'b' },
+    });
+    expect(
+      await screen.findByTestId('workspace-option-team-b'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('workspace-option-team-a')).toBeNull();
   });
 
   // The shell reads it on every page, so at the navigation's pace, and not
@@ -463,7 +393,6 @@ describe('AppLayout identity', () => {
     mockIsPlatformAdmin = false;
     mockIsUser = true;
     mockIsUnentitled = false;
-    mockUseAllSandboxes.mockReturnValue({ data: [] });
     mockUser = {
       subject: 'f3b1c2d4',
       displayName: 'Ada Lovelace',
