@@ -165,7 +165,10 @@ sign-in off, one platform admin). ADR 0006 records the decisions.
   Sandboxes page) is a gallery of the workspace's agents, then the starters
   it does not have: Claude Code, Codex, GitHub Copilot and OpenCode, all on
   the community `base` image. Choosing one shows its image and command, a
-  credential (a provider the workspace has, a new one typed in, or none),
+  credential in one dropdown (the providers that suit the agent first,
+  recommended and chosen for you: those of its profile, or for an agent
+  with no profile those whose profile lists its program; then the
+  workspace's others, a new one, or none),
   an optional name, and "What this creates": the steps, and the same steps
   as `openshell` commands to copy. Create runs them with progress, says
   which step failed and tries again from there, and opens the sandbox's
