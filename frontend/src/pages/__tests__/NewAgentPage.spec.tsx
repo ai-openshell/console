@@ -327,7 +327,7 @@ describe('NewAgentPage', () => {
       screen.getByTestId('new-agent-summary-credential'),
     ).toHaveTextContent('New provider claude-code');
     expect(screen.getByTestId('new-agent-summary')).toHaveTextContent(
-      'imported from OpenShell v0.1.9',
+      /imported from OpenShell v\d+\.\d+\.\d+/,
     );
     fireEvent.click(screen.getByTestId('new-agent-advanced'));
     // A starter's template isn't in the workspace yet, so its image goes.

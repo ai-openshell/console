@@ -39,7 +39,7 @@ import {
   upstreamProfileText,
   type Agent,
 } from '../agents/agents';
-import { UPSTREAM_PROFILE_RELEASE } from '../agents/upstreamProfiles';
+import { UPSTREAM_PROFILE_RELEASE } from '../utils/upstreamProfiles';
 import {
   AgentStepError,
   runAgentPlan,

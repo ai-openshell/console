@@ -23,7 +23,7 @@ import type {
   ProfileCredential,
   SandboxTemplate,
 } from '../types';
-import { UPSTREAM_PROFILES } from './upstreamProfiles';
+import { UPSTREAM_PROFILES } from '../utils/upstreamProfiles';
 
 export const AGENT_LABEL = 'console.openshell.ai/kind';
 export const AGENT_LABEL_VALUE = 'agent';

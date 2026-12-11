@@ -79,6 +79,10 @@ const poll = async () => {
 };
 
 const chooseFile = async (name: string, text: string) => {
+  // Import profiles opens on OpenShell's examples; files are the other source.
+  fireEvent.click(
+    within(screen.getByTestId('profile-source-files')).getByRole('button'),
+  );
   const input = document.querySelector(
     'input[type="file"]',
   ) as HTMLInputElement;

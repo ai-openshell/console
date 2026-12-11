@@ -521,6 +521,7 @@ export type ProfileRefreshStrategy =
   | 'OAUTH2_CLIENT_CREDENTIALS'
   | 'GOOGLE_SERVICE_ACCOUNT_JWT'
   | 'AWS_STS_ASSUME_ROLE'
+  | 'GITHUB_APP_INSTALLATION'
   | (string & NonNullable<unknown>);
 
 // openshell.v1.ProviderCredentialRefreshMaterial: one input a refresh needs.

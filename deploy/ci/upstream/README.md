@@ -156,6 +156,16 @@ A conflict in a lock file is resolved by regenerating it: `backend/go.sum`
 with `go mod tidy`, `frontend/package-lock.json` with `npm install
 --package-lock-only --ignore-scripts`.
 
+**The built-in example profiles.** The console carries OpenShell's
+`providers/*.yaml` of the pinned release in
+`frontend/src/utils/upstreamProfiles.ts`. The bot does not regenerate it.
+On the bump branch, run it against an OpenShell checkout that has the tag,
+and commit what changed:
+
+```sh
+node scripts/upstream-profiles.mjs ~/src/OpenShell
+```
+
 **You do not want this release.** Close the pull request. The bot will not make
 that branch again, even after the branch is deleted. A newer upstream release
 gets a branch of its own.

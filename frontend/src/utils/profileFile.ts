@@ -129,6 +129,7 @@ const STRATEGY_FROM_FILE: Record<string, string> = {
   oauth2_client_credentials: 'OAUTH2_CLIENT_CREDENTIALS',
   google_service_account_jwt: 'GOOGLE_SERVICE_ACCOUNT_JWT',
   aws_sts_assume_role: 'AWS_STS_ASSUME_ROLE',
+  github_app_installation: 'GITHUB_APP_INSTALLATION',
 };
 
 const STRATEGY_TO_FILE: Record<string, string> = {
@@ -138,6 +139,7 @@ const STRATEGY_TO_FILE: Record<string, string> = {
   OAUTH2_CLIENT_CREDENTIALS: 'oauth2_client_credentials',
   GOOGLE_SERVICE_ACCOUNT_JWT: 'google_service_account_jwt',
   AWS_STS_ASSUME_ROLE: 'aws_sts_assume_role',
+  GITHUB_APP_INSTALLATION: 'github_app_installation',
 };
 
 const GRANT_TYPE_FROM_FILE: Record<string, string> = {
