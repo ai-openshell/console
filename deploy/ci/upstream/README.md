@@ -158,12 +158,12 @@ with `go mod tidy`, `frontend/package-lock.json` with `npm install
 
 **The built-in example profiles.** The console carries OpenShell's
 `providers/*.yaml` of the pinned release in
-`frontend/src/utils/upstreamProfiles.ts`. The bot does not regenerate it.
-On the bump branch, run it against an OpenShell checkout that has the tag,
-and commit what changed:
+`frontend/src/utils/upstreamProfiles.ts`, and the pin move rewrites it. To
+check it by hand, or to write it for a tag the pins do not name, run the
+script against an OpenShell checkout that has the tag:
 
 ```sh
-node scripts/upstream-profiles.mjs ~/src/OpenShell
+node scripts/upstream-profiles.mjs ~/src/OpenShell --check
 ```
 
 **You do not want this release.** Close the pull request. The bot will not make
@@ -181,6 +181,7 @@ gets a branch of its own.
 | `backend/**/*.go` | only in the move off `github.com/NVIDIA/OpenShell/sdk/go`: the import path |
 | `backend/pkg/models/gateway_release_line.go` | the built-in line, only when the minor changes |
 | `README.md` | the generated block, with `scripts/readme-gateway-range.mjs --write` |
+| `frontend/src/utils/upstreamProfiles.ts` | upstream's example profiles, with `scripts/upstream-profiles.mjs`, from the release's tag alone, fetched shallow into a throwaway bare repository. A tag that no longer points at the commit `plan` read is refused |
 
 The workload image and the config schema are carried over. A release that
 needs a new config schema fails the compatibility suite, and a person adds
@@ -191,7 +192,7 @@ the template.
 | Job | Permissions | Runs |
 |---|---|---|
 | `plan` | `contents: read` | this directory's code, `git ls-remote`, registry lookups |
-| `bump` | `contents: read`, `pull-requests: read`; no secret, no environment | git, `go get`, `go mod tidy`, `go list -m`, the README script. No build, no test, no container |
+| `bump` | `contents: read`, `pull-requests: read`; no secret, no environment | git, `go get`, `go mod tidy`, `go list -m`, a shallow fetch of the release's tag, the README and profile scripts. No build, no test, no container |
 | `publish-bump` | `contents: read`, plus the bump-bot App's token (contents and pull requests write), in the `bump-bot` environment | git, and `git push` and `gh` through `follow.py publish`. No toolchain, no module download |
 | `check-a` | `contents: read` | upstream's gateway image, the BFF, the compat suite |
 | `report` | `contents: read`, `issues: write` | this directory's code and `gh issue` |

@@ -74,7 +74,7 @@ class MovesEverythingTogether(PinMove):
             self.assertNotIn("@latest", " ".join(command))
 
     def test_the_readme_block_is_regenerated_by_the_workflows_own_copy_of_the_script(self):
-        readme = [command for command in self.tools.calls if command[0] == "node"]
+        readme = [command for command in self.tools.calls if command[0] == "node" and command[1].endswith(pinmove.README_SCRIPT)]
         self.assertEqual(len(readme), 1)
         # From the checkout the workflow runs at, pointed at the tree being changed.
         self.assertEqual(readme[0][1], os.path.join(TOOLS, "scripts/readme-gateway-range.mjs"))
@@ -89,14 +89,35 @@ class MovesEverythingTogether(PinMove):
         self.assertIn('const BuiltInGatewayReleaseLine = "0.1"', self.repo.read(pinmove.LINE_SOURCE))
 
     def test_nothing_else_in_the_tree_changes(self):
-        self.assertEqual(self.changed(), sorted([pinmove.PINS, pinmove.GO_MOD, pinmove.GO_SUM, pinmove.README]))
+        self.assertEqual(self.changed(), sorted([pinmove.PINS, pinmove.GO_MOD, pinmove.GO_SUM, pinmove.README, pinmove.PROFILES]))
         self.assertTrue(set(self.changed()) <= set(pinmove.PIN_PATHS))
 
-    def test_only_go_get_go_mod_tidy_and_the_readme_script_are_run(self):
+    def test_only_go_get_go_mod_tidy_a_tag_fetch_and_our_scripts_are_run(self):
         # Nothing that builds or executes what was downloaded.
+        scripts = (os.path.join(TOOLS, pinmove.README_SCRIPT), os.path.join(TOOLS, pinmove.PROFILES_SCRIPT))
         for command in self.tools.calls:
-            self.assertIn(tuple(command[:2]), (("go", "get"), ("go", "mod"), ("go", "list"), ("node", command[1])), command)
-            self.assertNotIn(command[1], ("build", "test", "vet", "run", "install", "generate"))
+            if command[0] == "node":
+                self.assertIn(command[1], scripts, command)
+            elif command[0] == "git":
+                self.assertIn(command[1] if command[1] == "init" else command[3], ("init", "fetch", "rev-parse"), command)
+            else:
+                self.assertIn(tuple(command[:2]), (("go", "get"), ("go", "mod"), ("go", "list")), command)
+                self.assertNotIn(command[1], ("build", "test", "vet", "run", "install", "generate"))
+
+    def test_the_profiles_are_the_releases_written_by_the_workflows_own_script(self):
+        fetch = [command for command in self.tools.calls if command[0] == "git" and command[3] == "fetch"]
+        self.assertEqual(len(fetch), 1)
+        # Only the release's tag, shallow, from upstream.
+        self.assertEqual(fetch[0][4:], ["-q", "--depth", "1", "--no-tags", pinmove.UPSTREAM_REPO, "refs/tags/v0.1.4-pre.2:refs/tags/v0.1.4-pre.2"])
+        scratch = fetch[0][2]
+        node = [command for command in self.tools.calls if command[0] == "node" and command[1].endswith(pinmove.PROFILES_SCRIPT)]
+        self.assertEqual(node, [[
+            "node", os.path.join(TOOLS, pinmove.PROFILES_SCRIPT), scratch, "v0.1.4-pre.2",
+            "--out", os.path.join(self.repo.path, pinmove.PROFILES),
+        ]])
+        self.assertEqual(self.repo.read(pinmove.PROFILES), support.profiles_for("v0.1.4-pre.2"))
+        # The fetched tag is thrown away.
+        self.assertFalse(os.path.exists(scratch))
 
 
 class ANewMinor(PinMove):
@@ -249,7 +270,7 @@ class OffTheOldPath(unittest.TestCase):
     def test_only_the_pin_paths_and_the_rewritten_go_files_change(self):
         out = self.repo.git("status", "--porcelain")
         changed = sorted(text.split()[-1] for text in out.splitlines())
-        self.assertEqual(changed, sorted([pinmove.PINS, pinmove.GO_MOD, pinmove.GO_SUM, pinmove.README, support.SDK_USER]))
+        self.assertEqual(changed, sorted([pinmove.PINS, pinmove.GO_MOD, pinmove.GO_SUM, pinmove.README, pinmove.PROFILES, support.SDK_USER]))
 
     def test_an_import_left_on_the_old_path_is_refused(self):
         repo = support.Repo("0.1.3", legacy=True)
@@ -271,3 +292,14 @@ class OffTheOldPath(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TakesNoMovedTag(PinMove):
+    def test_a_tag_upstream_moved_since_the_plan_gives_no_profiles(self):
+        to = support.target("0.1.4-pre.2")
+        tools = support.FakeTools(moved_tags={"v0.1.4-pre.2": "f" * 40})
+        with self.assertRaises(pinmove.PinMoveError) as raised:
+            self.apply(to, tools=tools)
+        self.assertIn("not %s" % to["commit"][:12], str(raised.exception))
+        self.assertEqual(self.repo.read(pinmove.PROFILES), support.profiles_for("v0.1.3"))
+        self.assertFalse([command for command in tools.calls if command[0] == "node" and command[1].endswith(pinmove.PROFILES_SCRIPT)])
