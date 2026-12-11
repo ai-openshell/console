@@ -70,11 +70,6 @@ jest.mock('../../hooks/useBulkDelete', () => ({
   })),
 }));
 
-jest.mock('../../components/CreateSandboxModal', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
 jest.mock('../../slots', () => ({ useSlots: () => ({}) }));
 
 import { useSandboxPage } from '../../api/sandboxes';
@@ -177,7 +172,7 @@ describe('SandboxListPage lifecycle actions', () => {
     choose('Suspend');
 
     expect(mockAddDanger).toHaveBeenCalledWith(
-      'Failed to suspend sandbox agent-1: compute driver does not support sandbox suspend',
+      "Couldn't suspend sandbox agent-1: compute driver does not support sandbox suspend",
     );
     expect(mockAddSuccess).not.toHaveBeenCalled();
   });
@@ -191,7 +186,7 @@ describe('SandboxListPage lifecycle actions', () => {
     choose('Resume');
 
     expect(mockAddDanger).toHaveBeenCalledWith(
-      'Failed to resume sandbox agent-1: restore failed',
+      "Couldn't resume sandbox agent-1: restore failed",
     );
     expect(mockAddSuccess).not.toHaveBeenCalled();
   });
@@ -233,7 +228,7 @@ describe('SandboxListPage lifecycle actions', () => {
     choose('Stop');
 
     expect(mockAddDanger).toHaveBeenCalledWith(
-      'Failed to stop sandbox agent-1: sandbox not found',
+      "Couldn't stop sandbox agent-1: sandbox not found",
     );
     expect(mockAddAlert).not.toHaveBeenCalled();
   });
@@ -249,7 +244,7 @@ describe('SandboxListPage lifecycle actions', () => {
     choose('Stop');
 
     expect(mockAddDanger).toHaveBeenCalledWith(
-      'Failed to stop sandbox agent-1: provisioning timed out',
+      "Couldn't stop sandbox agent-1: provisioning timed out",
     );
     expect(mockAddAlert).not.toHaveBeenCalled();
   });

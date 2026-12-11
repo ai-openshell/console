@@ -40,8 +40,8 @@ export default {
     resume: 'Resume',
     suspending: 'Suspending sandbox {{name}}',
     resuming: 'Resuming sandbox {{name}}',
-    suspendFailed: 'Failed to suspend sandbox {{name}}: {{message}}',
-    resumeFailed: 'Failed to resume sandbox {{name}}: {{message}}',
+    suspendFailed: "Couldn't suspend sandbox {{name}}: {{message}}",
+    resumeFailed: "Couldn't resume sandbox {{name}}: {{message}}",
     // The gateway answered a stop with "not found", and a read of the
     // sandbox found none either. On some compute drivers that is what a stop
     // does to a sandbox in ERROR that never got a container.
@@ -54,7 +54,58 @@ export default {
     // resources. Only the name is generated when it is left empty.
     optionalSection: 'Name, labels and resources',
     optionalSectionFromTemplate: 'Name and labels',
-    nameHelper: 'A name is generated when this is left empty.',
+    nameHelper: 'Optional. Leave it empty to get a generated name.',
+    // What a sandbox starts from, on Create sandbox: the default image, one
+    // of the workspace's templates, or an image the person names.
+    startFrom: {
+      label: 'Start from',
+      // Behind the help icon: what the three kinds of choice are.
+      help: 'The default image is the one your gateway is set up with. A template is a saved image, environment and resources that a workspace admin created. A custom image is any image the gateway can pull.',
+      default: {
+        title: 'The default image',
+        // In the list, when the operator stated no default image.
+        optionUnknown: 'Set on the gateway',
+        // Shown when the operator stated no default image to the dashboard.
+        unknown:
+          "Set on the gateway. You'll see the image on the sandbox's page once it's created.",
+        // Behind the help icon. The image named is the default compiled into
+        // OpenShell 0.1.x (crates/openshell-core/src/image.rs); check it
+        // when the gateway release line moves.
+        unknownHelp:
+          "The dashboard can't read the gateway's default image. Unless your administrator changed it, OpenShell uses nvcr.io/nvidia/base/ubuntu:24.04: plain Ubuntu with no agent installed.",
+      },
+      template: {
+        group: 'Templates',
+        // The chosen template, in the field. {{name}} is its name.
+        toggle: '{{name}} (template)',
+        defaultImage: 'the default image',
+        // {{image}} is an image reference, or the words above.
+        image: 'Image {{image}}',
+        // {{names}} is the variables' names, comma-separated.
+        environment: 'sets {{names}}',
+        cpu: 'CPU {{value}}',
+        memory: 'memory {{value}}',
+        gpu: '{{count}} GPU',
+        selected:
+          'The template sets the image, environment and resources. You add providers, a policy and a command.',
+        unavailable: "Couldn't load this workspace's templates.",
+      },
+      image: {
+        title: 'A custom image',
+        body: 'Any image the gateway can pull.',
+        fieldLabel: 'Image',
+        placeholder: 'registry.example.com/team/sandbox:1.2',
+        help: 'An OCI image reference, or a community image name such as base or python.',
+        // {{image}} is the reference a community name stands for.
+        resolved: 'Resolves to {{image}}',
+      },
+    },
+    review: {
+      startsFrom: 'Starts from',
+      defaultImage: 'Gateway default image',
+      // {{name}} is the template's name.
+      template: 'Template {{name}}',
+    },
   },
   drafts: {
     status: {

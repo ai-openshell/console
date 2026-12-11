@@ -122,7 +122,7 @@ describe('CreateSandboxFromTemplateModal', () => {
     fireEvent.click(screen.getByText('Name and labels'));
     expect(screen.getByTestId('from-template-name-input')).toBeVisible();
     expect(
-      screen.getByText('A name is generated when this is left empty.'),
+      screen.getByText('Optional. Leave it empty to get a generated name.'),
     ).toBeInTheDocument();
   });
 

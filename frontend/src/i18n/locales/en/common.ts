@@ -1,17 +1,23 @@
 export default {
   nav: {
     gateway: 'Gateway',
-    workspaces: 'Workspaces',
-    // Providers, templates and services across every workspace — resources,
-    // not workspaces, which is the question "what is the difference between
-    // Workspaces and All workspaces?" that the old label invited. Sandboxes
-    // are their own entry.
-    allWorkspaces: 'Resources',
+    // The heading over the platform admin's pages.
+    platform: 'Platform',
     proposals: 'Proposals',
     sandboxes: 'Sandboxes',
-    providerProfiles: 'Provider profiles',
+    // Named as its page is: the workspace's own entry is "Provider profiles".
+    providerProfiles: 'Platform provider profiles',
     globalPolicy: 'Global policy',
     settings: 'Settings',
+    providers: 'Providers',
+    profiles: 'Provider profiles',
+    templates: 'Templates',
+    members: 'Members',
+    // The switcher above the workspace's entries.
+    workspace: 'Workspace',
+    selectWorkspace: 'Select workspace',
+    // The switcher's last entry, which leads to the list of workspaces.
+    allWorkspaces: 'All workspaces',
     primary: 'Primary navigation',
     global: 'Global navigation',
   },
@@ -61,7 +67,7 @@ export default {
       title: 'This dashboard does not support this gateway version',
       // {{line}} is the gateway release line as major.minor, so "{{line}}.x"
       // reads "0.1.x": every release whose version starts with those numbers.
-      body: 'This dashboard is built for OpenShell gateway {{line}}.x. This gateway reports {{version}}. Pages might fail to load or show errors that do not explain the cause. Use a gateway {{line}}.x release, or a dashboard release built for gateway {{version}}.',
+      body: "This dashboard is built for OpenShell gateway {{line}}.x. This gateway reports {{version}}. Pages might fail to load or show errors that don't explain the cause. Use a gateway {{line}}.x release, or a dashboard release built for gateway {{version}}.",
     },
   },
   // What the gateway's own health check says, shown in the masthead.
@@ -85,8 +91,8 @@ export default {
     pollingFailed:
       'Automatic log updates stopped after an error. Press Retry to resume.',
     retryStream: 'Retry stream',
-    loadErrorTitle: 'Failed to load logs',
-    refreshErrorTitle: 'The logs could not be refreshed',
+    loadErrorTitle: "Couldn't load logs",
+    refreshErrorTitle: "Couldn't refresh the logs",
   },
   actions: {
     retry: 'Retry',
@@ -108,8 +114,8 @@ export default {
   },
   // The platform's provider profiles page.
   providerProfiles: {
-    title: 'Provider profiles',
+    title: 'Platform provider profiles',
     description:
-      'Platform-scoped profiles for connecting sandboxes to external services, such as LLM inference backends, code repositories, or enterprise APIs. Every workspace can create providers from them and attach those providers to its sandboxes; a profile a workspace keeps itself with the same ID takes precedence there.',
+      "Platform provider profiles, for connecting sandboxes to external services such as LLM inference backends, code repositories or enterprise APIs. Every workspace can create providers from them and attach those to its sandboxes. A workspace's own profile with the same ID takes precedence there.",
   },
 } as const;

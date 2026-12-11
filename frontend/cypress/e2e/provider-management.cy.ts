@@ -4,13 +4,12 @@ describe('Provider Management', () => {
   beforeEach(() => {
     interceptAll();
     cy.login();
-    cy.visit('/workspaces/default');
+    cy.visit('/workspaces/default/providers');
     cy.wait('@authConfig');
     cy.wait('@whoami');
   });
 
   it('displays provider list', () => {
-    cy.get('[data-testid="tab-providers"]').click();
     cy.wait('@listProviders');
     cy.get('[data-testid="provider-table"]').should('be.visible');
     cy.get('[data-testid="provider-link-anthropic"]').should('exist');
@@ -18,7 +17,6 @@ describe('Provider Management', () => {
   });
 
   it('shows provider types', () => {
-    cy.get('[data-testid="tab-providers"]').click();
     cy.wait('@listProviders');
     cy.get('[data-testid="provider-table"]').within(() => {
       cy.get('.pf-v6-c-label').should('have.length.at.least', 2);
@@ -26,14 +24,12 @@ describe('Provider Management', () => {
   });
 
   it('opens create provider modal', () => {
-    cy.get('[data-testid="tab-providers"]').click();
     cy.wait('@listProviders');
     cy.get('[data-testid="create-provider"]').click();
     cy.get('.pf-v6-c-modal-box').should('be.visible');
   });
 
   it('navigates to provider detail on click', () => {
-    cy.get('[data-testid="tab-providers"]').click();
     cy.wait('@listProviders');
     cy.get('[data-testid="provider-link-anthropic"]').click();
     cy.url().should('include', '/workspaces/default/providers/anthropic');
@@ -42,7 +38,6 @@ describe('Provider Management', () => {
   // What each provider gets from the profile its type resolves to: the
   // PROFILE, CATEGORY, CREDS and POLICY columns of the OpenShell TUI.
   it('shows what the profile says about each provider', () => {
-    cy.get('[data-testid="tab-providers"]').click();
     cy.wait('@listProviders');
     cy.wait('@listProviderProfiles');
     cy.get('[data-testid="provider-profile-anthropic"]')
@@ -76,8 +71,7 @@ describe('Provider Management', () => {
     });
     // Again, now that the list is the one above: the page asked for its
     // providers when it was first visited.
-    cy.visit('/workspaces/default');
-    cy.get('[data-testid="tab-providers"]').click();
+    cy.visit('/workspaces/default/providers');
     cy.wait('@listProviders');
     cy.get('[data-testid="provider-profile-old"]').should(
       'have.text',
@@ -112,8 +106,7 @@ describe('Provider Management', () => {
         },
       ]).as('listProviders');
     });
-    cy.visit('/workspaces/default');
-    cy.get('[data-testid="tab-providers"]').click();
+    cy.visit('/workspaces/default/providers');
     cy.wait('@listProviders');
     cy.get('[data-testid="create-provider"]').click();
     cy.get('[data-testid="provider-name-input"]').should('have.value', '');
@@ -161,7 +154,7 @@ describe('Provider Detail', () => {
     cy.get('[data-testid="provider-discovery-card"]').should('exist');
     cy.get('[data-testid="provider-profile-refresh-card"]').should(
       'contain',
-      'No refresh metadata in profile.',
+      'The profile declares no refresh.',
     );
     cy.get('[data-testid="provider-refresh-card"]').should('exist');
   });

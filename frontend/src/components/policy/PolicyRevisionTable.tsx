@@ -137,7 +137,7 @@ const PolicyRevisionTable: React.FC<PolicyRevisionTableProps> = ({
       {revisions.length === 0 && (
         <Tbody>
           <Tr>
-            <Td colSpan={colSpan}>No policy revisions recorded</Td>
+            <Td colSpan={colSpan}>No policy revisions</Td>
           </Tr>
         </Tbody>
       )}

@@ -116,7 +116,7 @@ const PolicyDocumentEditor: React.FC<PolicyDocumentEditorProps> = ({
       draftErrors = reading.diagnostics.map((diagnostic) => diagnostic.message);
     } else if (reservedKey) {
       draftErrors = [
-        `The rule "${reservedKey}" is one the gateway composes in for an attached provider. Remove it: a sandbox's own policy cannot define _provider_ rules.`,
+        `Remove the rule "${reservedKey}". The gateway adds _provider_ rules for attached providers; a sandbox's own policy can't define them.`,
       ];
     }
   }
@@ -202,24 +202,24 @@ const PolicyDocumentEditor: React.FC<PolicyDocumentEditorProps> = ({
         {!isEditing && (
           <Content component="small" data-testid="policy-document-note">
             {view === 'effective'
-              ? 'What the sandbox is given to enforce: its own policy plus the rules the gateway adds for attached providers, or the gateway-global policy while one is set. Read-only.'
-              : "The sandbox's own policy, as its latest revision holds it."}{' '}
+              ? 'What the sandbox enforces: its own policy plus the rules the gateway adds for attached providers, or the gateway-global policy while one is set. Read-only.'
+              : "The sandbox's own policy, at its latest revision."}{' '}
             {POLICY_FORMAT_NOTE[format]}
             {format === 'yaml' &&
               shown &&
               hasGatewayMarks(shown) &&
-              ' A policy file has no field for the marks the gateway puts on an endpoint (providerCredentialed, advisorProposed); those are in the JSON only.'}{' '}
-            The download button saves the document as it is shown.
+              " A policy file can't hold the gateway's endpoint marks (providerCredentialed, advisorProposed): they're in the JSON only."}{' '}
+            Download saves the document as shown.
           </Content>
         )}
         {isEditing && (
           <Content component="small">
-            Edit the document, paste one, or load one from a .yaml, .yml or
-            .json file, and replace the sandbox&apos;s policy with it
-            (`openshell policy set --policy`). The network sections are what a
-            live sandbox can change: the gateway refuses a document that alters
-            the landlock or process sections, or removes anything from the
-            filesystem section, of the policy the sandbox started with.
+            Edit, paste or load a .yaml, .yml or .json file, then replace the
+            sandbox&apos;s whole policy with it (`openshell policy set
+            --policy`). Only the network sections can change on a live sandbox:
+            the gateway refuses a document that changes landlock or process, or
+            removes anything from filesystem, in the policy the sandbox started
+            with.
           </Content>
         )}
         {isEditing ? (
@@ -234,7 +234,7 @@ const PolicyDocumentEditor: React.FC<PolicyDocumentEditorProps> = ({
           <Alert
             variant="warning"
             isInline
-            title="This policy cannot be written as a policy file"
+            title="This policy can't be written as a policy file"
             className="pf-v6-u-mt-sm"
             data-testid="policy-document-unwritable"
           >
@@ -264,7 +264,7 @@ const PolicyDocumentEditor: React.FC<PolicyDocumentEditorProps> = ({
           <Alert
             variant="danger"
             isInline
-            title="This document cannot be saved"
+            title="This document can't be saved"
             className="pf-v6-u-mt-sm"
             data-testid="policy-document-error"
           >
@@ -283,18 +283,18 @@ const PolicyDocumentEditor: React.FC<PolicyDocumentEditorProps> = ({
           <Alert
             variant="warning"
             isInline
-            title="The policy cannot be replaced right now"
+            title="The policy can't be replaced right now"
             className="pf-v6-u-mt-sm"
             data-testid="policy-document-blocked"
           >
-            {editBlockedReason} The document is kept as it is.
+            {editBlockedReason} Your document is kept.
           </Alert>
         )}
         {policyChanged && (
           <Alert
             variant="warning"
             isInline
-            title="The sandbox's policy changed while this document was being edited"
+            title="The sandbox's policy changed while you were editing"
             className="pf-v6-u-mt-sm"
             data-testid="policy-document-stale"
             actionLinks={
@@ -315,32 +315,32 @@ const PolicyDocumentEditor: React.FC<PolicyDocumentEditorProps> = ({
                     }
                     data-testid="policy-document-stale-discard"
                   >
-                    Discard it and start from the policy as it is now
+                    Discard it and start from the current policy
                   </AlertActionLink>
                 )}
               </>
             }
           >
-            The document was started from{' '}
+            You started from{' '}
             {draft.base.revision
               ? `revision ${draft.base.revision}`
               : 'the policy the sandbox was created with'}
             , and the policy is now{' '}
             {revision ? `revision ${revision}` : 'a different one'}. Replacing
-            the policy with this document would undo whatever that change was,
-            so it is not sent as it stands. Keeping the document means it
-            replaces the policy as it is now.
+            it with this document would undo that change, so it won&apos;t be
+            sent until you choose. Keep this document to replace the current
+            policy with it.
           </Alert>
         )}
         {isEditing && notSentReason && (
           <Alert
             variant="danger"
             isInline
-            title="The policy was not sent"
+            title="The policy wasn't sent"
             className="pf-v6-u-mt-sm"
             data-testid="policy-document-not-sent"
           >
-            {notSentReason} The document is kept as it is.
+            {notSentReason} Your document is kept.
           </Alert>
         )}
         {isEditing && error && (

@@ -1,10 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import WorkspaceDetailPage from '../WorkspaceDetailPage';
-import type { ServiceEndpoint, Workspace } from '../../types';
+import type { Workspace } from '../../types';
 
-// The tabs that belong to other resources are not what is under test here.
+// The pages of the other resources are not what is under test here.
 jest.mock('../SandboxListPage', () => ({
   __esModule: true,
   default: () => <div data-testid="sandbox-list" />,
@@ -38,19 +38,13 @@ jest.mock('../../api/templates', () => ({
 jest.mock('../../api/workspaces', () => ({
   useWorkspace: jest.fn(),
   useMembers: jest.fn(() => ({ data: [] })),
-  useWorkspaceServices: jest.fn(),
-}));
-let mockServicesFeature = true;
-jest.mock('../../api/auth', () => ({
-  useFeatureFlags: jest.fn(() => ({ services: mockServicesFeature })),
 }));
 jest.mock('../../slots', () => ({
   useSlots: jest.fn(() => ({})),
 }));
 
-import { useWorkspace, useWorkspaceServices } from '../../api/workspaces';
+import { useWorkspace } from '../../api/workspaces';
 const mockUseWorkspace = useWorkspace as jest.Mock;
-const mockUseWorkspaceServices = useWorkspaceServices as jest.Mock;
 
 const createdAtMs = Date.UTC(2026, 8, 30, 12, 0, 0);
 
@@ -65,26 +59,6 @@ const workspace: Workspace = {
   phase: 'ACTIVE',
 };
 
-const endpoints: ServiceEndpoint[] = [
-  {
-    id: 'ep-1',
-    workspace: 'team-a',
-    sandboxName: 'agent',
-    serviceName: 'web',
-    targetPort: 8080,
-    domain: true,
-    url: 'https://team-a--agent--web.example/',
-  },
-  {
-    id: 'ep-2',
-    workspace: 'team-a',
-    sandboxName: 'other',
-    serviceName: '',
-    targetPort: 3000,
-    domain: true,
-  },
-];
-
 const Location: React.FC = () => {
   const location = useLocation();
   return (
@@ -92,18 +66,30 @@ const Location: React.FC = () => {
   );
 };
 
-const renderPage = (
-  props: Partial<React.ComponentProps<typeof WorkspaceDetailPage>> = {},
+type PageProps = React.ComponentProps<typeof WorkspaceDetailPage>;
+
+// The page of one of a workspace's things, at the URL the navigation leads
+// to it by.
+const renderSection = (
+  section: NonNullable<PageProps['section']>,
+  props: Partial<PageProps> = {},
+  search = '',
 ) =>
   render(
     <MemoryRouter
-      initialEntries={['/workspaces/team-a']}
+      initialEntries={[`/workspaces/team-a/${section}${search}`]}
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
       <Routes>
         <Route
-          path="/workspaces/:workspace"
-          element={<WorkspaceDetailPage workspace="team-a" {...props} />}
+          path={`/workspaces/:workspace/${section}`}
+          element={
+            <WorkspaceDetailPage
+              workspace="team-a"
+              section={section}
+              {...props}
+            />
+          }
         />
         <Route path="*" element={null} />
       </Routes>
@@ -114,133 +100,69 @@ const renderPage = (
 describe('WorkspaceDetailPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockServicesFeature = true;
     mockUseWorkspace.mockReturnValue({
       isLoading: false,
       isError: false,
       data: workspace,
     });
-    mockUseWorkspaceServices.mockReturnValue({
-      isLoading: false,
-      isError: false,
-      data: endpoints,
-      refetch: jest.fn(),
-    });
   });
 
-  // What `openshell workspace get` prints: name, id, resource version,
-  // creation time and labels.
-  it('shows the id, resource version, creation time and labels', () => {
-    renderPage();
+  // Each thing of a workspace is a page of its own: its name as the heading,
+  // the workspace beside it, and that thing's list.
+  it.each([
+    ['sandboxes', 'Sandboxes', 'sandbox-list'],
+    ['providers', 'Providers', 'provider-list'],
+    ['templates', 'Templates', 'templates-tab'],
+    ['members', 'Members', 'member-list'],
+  ] as const)('shows the %s of the workspace', (section, title, testId) => {
+    renderSection(section);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'team-a' }),
+      screen.getByRole('heading', { level: 1, name: title }),
     ).toBeInTheDocument();
-    const details = within(screen.getByTestId('workspace-details'));
-    const value = (term: string) =>
-      details.getByText(term).closest('.pf-v6-c-description-list__group');
-
-    expect(value('ID')).toHaveTextContent(
-      '0b9d2f6e-6f0f-4b0b-9c40-3d1f8a9f6a11',
-    );
-    expect(value('Resource version')).toHaveTextContent('7');
-    expect(value('Created')).toHaveTextContent(
-      new Date(createdAtMs).toLocaleString(),
-    );
-    expect(value('Labels')).toHaveTextContent('env=staging');
-    expect(value('Labels')).toHaveTextContent('owner=ml');
+    expect(screen.getByTestId('workspace-name')).toHaveTextContent('team-a');
+    expect(screen.getByTestId(testId)).toBeInTheDocument();
+    // And nothing of the others.
+    for (const other of ['sandbox-list', 'member-list', 'templates-tab']) {
+      if (other !== testId) {
+        expect(screen.queryByTestId(other)).not.toBeInTheDocument();
+      }
+    }
   });
 
-  it('shows a dash for a workspace without labels', () => {
-    mockUseWorkspace.mockReturnValue({
-      isLoading: false,
-      isError: false,
-      data: {
-        ...workspace,
-        metadata: { ...workspace.metadata, labels: undefined },
-      },
-    });
-    renderPage();
-
-    const labels = within(screen.getByTestId('workspace-details'))
-      .getByText('Labels')
-      .closest('.pf-v6-c-description-list__group');
-    expect(labels).toHaveTextContent('Labels-');
+  // A provider is made from a profile, so the two are managed on one page.
+  // Which of the two is open is in the URL, so that a link can say.
+  it('shows the providers alone, with no profiles tab', () => {
+    renderSection('providers');
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('profiles-tab')).not.toBeInTheDocument();
   });
 
-  // `openshell service list` without a sandbox: every endpoint in the
-  // workspace, the unnamed one shown the way the CLI shows it.
-  it('lists the service endpoints of the whole workspace', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: /Services/ }));
-
-    expect(mockUseWorkspaceServices).toHaveBeenCalledWith('team-a', {
-      enabled: true,
-    });
-    const table = within(screen.getByTestId('workspace-services-table'));
-    const headers = table
-      .getAllByRole('columnheader')
-      .map((header) => header.textContent);
-    // No workspace column: every endpoint is in this one.
-    expect(headers).toEqual(['Sandbox', 'Service', 'Target', 'URL']);
-
-    const rows = table.getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('agent');
-    expect(rows[0]).toHaveTextContent('web');
-    expect(rows[0]).toHaveTextContent('127.0.0.1:8080');
-    expect(within(rows[0]).getByRole('link')).toHaveAttribute(
-      'href',
-      'https://team-a--agent--web.example/',
-    );
-    expect(rows[1]).toHaveTextContent('other');
-    expect(rows[1]).toHaveTextContent('127.0.0.1:3000');
-    expect(within(rows[1]).getAllByRole('cell')[1]).toHaveTextContent(/^-$/);
-  });
-
-  it('counts the endpoints on the tab', () => {
-    renderPage();
-    expect(screen.getByRole('tab', { name: /Services/ })).toHaveTextContent(
-      'Services 2',
-    );
-  });
-
-  // An endpoint is exposed and deleted on its sandbox, so the sandbox column
-  // leads to that sandbox's Services tab.
-  it('opens the Services tab of the sandbox an endpoint belongs to', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: /Services/ }));
-
-    fireEvent.click(screen.getByTestId('service-sandbox-link-team-a-other'));
-
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      '/workspaces/team-a/sandboxes/other?tab=services',
-    );
-  });
-
-  it('hands the navigation to onViewSandbox when it is passed', () => {
-    const onViewSandbox = jest.fn();
-    renderPage({ onViewSandbox });
-    fireEvent.click(screen.getByRole('tab', { name: /Services/ }));
-
-    fireEvent.click(screen.getByTestId('service-sandbox-link-team-a-agent'));
-
-    expect(onViewSandbox).toHaveBeenCalledWith('agent', 'services');
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      /^\/workspaces\/team-a$/,
-    );
-  });
-
-  it('has no Services tab, and fetches nothing, where services are off', () => {
-    mockServicesFeature = false;
-    renderPage();
-
+  it('gives the provider profiles a page of their own', () => {
+    renderSection('profiles');
     expect(
-      screen.queryByRole('tab', { name: /Services/ }),
-    ).not.toBeInTheDocument();
-    expect(mockUseWorkspaceServices).toHaveBeenCalledWith('team-a', {
-      enabled: false,
-    });
+      screen.getByRole('heading', { level: 1, name: 'Provider profiles' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('profiles-tab')).toBeInTheDocument();
+  });
+
+  it('sends the old profiles tab to the profiles page', () => {
+    renderSection('providers', {}, '?tab=profiles');
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/workspaces/team-a/profiles',
+    );
+  });
+
+  // The ID, resource version and creation time are the gateway's
+  // bookkeeping; the Workspaces list has the labels and the age.
+  it('shows no workspace metadata on the members page', () => {
+    renderSection('members');
+    expect(screen.queryByTestId('workspace-details')).not.toBeInTheDocument();
+  });
+
+  it('does not repeat the workspace details on the other pages', () => {
+    renderSection('sandboxes');
+    expect(screen.queryByTestId('workspace-details')).not.toBeInTheDocument();
   });
 
   it('shows the error when the workspace cannot be loaded', () => {
@@ -250,10 +172,10 @@ describe('WorkspaceDetailPage', () => {
       error: new Error("workspace 'team-a' not found"),
       refetch: jest.fn(),
     });
-    renderPage();
+    renderSection('sandboxes');
 
     expect(
-      screen.getByText('Failed to load workspace team-a'),
+      screen.getByText("Couldn't load workspace team-a"),
     ).toBeInTheDocument();
     expect(
       screen.getByText("workspace 'team-a' not found"),

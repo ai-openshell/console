@@ -49,7 +49,6 @@ import { useAlerts } from '../app/AlertContext';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import CursorPagination from '../components/CursorPagination';
 import CursorPageTransition from '../components/CursorPageTransition';
-import CreateSandboxModal from '../components/CreateSandboxModal';
 import RefreshErrorAlert, {
   isRefreshError,
 } from '../components/RefreshErrorAlert';
@@ -87,7 +86,7 @@ const describeDeleteTargets = (names: string[]): string => {
   const unlisted = names.length - NAMED_DELETE_TARGETS;
   return `${names.length} sandboxes will be permanently deleted: ${listed}${
     unlisted > 0 ? ` and ${unlisted} more` : ''
-  }. This cannot be undone.`;
+  }. This can't be undone.`;
 };
 
 type ViewMode = 'list' | 'cards';
@@ -135,7 +134,9 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   const [typeInput, setTypeInput] = useState('');
   const [typeLabel, setTypeLabel] = useState('');
   const [filterError, setFilterError] = useState('');
-  const [isCreateOpen, setCreateOpen] = useState(false);
+  // Creating a sandbox is a page of its own: its wizard opens dialogs of
+  // its own, and shows the policy file beside the form.
+  const openCreate = () => navigate(`/workspaces/${workspace}/create-sandbox`);
   const [nameFilter, setNameFilter] = useState('');
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const { t: tCommon } = useI18n('common');
@@ -257,7 +258,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load sandboxes"
+        title="Couldn't load sandboxes"
         actionLinks={
           <Button variant="link" onClick={() => sandboxes.refetch()}>
             Retry
@@ -286,15 +287,12 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   const emptyState = (
     <EmptyState variant="lg" titleText="No sandboxes" icon={CubesIcon}>
       <EmptyStateBody>
-        Sandboxes are secure execution environments for agents and tools. Create
-        one to get started.
+        A sandbox is an isolated environment for an agent or a tool: it reaches
+        only what you allow.
       </EmptyStateBody>
       <EmptyStateFooter>
         <EmptyStateActions>
-          <Button
-            onClick={() => setCreateOpen(true)}
-            data-testid="create-sandbox-empty"
-          >
+          <Button onClick={openCreate} data-testid="create-sandbox-empty">
             Create sandbox
           </Button>
         </EmptyStateActions>
@@ -402,10 +400,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           )}
           {createActionPosition === 'start' && (
             <ToolbarItem>
-              <Button
-                onClick={() => setCreateOpen(true)}
-                data-testid="create-sandbox"
-              >
+              <Button onClick={openCreate} data-testid="create-sandbox">
                 Create sandbox
               </Button>
             </ToolbarItem>
@@ -444,10 +439,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           )}
           {createActionPosition === 'end' && (
             <ToolbarItem>
-              <Button
-                onClick={() => setCreateOpen(true)}
-                data-testid="create-sandbox"
-              >
+              <Button onClick={openCreate} data-testid="create-sandbox">
                 Create sandbox
               </Button>
             </ToolbarItem>
@@ -463,8 +455,8 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           isInline
           title={
             page > 1
-              ? 'Could not load this page'
-              : 'The label selector could not be applied'
+              ? "Couldn't load this page"
+              : "Couldn't apply the label selector"
           }
           data-testid="sandbox-label-selector-error"
         >
@@ -543,7 +535,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                               AlertVariant.warning,
                             )
                           : addDanger(
-                              `Failed to stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
+                              `Couldn't stop sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
                             ),
                     })
                   }
@@ -553,7 +545,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                         addSuccess(`Starting sandbox ${sandbox.metadata.name}`),
                       onError: (err) =>
                         addDanger(
-                          `Failed to start sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
+                          `Couldn't start sandbox ${sandbox.metadata.name}: ${(err as Error).message}`,
                         ),
                     })
                   }
@@ -652,7 +644,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                 ? (name) => viewSandbox(name, 'proposals')
                 : undefined
             }
-            onCreateClick={() => setCreateOpen(true)}
+            onCreateClick={openCreate}
           />
         </CursorPageTransition>
       )}
@@ -672,7 +664,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
     <>
       {refreshFailed && !pageFailed && (
         <RefreshErrorAlert
-          title="The sandboxes could not be refreshed"
+          title="Couldn't refresh sandboxes"
           error={sandboxes.error}
           onRetry={() => sandboxes.refetch()}
           className="pf-v6-u-mb-md"
@@ -680,11 +672,6 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
         />
       )}
       {isEmpty ? emptyState : list}
-      <CreateSandboxModal
-        workspace={workspace}
-        isOpen={isCreateOpen}
-        onClose={() => setCreateOpen(false)}
-      />
       <ConfirmDeleteModal
         title={
           deleteTargets && deleteTargets.length > 1
@@ -694,7 +681,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
         body={
           deleteTargets && deleteTargets.length > 1
             ? describeDeleteTargets(deleteTargets)
-            : `Sandbox "${deleteTargets?.[0] ?? ''}" will be permanently deleted. This cannot be undone.`
+            : `Sandbox "${deleteTargets?.[0] ?? ''}" will be permanently deleted. This can't be undone.`
         }
         confirmName={deleteTargets?.length === 1 ? deleteTargets[0] : undefined}
         isOpen={deleteTargets !== null}

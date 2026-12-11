@@ -10,28 +10,16 @@ import {
 } from '@testing-library/react';
 
 import CreateSandboxFromTemplateModal from '../CreateSandboxFromTemplateModal';
-import CreateSandboxModal from '../CreateSandboxModal';
 import { policyTemplates } from '../policy/policyTemplates';
 import type { SandboxPolicy } from '../../types';
 
-// The two forms a sandbox is created from take its policy as text. These
-// tests drive the real form state through each modal, so what they assert is
-// the policy the gateway is sent: for a preset, for a YAML policy file pasted
-// over it, and for one loaded from a file.
+// Create from template takes the sandbox's policy as text. These tests drive
+// the real form state through the modal, so what they assert is the policy
+// the gateway is sent: for a preset, for a YAML policy file pasted over it,
+// and for one loaded from a file. The Create sandbox page has its own spec.
 
-const mockCreate = jest.fn();
 const mockCreateFromTemplate = jest.fn();
 let mockProviders: { metadata: { name: string }; type: string }[] = [];
-
-jest.mock('../../api/sandboxes', () => ({
-  useCreateSandbox: jest.fn(() => ({
-    mutate: mockCreate,
-    reset: jest.fn(),
-    isPending: false,
-    isError: false,
-    error: null,
-  })),
-}));
 
 jest.mock('../../api/templates', () => ({
   useCreateSandboxFromTemplate: jest.fn(() => ({
@@ -115,18 +103,8 @@ const QUICKSTART_POLICY: SandboxPolicy = {
   },
 };
 
-// The two modals, and what differs between them for these tests.
+// The form, and where its fields are.
 const FORMS = [
-  {
-    form: 'Create sandbox',
-    input: 'sandbox-policy-input',
-    select: 'sandbox-policy-template-select',
-    submit: 'create-sandbox-submit',
-    mutate: mockCreate,
-    element: () => (
-      <CreateSandboxModal workspace="team-a" isOpen onClose={jest.fn()} />
-    ),
-  },
   {
     form: 'Create sandbox from template',
     input: 'from-template-policy-input',
@@ -187,7 +165,7 @@ describe.each(FORMS)(
     it('says what format the policy is in', () => {
       render(element());
       expect(help()).toHaveTextContent(
-        'A policy file in YAML, the format `openshell sandbox create --policy` reads and `openshell policy get --full` prints, or the policy as JSON.',
+        'Paste or load a YAML or JSON policy file.',
       );
     });
 
@@ -353,9 +331,7 @@ describe.each(FORMS)(
       const before = text().value;
       chooseFile('policy.png', 'not a policy');
       await waitFor(() =>
-        expect(help()).toHaveTextContent(
-          'A policy file is a .yaml, .yml or .json file.',
-        ),
+        expect(help()).toHaveTextContent('Load a .yaml, .yml or .json file.'),
       );
       expect(text().value).toBe(before);
     });

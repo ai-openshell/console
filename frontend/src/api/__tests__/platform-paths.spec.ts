@@ -7,11 +7,7 @@ import {
 } from '../allWorkspaces';
 import { allWorkspacesKeys, sandboxKeys, workspaceKeys } from '../queryKeys';
 import { deleteService, getSandboxLogs, listSandboxPage } from '../sandboxes';
-import {
-  listWorkspaceServices,
-  listWorkspaces,
-  listWorkspacePage,
-} from '../workspaces';
+import { listWorkspaces, listWorkspacePage } from '../workspaces';
 
 jest.mock('../client', () => ({
   apiFetch: jest.fn(),
@@ -139,11 +135,6 @@ describe('workspaces API', () => {
     await listWorkspaces('');
     expect(mockGet).toHaveBeenCalledWith('/api/v1/workspaces');
   });
-
-  it('listWorkspaceServices calls the workspace path', async () => {
-    await listWorkspaceServices('team-a');
-    expect(mockGet).toHaveBeenCalledWith('/api/v1/workspaces/team-a/services');
-  });
 });
 
 describe('service endpoints API', () => {
@@ -249,15 +240,5 @@ describe('query keys', () => {
     ].map((key) => JSON.stringify(key));
 
     expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  it('keys a workspace service list by workspace', () => {
-    expect(workspaceKeys.services('team-a')).toEqual([
-      'workspace-services',
-      'team-a',
-    ]);
-    expect(workspaceKeys.services('team-a')).not.toEqual(
-      workspaceKeys.services('team-b'),
-    );
   });
 });
