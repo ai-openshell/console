@@ -57,6 +57,8 @@ func main() {
 		userRole          = flag.String("user-role", envOr("USER_ROLE", "user"), "role name that grants standard user access (env USER_ROLE)")
 		releaseLine       = flag.String("gateway-release-line", envOr("GATEWAY_RELEASE_LINE", models.BuiltInGatewayReleaseLine), "gateway release line this build is for, major.minor; the default is compiled in, override it only for tests and local development (env GATEWAY_RELEASE_LINE)")
 		logoutURL         = flag.String("logout-url", envOr("LOGOUT_URL", "/oauth2/sign_out?rd=/oauth2/sign_in"), "auth proxy sign-out URL to redirect to on logout (env LOGOUT_URL)")
+		defaultImage      = flag.String("default-sandbox-image", envOr("DEFAULT_SANDBOX_IMAGE", ""), "image the Create sandbox form offers as the default and sends; empty leaves the choice to the gateway, whose default no API names (env DEFAULT_SANDBOX_IMAGE)")
+		defaultImageAbout = flag.String("default-sandbox-image-description", envOr("DEFAULT_SANDBOX_IMAGE_DESCRIPTION", ""), "one line about what the default sandbox image holds, shown beside it (env DEFAULT_SANDBOX_IMAGE_DESCRIPTION)")
 	)
 	flag.Parse()
 
@@ -84,10 +86,11 @@ func main() {
 	})
 
 	authCfg := models.AuthConfigResponse{
-		AuthDisabled: *authDisabled,
-		AdminRole:    *adminRole,
-		UserRole:     *userRole,
-		LogoutURL:    *logoutURL,
+		AuthDisabled:        *authDisabled,
+		AdminRole:           *adminRole,
+		UserRole:            *userRole,
+		LogoutURL:           *logoutURL,
+		DefaultSandboxImage: models.NewDefaultSandboxImage(*defaultImage, *defaultImageAbout),
 		Features: models.FeatureFlags{
 			Terminal:          envOr("FEATURE_TERMINAL", "true") == "true",
 			FileTransfer:      envOr("FEATURE_FILE_TRANSFER", "true") == "true",

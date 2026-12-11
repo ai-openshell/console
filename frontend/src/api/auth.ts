@@ -65,3 +65,7 @@ export const useFeatureFlags = () => {
   };
   return data?.features ?? defaults;
 };
+
+// The default image the operator stated to the dashboard, if any.
+export const useDefaultSandboxImage = () =>
+  useAuthConfig().data?.defaultSandboxImage;

@@ -1,8 +1,7 @@
-import { Fragment, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BUILD_COMMIT, NAV_COUNT_POLL_MS } from '../constants';
 import {
   AboutModal,
-  Badge,
   Button,
   Content,
   DescriptionList,
@@ -21,8 +20,8 @@ import {
   MastheadToggle,
   MenuToggle,
   Nav,
+  NavGroup,
   NavItem,
-  NavItemSeparator,
   NavList,
   Page,
   PageSection,
@@ -39,101 +38,87 @@ import {
   QuestionCircleIcon,
   SunIcon,
 } from '@patternfly/react-icons';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import openshellLogo from '~/assets/openshell-logo.svg';
 import openshellLogoDark from '~/assets/openshell-logo-dark.svg';
-import { useAllSandboxes } from '../api/allWorkspaces';
 import { useGatewayCompatibility } from '../api/gateway';
 import { useCurrentUser, useFeatureFlags } from '../api/auth';
-import { useAllWorkspacesDraftSummary } from '../api/draftSummary';
 import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
 import CurrentUserModal from '../components/CurrentUserModal';
 import GatewayCompatibilityAlert from '../components/GatewayCompatibilityAlert';
 import GatewayStatusIndicator from '../components/GatewayStatusIndicator';
 import RoleBadge from '../components/RoleBadge';
+import WorkspaceSwitcher from './WorkspaceSwitcher';
 import { useI18n } from '../i18n';
 import { logout } from './logout';
 import { useTheme } from './theme';
+import {
+  defaultWorkspace,
+  recallWorkspace,
+  rememberWorkspace,
+  scopeOfLocation,
+  sectionPath,
+  type NavSection,
+} from './workspaceScope';
 
 type AppLayoutProps = {
   children: React.ReactNode;
   sessionAlert?: React.ReactNode;
 };
 
-type NavGroupId = 'workspaces' | 'platform';
-
+// One entry of the sidebar.
 type NavEntry = {
+  id: string;
+  label: string;
+  to: string;
+  isActive: boolean;
+};
+
+// The things of a workspace, in the order they are used. Proposals and
+// services belong to one sandbox each, so they are on its page and not here.
+const SECTION_ENTRIES: {
+  section: NavSection;
+  labelKey:
+    | 'nav.sandboxes'
+    | 'nav.providers'
+    | 'nav.profiles'
+    | 'nav.templates'
+    | 'nav.members';
+}[] = [
+  { section: 'sandboxes', labelKey: 'nav.sandboxes' },
+  { section: 'providers', labelKey: 'nav.providers' },
+  { section: 'profiles', labelKey: 'nav.profiles' },
+  { section: 'templates', labelKey: 'nav.templates' },
+  { section: 'members', labelKey: 'nav.members' },
+];
+
+// The platform's own pages, for platform admins: they belong to no
+// workspace.
+const PLATFORM_ENTRIES: {
   path: string;
   labelKey:
     | 'nav.gateway'
-    | 'nav.workspaces'
-    | 'nav.proposals'
-    | 'nav.sandboxes'
-    | 'nav.allWorkspaces'
     | 'nav.providerProfiles'
     | 'nav.globalPolicy'
     | 'nav.settings';
-  // The section of the sidebar the entry belongs to. An entry with none sits
-  // above the sections, as Gateway does: the dashboard's landing page is not
-  // one of a set.
-  group?: NavGroupId;
-  adminOnly?: boolean;
   featureKey?: keyof import('../types').FeatureFlags;
-};
-
-const navGroups: { id: NavGroupId }[] = [
-  { id: 'workspaces' },
-  { id: 'platform' },
-];
-
-const navEntries: NavEntry[] = [
-  { path: '/gateway', labelKey: 'nav.gateway', adminOnly: true },
-  { path: '/workspaces', labelKey: 'nav.workspaces', group: 'workspaces' },
-  {
-    path: '/sandboxes',
-    labelKey: 'nav.sandboxes',
-    group: 'workspaces',
-    adminOnly: true,
-  },
-  {
-    path: '/proposals',
-    labelKey: 'nav.proposals',
-    group: 'workspaces',
-    featureKey: 'draftPolicy',
-  },
-  {
-    path: '/all-workspaces',
-    labelKey: 'nav.allWorkspaces',
-    group: 'workspaces',
-    adminOnly: true,
-  },
-  {
-    path: '/provider-profiles',
-    labelKey: 'nav.providerProfiles',
-    group: 'platform',
-    adminOnly: true,
-  },
+}[] = [
+  { path: '/gateway', labelKey: 'nav.gateway' },
+  { path: '/provider-profiles', labelKey: 'nav.providerProfiles' },
   {
     path: '/global-policy',
     labelKey: 'nav.globalPolicy',
-    group: 'platform',
-    adminOnly: true,
     featureKey: 'globalPolicy',
   },
-  {
-    path: '/settings',
-    labelKey: 'nav.settings',
-    group: 'platform',
-    adminOnly: true,
-    featureKey: 'settings',
-  },
+  { path: '/settings', labelKey: 'nav.settings', featureKey: 'settings' },
 ];
 
 const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   const { t } = useI18n('common');
   const location = useLocation();
+  const navigate = useNavigate();
   const user = useCurrentUser({ notifySessionExpired: false });
   const {
     isPlatformAdmin,
@@ -157,42 +142,28 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   const { theme, toggleTheme } = useTheme();
   const logoSrc = theme === 'dark' ? openshellLogoDark : openshellLogo;
 
-  // How many rules are waiting for a decision, on the Proposals entry. Read
-  // for a platform admin only, and not because proposals are theirs: this is
-  // the shell, mounted on every page, and the cross-workspace summary is the
-  // one shape of this read that is a single request to the BFF. Reading it
-  // the way a standard user has to — one request per workspace they are in —
-  // would put that behind every page they open. The page itself does that
-  // read, once, where someone is looking at it. The same query the Proposals
-  // page and the Gateway page use, so an admin on either is not polling it
-  // twice. The BFF answers it with one draft read per sandbox on the gateway,
-  // so the shell's own pace is NAV_COUNT_POLL_MS, not the pages'.
-  const { totalPending: pendingProposals } = useAllWorkspacesDraftSummary(
-    features.draftPolicy && isPlatformAdmin,
-    { refetchInterval: NAV_COUNT_POLL_MS },
-  );
-  // How many sandboxes the gateway has, on the Sandboxes entry. The unfiltered
-  // all-workspaces list — the same query the Sandboxes page reads when no
-  // label selector is set — so an admin looking at that list is not polling
-  // it twice. A platform admin only: the gateway refuses the list to anyone
-  // else, and the shell is mounted on every page.
-  const { data: allSandboxes } = useAllSandboxes(undefined, {
-    enabled: isPlatformAdmin,
-    refetchInterval: NAV_COUNT_POLL_MS,
-  });
-  const sandboxCount = allSandboxes?.length ?? 0;
-  // How many workspaces the signed-in user can see, on the Workspaces entry.
-  // The same unfiltered list the Workspaces page reads, so looking at that
-  // list is not a second poll. Unlike the sandboxes count this is for every
-  // user with a role: the gateway answers each with the workspaces they are
-  // in. A user with no role is shown the entitlement page and no navigation,
+  // The workspaces the signed-in user can see, for the switcher. The same
+  // unfiltered list the Workspaces page reads, so looking at that list is
+  // not a second poll. The gateway answers each user with the workspaces
+  // they are in. A user with no role is shown the entitlement page and no navigation,
   // so nothing is asked for them.
   const { data: workspaces } = useWorkspaces(undefined, {
     enabled: !isRoleLoading && !isUnentitled,
     refetchInterval: NAV_COUNT_POLL_MS,
   });
-  const workspaceCount = workspaces?.length ?? 0;
 
+  // The workspace the navigation is in: the one the URL names, else, on a
+  // platform page, the one last worked in. On the list of workspaces none is
+  // chosen, and the navigation holds the platform's pages only.
+  const here = scopeOfLocation(location.pathname);
+  const workspaceNames = (workspaces ?? []).map((w) => w.metadata.name);
+  const isWorkspaceList = location.pathname === '/workspaces';
+  const currentWorkspace = isWorkspaceList
+    ? undefined
+    : (here.workspace ?? defaultWorkspace(workspaceNames, recallWorkspace()));
+  useEffect(() => {
+    if (here.workspace) rememberWorkspace(here.workspace);
+  }, [here.workspace]);
   const masthead = (
     <Masthead
       display={{ default: 'inline' }}
@@ -211,7 +182,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
             component={(props) => (
               <Link
                 {...props}
-                to={isPlatformAdmin ? '/gateway' : '/workspaces'}
+                // Home: the sandboxes of the workspace last worked in.
+                to="/"
                 className="pf-v6-u-text-decoration-none"
               />
             )}
@@ -347,69 +319,78 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
     </Masthead>
   );
 
-  const visibleEntries = navEntries.filter(
-    (e) =>
-      (!e.adminOnly || isPlatformAdmin) &&
-      (!e.featureKey || features[e.featureKey]),
-  );
-  const groupedEntries = navGroups
-    .map((group) => ({
-      ...group,
-      entries: visibleEntries.filter((entry) => entry.group === group.id),
-    }))
-    .filter((group) => group.entries.length > 0);
-  // A rule above the only section there is would divide the sidebar from
-  // nothing. Rules earn their place once a user can see more than one section
-  // — a standard user, who sees only their workspaces, gets the flat list
-  // they had.
-  const hasSections = groupedEntries.length > 1;
+  // An entry is the current one only while the URL is in the workspace: on a
+  // platform page none of the workspace's entries is.
+  const sectionEntries: NavEntry[] = currentWorkspace
+    ? SECTION_ENTRIES.map((entry) => ({
+        id: `section-${entry.section}`,
+        label: t(entry.labelKey),
+        to: sectionPath(currentWorkspace, entry.section),
+        isActive: !!here.workspace && here.section === entry.section,
+      }))
+    : [];
+  const platformEntries: NavEntry[] = isPlatformAdmin
+    ? PLATFORM_ENTRIES.filter(
+        (entry) => !entry.featureKey || features[entry.featureKey],
+      ).map((entry) => ({
+        id: `platform-${entry.path}`,
+        label: t(entry.labelKey),
+        to: entry.path,
+        isActive: location.pathname.startsWith(entry.path),
+      }))
+    : [];
 
   const navItem = (entry: NavEntry) => (
     <NavItem
-      key={entry.path}
-      itemId={entry.path}
-      to={entry.path}
-      isActive={location.pathname.startsWith(entry.path)}
-      component={(props) => <Link {...props} to={entry.path} />}
+      key={entry.id}
+      itemId={entry.id}
+      to={entry.to}
+      isActive={entry.isActive}
+      component={(props) => <Link {...props} to={entry.to} />}
+      data-testid={`nav-${entry.id}`}
     >
-      {t(entry.labelKey)}
-      {entry.path === '/proposals' && pendingProposals > 0 && (
-        <Badge isRead className="pf-v6-u-ml-sm" data-testid="proposals-badge">
-          {pendingProposals}
-        </Badge>
-      )}
-      {entry.path === '/workspaces' && workspaceCount > 0 && (
-        <Badge isRead className="pf-v6-u-ml-sm" data-testid="workspaces-badge">
-          {workspaceCount}
-        </Badge>
-      )}
-      {entry.path === '/sandboxes' && sandboxCount > 0 && (
-        <Badge isRead className="pf-v6-u-ml-sm" data-testid="sandboxes-badge">
-          {sandboxCount}
-        </Badge>
-      )}
+      {entry.label}
     </NavItem>
+  );
+
+  // Changing the workspace keeps the place: Providers of one becomes
+  // Providers of the other.
+  const switchTo = (workspace: string) =>
+    navigate(sectionPath(workspace, here.section ?? 'sandboxes'));
+
+  const switcher = (workspaceNames.length > 0 || isPlatformAdmin) && (
+    <PageSidebarBody isFilled={false}>
+      <Content
+        component="small"
+        className="pf-v6-u-display-block pf-v6-u-mb-xs"
+      >
+        {t('nav.workspace')}
+      </Content>
+      <WorkspaceSwitcher
+        workspaceNames={workspaceNames}
+        selected={currentWorkspace}
+        onSelect={switchTo}
+        onShowAll={() => navigate('/workspaces')}
+      />
+    </PageSidebarBody>
   );
 
   const sidebar = (
     <PageSidebar>
+      {switcher}
       <PageSidebarBody>
         <Nav aria-label={t('nav.primary')}>
-          <NavList>
-            {visibleEntries.filter((entry) => !entry.group).map(navItem)}
-            {groupedEntries.map((group) =>
-              hasSections ? (
-                // A rule above each section, so the entries below it read as
-                // starting there rather than as more of the set above.
-                <Fragment key={group.id}>
-                  <NavItemSeparator data-testid="nav-section-rule" />
-                  {group.entries.map(navItem)}
-                </Fragment>
-              ) : (
-                group.entries.map(navItem)
-              ),
-            )}
-          </NavList>
+          <NavList>{sectionEntries.map(navItem)}</NavList>
+          {/* The platform's pages under their own heading, so that its
+              Provider profiles read as the platform's, not the workspace's. */}
+          {platformEntries.length > 0 && (
+            <NavGroup
+              title={t('nav.platform')}
+              data-testid="nav-platform-group"
+            >
+              {platformEntries.map(navItem)}
+            </NavGroup>
+          )}
         </Nav>
       </PageSidebarBody>
     </PageSidebar>

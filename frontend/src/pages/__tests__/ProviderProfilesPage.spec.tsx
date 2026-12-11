@@ -29,7 +29,10 @@ describe('ProviderProfilesPage', () => {
     mockIsPlatformAdmin = true;
     render(<ProviderProfilesPage />);
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Provider profiles' }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Platform provider profiles',
+      }),
     ).toBeVisible();
     expect(screen.getByTestId('profiles-panel')).toHaveTextContent(
       '@platform manage',

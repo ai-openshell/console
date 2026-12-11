@@ -67,7 +67,6 @@ export const workspaceKeys = {
     ] as const,
   detail: (name: string) => ['workspaces', name] as const,
   members: (workspace: string) => ['members', workspace] as const,
-  services: (workspace: string) => ['workspace-services', workspace] as const,
 };
 
 // Lists that span every workspace. The gateway answers them for platform
