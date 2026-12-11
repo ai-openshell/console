@@ -5,7 +5,8 @@ export default {
     platform: 'Platform',
     proposals: 'Proposals',
     sandboxes: 'Sandboxes',
-    providerProfiles: 'Provider profiles',
+    // Named as its page is: the workspace's own entry is "Provider profiles".
+    providerProfiles: 'Platform provider profiles',
     globalPolicy: 'Global policy',
     settings: 'Settings',
     providers: 'Providers',

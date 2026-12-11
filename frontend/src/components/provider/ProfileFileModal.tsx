@@ -108,9 +108,9 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
   target,
 }) => {
   const [files, setFiles] = useState<ReadFile[]>([]);
-  // Where an import takes its profiles from: OpenShell's examples, built in,
-  // or files. An update is always from a file.
-  const [source, setSource] = useState<'openshell' | 'files'>('openshell');
+  // Where an import takes its profiles from: files, or OpenShell's examples,
+  // built in. An update is always from a file.
+  const [source, setSource] = useState<'openshell' | 'files'>('files');
   const [picked, setPicked] = useState<string[]>([]);
   const existing = useProviderProfiles(scope);
   const fromOpenShell = !target && source === 'openshell';
@@ -127,7 +127,7 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
   const close = () => {
     setFiles([]);
     setPicked([]);
-    setSource('openshell');
+    setSource('files');
     lint.reset();
     importProfiles.reset();
     updateProfile.reset();
@@ -293,18 +293,18 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
             <StackItem>
               <ToggleGroup aria-label="Import from">
                 <ToggleGroupItem
-                  text="From OpenShell"
-                  buttonId="profile-source-openshell"
-                  isSelected={source === 'openshell'}
-                  onChange={() => switchSource('openshell')}
-                  data-testid="profile-source-openshell"
-                />
-                <ToggleGroupItem
                   text="From files"
                   buttonId="profile-source-files"
                   isSelected={source === 'files'}
                   onChange={() => switchSource('files')}
                   data-testid="profile-source-files"
+                />
+                <ToggleGroupItem
+                  text="From OpenShell"
+                  buttonId="profile-source-openshell"
+                  isSelected={source === 'openshell'}
+                  onChange={() => switchSource('openshell')}
+                  data-testid="profile-source-openshell"
                 />
               </ToggleGroup>
             </StackItem>
@@ -391,16 +391,6 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
               </Table>
             </StackItem>
           )}
-          {lint.isPending && (
-            <StackItem>
-              <Alert
-                variant="info"
-                isInline
-                isPlain
-                title="Checking the profiles with the gateway"
-              />
-            </StackItem>
-          )}
           {lint.isError && (
             <StackItem>
               <Alert
@@ -442,16 +432,6 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
               </Alert>
             </StackItem>
           )}
-          {!refused && lint.isSuccess && !hasErrors && (
-            <StackItem>
-              <Alert
-                variant="success"
-                isInline
-                isPlain
-                title={`The gateway accepts ${plural(profiles.length, 'profile')}`}
-              />
-            </StackItem>
-          )}
           {diagnostics.length > 0 && (
             <StackItem>
               <ProfileDiagnostics diagnostics={diagnostics} />
@@ -464,12 +444,16 @@ const ProfileFileModal: React.FC<ProfileFileModalProps> = ({
           variant="primary"
           onClick={submit}
           isDisabled={!canWrite}
-          isLoading={write.isPending}
+          // The gateway's check is shown here, not in the body, so that
+          // picking a profile does not move what is below it.
+          isLoading={write.isPending || lint.isPending}
           data-testid="profile-file-submit"
         >
           {isUpdate
             ? 'Update profile'
-            : `Import ${plural(profiles.length, 'profile')}`}
+            : lint.isPending
+              ? 'Checking with the gateway'
+              : `Import ${plural(profiles.length, 'profile')}`}
         </Button>
         <Button variant="link" onClick={close}>
           Cancel

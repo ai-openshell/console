@@ -50,6 +50,6 @@ describe('Workspace List', () => {
 
     cy.visit('/workspaces');
     cy.wait('@workspacesError');
-    cy.contains('Failed to load workspaces').should('be.visible');
+    cy.contains("Couldn't load workspaces").should('be.visible');
   });
 });

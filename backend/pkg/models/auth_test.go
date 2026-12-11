@@ -7,10 +7,10 @@ import (
 
 func TestNewDefaultSandboxImage(t *testing.T) {
 	tests := []struct {
+		want        *DefaultSandboxImage
 		name        string
 		image       string
 		description string
-		want        *DefaultSandboxImage
 	}{
 		{name: "unset", want: nil},
 		{name: "only space", image: "  ", description: "Ubuntu", want: nil},

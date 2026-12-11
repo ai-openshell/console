@@ -326,6 +326,10 @@ describe('NewAgentPage', () => {
     expect(
       screen.getByTestId('new-agent-summary-credential'),
     ).toHaveTextContent('New provider claude-code');
+    // What the sandbox may reach: what its provider brings, and nothing else.
+    expect(screen.getByTestId('new-agent-summary-network')).toHaveTextContent(
+      "Only the provider's endpoints",
+    );
     expect(screen.getByTestId('new-agent-summary')).toHaveTextContent(
       /imported from OpenShell v\d+\.\d+\.\d+/,
     );

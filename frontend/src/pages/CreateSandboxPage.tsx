@@ -434,7 +434,20 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
             }
           >
             <DrawerContentBody>
-              <Wizard onClose={cancel} onSave={submit} isVisitRequired={false}>
+              <Wizard
+                onClose={cancel}
+                onSave={submit}
+                isVisitRequired={false}
+                // PatternFly's minimum fits five steps, and the wizard is as
+                // tall as the step shown, so on a short step (Network access
+                // with no endpoint) the step list scrolled and Review dropped
+                // out of sight. This fits all six.
+                style={
+                  {
+                    '--pf-v6-c-wizard__outer-wrap--MinHeight': '24rem',
+                  } as React.CSSProperties
+                }
+              >
                 <WizardStep
                   name="Basics"
                   id="basics"

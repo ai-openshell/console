@@ -160,8 +160,12 @@ export default {
       newProvider: 'New provider {{provider}}',
       none: 'None',
       profile: 'Provider profile',
-      policy: 'Network policy',
-      defaultPolicy: 'Default',
+      policy: 'Network access',
+      // The console's starting policy allows no endpoint; an attached
+      // provider brings its profile's. Anything else is blocked and proposed.
+      providerEndpoints:
+        "Only the provider's endpoints. Anything else is blocked and listed under Proposals.",
+      noEndpoints: 'None. Requests are blocked and listed under Proposals.',
       added: 'added to this workspace',
       // {{release}} is an OpenShell release, such as v0.1.9.
       imported: 'imported from OpenShell {{release}}',

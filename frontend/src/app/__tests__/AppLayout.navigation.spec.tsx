@@ -150,7 +150,7 @@ describe('AppLayout navigation', () => {
   ];
   const PLATFORM_ENTRIES = [
     ['Gateway', '/gateway'],
-    ['Provider profiles', '/provider-profiles'],
+    ['Platform provider profiles', '/provider-profiles'],
     ['Global policy', '/global-policy'],
     ['Settings', '/settings'],
   ];
@@ -222,7 +222,7 @@ describe('AppLayout navigation', () => {
     ['/workspaces/team-a/create-sandbox', 'Sandboxes'],
     ['/workspaces/team-a/providers/claude', 'Providers'],
     ['/workspaces/team-a/proposals', 'Proposals'],
-    ['/provider-profiles', 'Provider profiles'],
+    ['/provider-profiles', 'Platform provider profiles'],
   ])('marks the right entry as current on %s', (route, entry) => {
     mockIsPlatformAdmin = true;
     workspaces('team-a');

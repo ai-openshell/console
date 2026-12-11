@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Divider,
   FormGroup,
   FormHelperText,
   HelperText,
@@ -195,6 +196,7 @@ const StartFromField: React.FC<StartFromFieldProps> = ({ workspace, form }) => {
               {t('create.startFrom.default.title')}
             </SelectOption>
           </SelectList>
+          {templateList.length > 0 && <Divider />}
           {templateList.length > 0 && (
             <SelectGroup label={t('create.startFrom.template.group')}>
               <SelectList>
@@ -215,6 +217,8 @@ const StartFromField: React.FC<StartFromFieldProps> = ({ workspace, form }) => {
               </SelectList>
             </SelectGroup>
           )}
+          {/* Set apart, so that it does not read as one of the templates. */}
+          <Divider />
           <SelectList>
             <SelectOption
               value={OWN_IMAGE}

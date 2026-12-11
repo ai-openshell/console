@@ -632,8 +632,13 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({
                           })})`}
                       </SummaryRow>
                     )}
-                    <SummaryRow term={t('newAgent.summary.policy')}>
-                      {t('newAgent.summary.defaultPolicy')}
+                    <SummaryRow
+                      term={t('newAgent.summary.policy')}
+                      testId="new-agent-summary-network"
+                    >
+                      {draft.provider || draft.existingProviders.length > 0
+                        ? t('newAgent.summary.providerEndpoints')
+                        : t('newAgent.summary.noEndpoints')}
                     </SummaryRow>
                   </DescriptionList>
                 </CardBody>

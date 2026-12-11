@@ -120,10 +120,8 @@ describe('ProfileFileModal importing', () => {
       file('aws.yml', fixture('providers/aws.yaml')),
     );
 
-    // Checked before anything is written.
-    expect(
-      await screen.findByText('The gateway accepts 2 profiles'),
-    ).toBeVisible();
+    // Checked before anything is written; the button waits for it.
+    await waitFor(() => expect(submit()).toBeEnabled());
     expect(calls('/provider-profiles')).toHaveLength(0);
     const [lint] = calls('/lint');
     expect(lint[0]).toBe('/api/v1/workspaces/team-a/provider-profiles/lint');
@@ -163,9 +161,7 @@ describe('ProfileFileModal importing', () => {
   it('imports into the platform scope', async () => {
     renderModal(PLATFORM_PROFILE_SCOPE);
     choose(file('github.json', JSON.stringify({ id: 'p', display_name: 'P' })));
-    expect(
-      await screen.findByText('The gateway accepts 1 profile'),
-    ).toBeVisible();
+    await waitFor(() => expect(submit()).toBeEnabled());
     fireEvent.click(submit());
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
 
@@ -530,6 +526,7 @@ describe('ProfileFileModal importing from OpenShell', () => {
 
   it("offers OpenShell's examples, built in, and imports the ones picked", async () => {
     renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'From OpenShell' }));
     const rows = within(screen.getByTestId('upstream-profiles')).getAllByRole(
       'row',
     );
@@ -558,6 +555,7 @@ describe('ProfileFileModal importing from OpenShell', () => {
       { id: 'openai', displayName: 'OpenAI', scope: 'platform' },
     ]);
     renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'From OpenShell' }));
     const github = await screen.findByTestId('upstream-profile-github');
     await waitFor(() => expect(github).toHaveTextContent('Added'));
     expect(within(github).getByRole('checkbox')).toBeDisabled();
