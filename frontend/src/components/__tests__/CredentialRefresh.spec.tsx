@@ -45,7 +45,7 @@ describe('CredentialRefreshCard', () => {
   // What the gateway says a failed refresh needs is the point of the status:
   // each action is shown with what it asks of whoever is reading.
   it.each([
-    ['RETRY', 'retrying', 'The gateway will try again by itself.'],
+    ['RETRY', 'retrying', 'The gateway will retry on its own.'],
     [
       'REAUTHORIZE',
       'reauthorize',
@@ -54,12 +54,12 @@ describe('CredentialRefreshCard', () => {
     [
       'FIX_CONFIGURATION',
       'fix configuration',
-      'The refresh is configured wrongly.',
+      'The refresh configuration is wrong.',
     ],
     [
       'INVESTIGATE',
       'investigate',
-      'The gateway does not recognize this failure.',
+      "The gateway doesn't recognize this failure.",
     ],
   ])('says what a failed refresh needs: %s', (action, label, advice) => {
     renderCard([healthy, failed(action)]);
@@ -148,7 +148,7 @@ describe('CredentialRefreshCard', () => {
 
     const notice = screen.getByTestId('refresh-status-stale');
     expect(notice).toHaveTextContent(
-      'The credential refresh status could not be refreshed',
+      "Couldn't reload the credential refresh status",
     );
     expect(notice).toHaveTextContent('OpenShell gateway is unreachable');
     expect(screen.getAllByRole('row')[1]).toHaveTextContent(
@@ -186,7 +186,7 @@ describe('CredentialRefreshCard', () => {
 
     const notice = screen.getByTestId('refresh-status-error');
     expect(notice).toHaveTextContent(
-      'The credential refresh status could not be loaded',
+      "Couldn't load the credential refresh status",
     );
     expect(notice).toHaveTextContent('OpenShell gateway is unreachable');
     expect(

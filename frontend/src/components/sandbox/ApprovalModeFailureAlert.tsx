@@ -26,10 +26,9 @@ const ApprovalModeFailureAlert: React.FC<ApprovalModeFailureAlertProps> = ({
       Setting the approval mode to {failure.mode} failed: {failure.message}
     </p>
     <p>
-      The sandbox has no approval mode of its own, so the gateway setting
-      applies: manual, unless one is set globally. To try again, set{' '}
-      <code>{PROPOSAL_APPROVAL_MODE_KEY}</code> to <code>{failure.mode}</code>{' '}
-      on the Settings tab of the sandbox.
+      The sandbox uses the gateway&apos;s setting: manual, unless one is set
+      globally. To try again, set <code>{PROPOSAL_APPROVAL_MODE_KEY}</code> to{' '}
+      <code>{failure.mode}</code> on the sandbox&apos;s Settings tab.
     </p>
   </Alert>
 );

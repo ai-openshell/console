@@ -243,14 +243,14 @@ describe('PolicyDocumentEditor', () => {
       clickToggle('document-view-effective');
       expect(shown().value).toContain('providerCredentialed');
       expect(screen.getByTestId('policy-document-note')).not.toHaveTextContent(
-        'A policy file has no field',
+        "A policy file can't hold",
       );
 
       clickToggle('document-format-yaml');
       expect(shown().value).toContain('_provider_claude');
       expect(shown().value).not.toMatch(/provider_?credentialed/i);
       expect(screen.getByTestId('policy-document-note')).toHaveTextContent(
-        'A policy file has no field for the marks the gateway puts on an endpoint (providerCredentialed, advisorProposed); those are in the JSON only.',
+        "A policy file can't hold the gateway's endpoint marks (providerCredentialed, advisorProposed): they're in the JSON only.",
       );
     });
 
@@ -443,7 +443,7 @@ describe('PolicyDocumentEditor', () => {
         'version: 1\nnetwork_policies:\n  _provider_claude:\n    endpoints:\n      - host: api.anthropic.com\n        port: 443\n',
       );
       expect(screen.getByTestId('policy-document-error')).toHaveTextContent(
-        'The rule "_provider_claude" is one the gateway composes in for an attached provider.',
+        'Remove the rule "_provider_claude". The gateway adds _provider_ rules for attached providers',
       );
       expect(screen.getByTestId('replace-policy')).toBeDisabled();
     });

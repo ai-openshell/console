@@ -23,10 +23,10 @@ const ProviderProfileRefreshCard: React.FC<ProviderProfileRefreshCardProps> = ({
 
   const body = () => {
     if (!profile) {
-      return 'No profile refresh metadata.';
+      return 'No provider profile, so no refresh to show.';
     }
     if (summaries.length === 0) {
-      return 'No refresh metadata in profile.';
+      return 'The profile declares no refresh.';
     }
     return (
       <Table aria-label="Refresh declared by the profile" variant="compact">

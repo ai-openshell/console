@@ -116,7 +116,7 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
       <PageSection>
         <Alert
           variant="danger"
-          title={`Failed to load provider ${providerName}`}
+          title={`Couldn't load provider ${providerName}`}
           actionLinks={
             <Button variant="link" onClick={() => provider.refetch()}>
               Retry
@@ -162,9 +162,9 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
     (profiles.data ?? []).some((candidate) => candidate.id === data.type);
   // Why there is no profile YAML to show, when there is none.
   const profileYamlUnavailable = profilesUnavailable
-    ? 'Provider profiles could not be loaded.'
+    ? "Couldn't load provider profiles."
     : profile
-      ? 'This backend cannot read what the profile endpoints allow, so the profile cannot be shown whole.'
+      ? "This backend can't read what the profile's endpoints allow, so the profile can't be shown whole."
       : 'No provider profile is available for this provider.';
 
   return (
@@ -172,7 +172,7 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
       <PageSection>
         {refreshFailed && (
           <RefreshErrorAlert
-            title={`Provider ${providerName} could not be refreshed`}
+            title={`Couldn't refresh provider ${providerName}`}
             error={provider.error}
             onRetry={() => provider.refetch()}
             className="pf-v6-u-mb-md"
@@ -217,7 +217,7 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                   <Alert
                     variant="warning"
                     isInline
-                    title="Provider profiles could not be loaded"
+                    title="Couldn't load provider profiles"
                     data-testid="provider-profiles-unavailable"
                     actionLinks={
                       <Button variant="link" onClick={() => profiles.refetch()}>
@@ -225,8 +225,8 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                       </Button>
                     }
                   >
-                    What this provider&apos;s profile says about it is not
-                    shown: {(profiles.error as Error).message}
+                    What the profile says about this provider isn&apos;t shown:{' '}
+                    {(profiles.error as Error).message}
                   </Alert>
                 </StackItem>
               )}
@@ -239,11 +239,11 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                     data-testid="provider-unprofiled-alert"
                   >
                     No provider profile matches the type &quot;{data.type}&quot;
-                    in the scope this provider names. Nothing says which
-                    credentials it takes or what it lets a sandbox reach, so
-                    only what the provider itself holds is shown.
+                    in this provider&apos;s profile scope. Without one, nothing
+                    says which credentials it takes or what a sandbox can reach
+                    with it, so only what the provider holds is shown.
                     {hasProfileInOtherScope &&
-                      ' This workspace has a profile with that ID, but the provider names no profile scope, and the gateway then looks at platform profiles only. The scope of a provider cannot be changed: create a provider from the workspace profile, or import the profile at platform scope.'}
+                      " This workspace has a profile with that ID, but the provider names no profile scope, so the gateway only looks at platform profiles. A provider's scope can't be changed: create a provider from the workspace profile, or import the profile at platform scope."}
                   </Alert>
                 </StackItem>
               )}
@@ -351,7 +351,9 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
                       onSuccess: () =>
                         addSuccess(`Rotated credential "${credentialKey}"`),
                       onError: (err) =>
-                        addDanger(`Rotate failed: ${(err as Error).message}`),
+                        addDanger(
+                          `Couldn't rotate the credential: ${(err as Error).message}`,
+                        ),
                     })
                   }
                   isRotating={rotateMutation.isPending}
@@ -403,8 +405,8 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
             <Stack hasGutter className="pf-v6-u-pt-lg">
               <StackItem>
                 <Content component="p">
-                  The provider as the gateway holds it, read-only. No credential
-                  value is shown: each key the provider holds reads
+                  The provider as the gateway holds it, read-only. Credential
+                  values aren&apos;t shown: each key the provider holds reads
                   &lt;redacted&gt;.
                 </Content>
               </StackItem>
@@ -481,8 +483,8 @@ const ProviderDetailPage: React.FC<ProviderDetailPageProps> = ({
         }}
       />
       <ConfirmDeleteModal
-        title="Delete credential refresh"
-        body={`Remove automatic refresh for credential "${deleteRefreshKey ?? ''}"? The credential value will remain but will no longer be refreshed.`}
+        title="Delete credential refresh?"
+        body={`This removes automatic refresh for credential "${deleteRefreshKey ?? ''}". Its current value stays, but it won't be refreshed anymore.`}
         isOpen={deleteRefreshKey !== null}
         isDeleting={deleteMutation.isPending}
         error={

@@ -8,6 +8,8 @@ import {
   TextArea,
 } from '@patternfly/react-core';
 
+import FieldHelp from '../FieldHelp';
+
 type PolicyTextFieldProps = {
   // The id of the text area. The file control around it is `<id>-file`.
   id: string;
@@ -49,7 +51,19 @@ const PolicyTextField: React.FC<PolicyTextFieldProps> = ({
   const reasons = fileError ? [fileError] : (error?.split('\n') ?? []);
 
   return (
-    <FormGroup label="Policy" isRequired fieldId={id}>
+    <FormGroup
+      label="Policy"
+      labelHelp={
+        <FieldHelp label="Policy" data-testid={`${testId}-more`}>
+          A policy file is YAML, the format `openshell sandbox create --policy`
+          reads and `openshell policy get --full` prints. The policy as JSON
+          works too. Paste one over the preset, or load a .yaml, .yml or .json
+          file.
+        </FieldHelp>
+      }
+      isRequired
+      fieldId={id}
+    >
       <FileUpload
         id={`${id}-file`}
         type="text"
@@ -70,7 +84,7 @@ const PolicyTextField: React.FC<PolicyTextFieldProps> = ({
           if (pending.current) {
             pending.current.failed = true;
           }
-          setFileError(`The file could not be read: ${failure.message}`);
+          setFileError(`Couldn't read the file: ${failure.message}`);
         }}
         onDataChange={(_event, text) => {
           const file = pending.current;
@@ -91,7 +105,7 @@ const PolicyTextField: React.FC<PolicyTextFieldProps> = ({
         dropzoneProps={{
           accept: POLICY_FILE_TYPES,
           onDropRejected: () =>
-            setFileError('A policy file is a .yaml, .yml or .json file.'),
+            setFileError('Load a .yaml, .yml or .json file.'),
         }}
         data-testid={`${testId}-file`}
       >
@@ -120,11 +134,9 @@ const PolicyTextField: React.FC<PolicyTextFieldProps> = ({
             ))
           ) : (
             <HelperTextItem>
-              A policy file in YAML, the format `openshell sandbox create
-              --policy` reads and `openshell policy get --full` prints, or the
-              policy as JSON. Paste one over the preset, or load a .yaml, .yml
-              or .json file. Network rules can be edited after create;
-              filesystem, landlock, and process are immutable once created.
+              Paste or load a YAML or JSON policy file. After create, only
+              network rules can change: filesystem, landlock and process
+              can&apos;t.
             </HelperTextItem>
           )}
         </HelperText>

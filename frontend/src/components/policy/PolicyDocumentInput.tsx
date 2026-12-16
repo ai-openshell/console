@@ -100,7 +100,7 @@ const PolicyDocumentInput: React.FC<PolicyDocumentInputProps> = ({
           className="pf-v6-u-mt-sm"
           data-testid={`${testId}-format-blocked`}
         >
-          This document cannot be shown as {other.toUpperCase()}:{' '}
+          This document can&apos;t be shown as {other.toUpperCase()}:{' '}
           {converted.diagnostics
             .map((diagnostic) => diagnostic.message)
             .join('; ')}

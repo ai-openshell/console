@@ -79,9 +79,9 @@ const ConnectCard: React.FC<ConnectCardProps> = ({
           <StackItem>
             <Content component="p">
               Interactive sessions run through the OpenShell CLI. These commands
-              use the gateway that is active in the CLI. To use another one, add{' '}
-              <code>--gateway NAME</code> after <code>openshell</code>, or make
-              it the active one with <code>openshell gateway select NAME</code>.
+              use the CLI&apos;s active gateway. To use another, add{' '}
+              <code>--gateway NAME</code> after <code>openshell</code>, or run{' '}
+              <code>openshell gateway select NAME</code>.
             </Content>
           </StackItem>
           <StackItem>
@@ -222,9 +222,9 @@ const ConnectCard: React.FC<ConnectCardProps> = ({
                     </StackItem>
                     <StackItem>
                       <Content component="small">
-                        Both take an optional destination as a last argument.
-                        Upload skips files matched by .gitignore unless{' '}
-                        <code>--no-git-ignore</code> is added.
+                        Both take an optional destination as the last argument.
+                        Upload skips files matched by .gitignore unless you add{' '}
+                        <code>--no-git-ignore</code>.
                       </Content>
                     </StackItem>
                   </Stack>

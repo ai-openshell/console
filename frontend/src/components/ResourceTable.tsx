@@ -114,7 +114,7 @@ const LocalResourceTable = <T,>({
   const refreshFailed = isRefreshError(query);
   const refreshNotice = refreshFailed && (
     <RefreshErrorAlert
-      title={`The ${noun} could not be refreshed`}
+      title={`Couldn't refresh ${noun}`}
       staleNote={`The ${noun} shown were loaded earlier and may be out of date.`}
       error={query.error}
       onRetry={() => query.refetch()}
@@ -134,7 +134,7 @@ const LocalResourceTable = <T,>({
     return (
       <Alert
         variant="danger"
-        title={`Failed to load ${noun}`}
+        title={`Couldn't load ${noun}`}
         data-testid={`${testId}-error`}
         actionLinks={
           <Button variant="link" onClick={() => query.refetch()}>
@@ -234,7 +234,7 @@ const LocalResourceTable = <T,>({
         <Alert
           variant="danger"
           isInline
-          title="The label selector could not be applied"
+          title="Couldn't apply the label selector"
           data-testid={`${testId}-error`}
         >
           {errorMessage}

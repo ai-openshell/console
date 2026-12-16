@@ -445,7 +445,7 @@ describe('ProviderDetailPage', () => {
     render(<ProviderDetailPage workspace="team-a" providerName="gcp" />);
 
     expect(screen.getByTestId('provider-credentials-card')).toHaveTextContent(
-      'No credentials stored. This provider type resolves its credentials at runtime',
+      'No credentials stored. This type resolves them at runtime',
     );
     expect(screen.getByTestId('configure-refresh-button')).toBeEnabled();
     expect(screen.getByTestId('refresh-keys')).toHaveTextContent(
@@ -638,7 +638,7 @@ describe('ProviderDetailPage profile', () => {
     show();
     expect(
       screen.getByTestId('provider-profile-refresh-card'),
-    ).toHaveTextContent('No refresh metadata in profile.');
+    ).toHaveTextContent('The profile declares no refresh.');
     expect(screen.getByTestId('provider-policy-card')).toHaveTextContent(
       'No profile endpoints.',
     );
@@ -684,7 +684,7 @@ describe('ProviderDetailPage profile', () => {
     );
     expect(
       screen.getByTestId('provider-profile-refresh-card'),
-    ).toHaveTextContent('No profile refresh metadata.');
+    ).toHaveTextContent('No provider profile, so no refresh to show.');
   });
 
   it('does not call a provider unprofiled when the profiles cannot be read', () => {
@@ -790,7 +790,7 @@ describe('ProviderDetailPage profile', () => {
     openTab('Profile YAML');
     expect(
       screen.getByTestId('provider-profile-yaml-unavailable'),
-    ).toHaveTextContent('cannot be shown whole');
+    ).toHaveTextContent("can't be shown whole");
     // The policy card still says where the endpoints point.
     openTab('Details');
     expect(screen.getByTestId('provider-policy-card')).toHaveTextContent(

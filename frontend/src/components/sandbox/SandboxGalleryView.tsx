@@ -45,8 +45,8 @@ const SandboxGalleryView: React.FC<SandboxGalleryViewProps> = ({
     return (
       <EmptyState variant="lg" titleText="No sandboxes" icon={CubesIcon}>
         <EmptyStateBody>
-          Sandboxes are secure execution environments for agents and tools.
-          Create one to get started.
+          A sandbox is an isolated environment for an agent or a tool: it
+          reaches only what you allow. Create one and choose what runs in it.
         </EmptyStateBody>
         {onCreateClick && (
           <EmptyStateFooter>

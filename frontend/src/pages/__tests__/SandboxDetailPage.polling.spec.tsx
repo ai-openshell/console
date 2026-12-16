@@ -167,7 +167,7 @@ describe('SandboxDetailPage while the sandbox is polled', () => {
     expect(draft()).toHaveValue('unsaved policy edit');
     expect(screen.getByTestId('tab-details')).toBeInTheDocument();
     expect(
-      screen.queryByText('Failed to load sandbox agent-1'),
+      screen.queryByText("Couldn't load sandbox agent-1"),
     ).not.toBeInTheDocument();
   });
 
@@ -228,7 +228,7 @@ describe('SandboxDetailPage while the sandbox is polled', () => {
     renderPage();
 
     expect(
-      await screen.findByText('Failed to load sandbox agent-1'),
+      await screen.findByText("Couldn't load sandbox agent-1"),
     ).toBeInTheDocument();
     expect(screen.getByText('bad gateway')).toBeInTheDocument();
     expect(screen.queryByTestId('tab-details')).not.toBeInTheDocument();

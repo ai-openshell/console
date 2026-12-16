@@ -151,7 +151,7 @@ const NetworkRulesTable: React.FC<NetworkRulesTableProps> = ({
                 </Td>
                 <Td dataLabel="Binaries">
                   {(rule.binaries ?? []).map((b) => b.path).join(', ') ||
-                    'Any binary'}
+                    'None (allows nothing)'}
                 </Td>
                 {isEditable && (
                   <Td isActionCell>
@@ -187,8 +187,7 @@ const NetworkRulesTable: React.FC<NetworkRulesTableProps> = ({
                         ))}
                         <StackItem>
                           <Content component="small">
-                            The rule as the gateway holds it, every field
-                            included:
+                            The whole rule, as the gateway stores it:
                           </Content>
                           <CodeBlock>
                             <CodeBlockCode data-testid={`rule-json-${name}`}>
@@ -265,22 +264,22 @@ const RemoveEndpointModal: React.FC<RemoveEndpointModalProps> = ({
       data-testid="remove-endpoint-modal"
     >
       <ModalHeader
-        title={`Remove an endpoint from ${ruleName}?`}
+        title={`Remove endpoint from ${ruleName}?`}
         titleIconVariant="warning"
       />
       <ModalBody>
         {affected.length === 0 ? (
           <Content component="p" data-testid="remove-endpoint-unremovable">
-            <strong>{endpointSummary(endpoint)}</strong> names no port. The
-            gateway removes an endpoint by its host and port, so this one cannot
-            be removed here: take it out of the policy under Document.
+            <strong>{endpointSummary(endpoint)}</strong> has no port. The
+            gateway removes endpoints by host and port, so you can&apos;t remove
+            this one here. Remove it under Document.
           </Content>
         ) : (
           <Stack hasGutter>
             <StackItem>
               <Content component="p">
-                The gateway removes an endpoint by its host and port, from every
-                endpoint of the rule that has them, whatever its path. Removing{' '}
+                The gateway removes by host and port, from every endpoint of the
+                rule that has them, whatever the path. Removing{' '}
                 <strong>{endpointSummary(endpoint)}</strong> changes the rule
                 like this:
               </Content>
@@ -312,8 +311,8 @@ const RemoveEndpointModal: React.FC<RemoveEndpointModalProps> = ({
             {removesRule && (
               <StackItem>
                 <Content component="p" data-testid="remove-endpoint-rule">
-                  That leaves the rule <strong>{ruleName}</strong> without an
-                  endpoint, so the rule is removed as well.
+                  That leaves rule <strong>{ruleName}</strong> with no
+                  endpoints, so the rule is removed too.
                 </Content>
               </StackItem>
             )}

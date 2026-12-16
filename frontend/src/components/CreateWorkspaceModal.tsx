@@ -94,8 +94,8 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  Lowercase alphanumeric and dashes (DNS-1123 label), at most 19
-                  characters, e.g. team-a
+                  Lowercase letters, numbers and dashes (a DNS-1123 label), up
+                  to 19 characters, such as team-a.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
@@ -120,14 +120,18 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  Labels can be used to filter the workspace list. They cannot
-                  be changed after the workspace is created.
+                  Optional. Use labels to filter the workspace list. They
+                  can&apos;t be changed after the workspace is created.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
           </FormGroup>
           {createWorkspace.isError && (
-            <Alert variant="danger" isInline title="Create failed">
+            <Alert
+              variant="danger"
+              isInline
+              title="Couldn't create the workspace"
+            >
               {(createWorkspace.error as Error).message}
             </Alert>
           )}
@@ -141,7 +145,7 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
           isLoading={createWorkspace.isPending}
           data-testid="create-workspace-submit"
         >
-          Create
+          Create workspace
         </Button>
         <Button variant="link" onClick={close}>
           Cancel

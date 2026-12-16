@@ -40,8 +40,8 @@ export default {
     resume: 'Resume',
     suspending: 'Suspending sandbox {{name}}',
     resuming: 'Resuming sandbox {{name}}',
-    suspendFailed: 'Failed to suspend sandbox {{name}}: {{message}}',
-    resumeFailed: 'Failed to resume sandbox {{name}}: {{message}}',
+    suspendFailed: "Couldn't suspend sandbox {{name}}: {{message}}",
+    resumeFailed: "Couldn't resume sandbox {{name}}: {{message}}",
     // The gateway answered a stop with "not found", and a read of the
     // sandbox found none either. On some compute drivers that is what a stop
     // does to a sandbox in ERROR that never got a container.

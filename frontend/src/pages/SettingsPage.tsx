@@ -45,6 +45,7 @@ import {
   settingTypeOf,
   type SettingType,
 } from '../utils/settings';
+import { KNOWN_SETTINGS } from '../utils/gatewaySettings';
 
 // A setting that is about to be written, waiting for the user to confirm it.
 // `from` is where it was entered, which is where a refusal is shown.
@@ -178,9 +179,7 @@ const SettingsPage: React.FC = () => {
         if (result.deleted) {
           addSuccess(`Setting "${deleteKey}" deleted`);
         } else {
-          addAlert(
-            `Setting "${deleteKey}" was not set, so nothing was deleted`,
-          );
+          addAlert(`Setting "${deleteKey}" wasn't set, so nothing was deleted`);
         }
       },
     });
@@ -204,7 +203,7 @@ const SettingsPage: React.FC = () => {
       <PageSection>
         <Alert
           variant="danger"
-          title="Failed to load gateway settings"
+          title="Couldn't load gateway settings"
           actionLinks={
             <Button variant="link" onClick={() => settings.refetch()}>
               Retry
@@ -226,14 +225,15 @@ const SettingsPage: React.FC = () => {
           Settings
         </Title>
         <Content component="p">
-          Gateway configuration settings. Changes take effect immediately.
-          Platform Admin only.
+          Gateway-wide settings. A value set here applies to every sandbox
+          immediately and overrides the same setting on a sandbox, which then
+          can&apos;t change it.
         </Content>
       </PageSection>
       <PageSection>
         {refreshFailed && (
           <RefreshErrorAlert
-            title="The settings could not be refreshed"
+            title="Couldn't refresh the settings"
             error={settings.error}
             onRetry={() => settings.refetch()}
             className="pf-v6-u-mb-md"
@@ -267,8 +267,20 @@ const SettingsPage: React.FC = () => {
             <Tbody>
               {entries.map((entry) => (
                 <Tr key={entry.key}>
-                  <Td dataLabel="Key" className="pf-v6-u-font-family-monospace">
-                    {entry.key}
+                  <Td dataLabel="Key">
+                    <div className="pf-v6-u-font-family-monospace">
+                      {entry.key}
+                    </div>
+                    {KNOWN_SETTINGS[entry.key] && (
+                      <Content
+                        component="small"
+                        data-testid={`setting-description-${entry.key}`}
+                      >
+                        {KNOWN_SETTINGS[entry.key].description}
+                        {KNOWN_SETTINGS[entry.key].allowedValues &&
+                          ` Values: ${KNOWN_SETTINGS[entry.key].allowedValues?.join(', ')}.`}
+                      </Content>
+                    )}
                   </Td>
                   <Td
                     dataLabel="Value"
@@ -297,8 +309,9 @@ const SettingsPage: React.FC = () => {
                           <HelperText isLiveRegion>
                             {!isEditTypeKnown && (
                               <HelperTextItem>
-                                This setting has no value, so the gateway does
-                                not report its type. Choose the type it takes.
+                                Choose the type this setting takes. The gateway
+                                doesn&apos;t report it while the setting has no
+                                value.
                               </HelperTextItem>
                             )}
                             {setSetting.isError && (
@@ -312,6 +325,14 @@ const SettingsPage: React.FC = () => {
                           </HelperText>
                         )}
                       </Form>
+                    ) : entry.value === undefined &&
+                      KNOWN_SETTINGS[entry.key] ? (
+                      <Content
+                        component="small"
+                        data-testid={`setting-unset-${entry.key}`}
+                      >
+                        Not set ({KNOWN_SETTINGS[entry.key].unsetMeans})
+                      </Content>
                     ) : (
                       formatSettingValue(entry.value)
                     )}
@@ -429,8 +450,8 @@ const SettingsPage: React.FC = () => {
               <FormHelperText>
                 <HelperText>
                   <HelperTextItem>
-                    The gateway takes each setting in one type and rejects a
-                    value of any other.
+                    Choose the type the setting takes. The gateway rejects any
+                    other.
                   </HelperTextItem>
                 </HelperText>
               </FormHelperText>
@@ -440,7 +461,7 @@ const SettingsPage: React.FC = () => {
             <Alert
               variant="danger"
               isInline
-              title="Failed to save setting"
+              title="Couldn't save the setting"
               className="pf-v6-u-mt-md"
               data-testid="add-setting-error"
             >
@@ -493,7 +514,7 @@ const SettingsPage: React.FC = () => {
             {pending ? settingTypeLabel(pending.value) : ''}.
           </Content>
           <Content component="p">
-            This will apply to all sandboxes on this gateway.
+            This applies to every sandbox on this gateway.
           </Content>
         </ModalBody>
         <ModalFooter>
@@ -518,7 +539,7 @@ const SettingsPage: React.FC = () => {
 
       <ConfirmDeleteModal
         title="Delete setting?"
-        body={`Delete the global setting "${deleteKey}"? This will unset the value for all sandboxes on this gateway.`}
+        body={`This unsets the global setting "${deleteKey}" for every sandbox on this gateway.`}
         isOpen={deleteKey !== null}
         isDeleting={deleteSetting.isPending}
         error={

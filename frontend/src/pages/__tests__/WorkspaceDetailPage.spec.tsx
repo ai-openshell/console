@@ -253,7 +253,7 @@ describe('WorkspaceDetailPage', () => {
     renderPage();
 
     expect(
-      screen.getByText('Failed to load workspace team-a'),
+      screen.getByText("Couldn't load workspace team-a"),
     ).toBeInTheDocument();
     expect(
       screen.getByText("workspace 'team-a' not found"),

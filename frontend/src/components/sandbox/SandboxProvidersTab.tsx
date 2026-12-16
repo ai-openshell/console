@@ -57,7 +57,7 @@ const SandboxProvidersTab: React.FC<SandboxProvidersTabProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load attached providers"
+        title="Couldn't load attached providers"
         actionLinks={
           <Button variant="link" onClick={() => attached.refetch()}>
             Retry
@@ -120,7 +120,15 @@ const SandboxProvidersTab: React.FC<SandboxProvidersTabProps> = ({
         </ToolbarContent>
       </Toolbar>
       {(attach.isError || detach.isError) && (
-        <Alert variant="danger" isInline title="Provider update failed">
+        <Alert
+          variant="danger"
+          isInline
+          title={
+            attach.isError
+              ? "Couldn't attach the provider"
+              : "Couldn't detach the provider"
+          }
+        >
           {((attach.error || detach.error) as Error).message}
         </Alert>
       )}

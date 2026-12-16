@@ -88,7 +88,7 @@ export const getPolicySummary = (
 
   let subtitle = '';
   if (version > 0 && hostCount > 0) {
-    subtitle = `${hostCount} host${hostCount > 1 ? 's' : ''} in ${ruleCount} rule${ruleCount > 1 ? 's' : ''}`;
+    subtitle = `${hostCount} endpoint${hostCount > 1 ? 's' : ''} in ${ruleCount} rule${ruleCount > 1 ? 's' : ''}`;
   } else if (version > 0) {
     subtitle = `v${version} defined, no egress`;
   }
@@ -125,7 +125,7 @@ const EgressRuleList: React.FC<{ rules: [string, NetworkPolicyRule][] }> = ({
               className="pf-v6-u-flex-shrink-0"
             >
               <Content component="small">
-                {hosts} host{hosts > 1 ? 's' : ''}
+                {hosts} endpoint{hosts > 1 ? 's' : ''}
                 {bins > 0 && ` · ${bins} binar${bins > 1 ? 'ies' : 'y'}`}
               </Content>
             </FlexItem>

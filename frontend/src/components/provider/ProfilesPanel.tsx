@@ -260,7 +260,7 @@ const ProfilesPanel: React.FC<ProfilesPanelProps> = ({ scope, canManage }) => {
     return (
       <Alert
         variant="danger"
-        title="Failed to load provider profiles"
+        title="Couldn't load provider profiles"
         actionLinks={
           <Button variant="link" onClick={() => profiles.refetch()}>
             Retry
@@ -306,7 +306,7 @@ const ProfilesPanel: React.FC<ProfilesPanelProps> = ({ scope, canManage }) => {
       isAriaDisabled: !exportable,
       description: exportable
         ? undefined
-        : 'This backend cannot read what the endpoints allow, so the file would lose it',
+        : "This backend can't read what the endpoints allow, so the file would lose it",
       onClick: () => exportProfile(profile, format),
     }));
     if (!canManage || !isOwnProfile(profile, ownScope)) {
@@ -380,7 +380,7 @@ const ProfilesPanel: React.FC<ProfilesPanelProps> = ({ scope, canManage }) => {
     <>
       {refreshFailed && (
         <RefreshErrorAlert
-          title="The provider profiles could not be refreshed"
+          title="Couldn't refresh provider profiles"
           staleNote="The profiles shown were loaded earlier and may be out of date."
           error={profiles.error}
           onRetry={() => profiles.refetch()}
@@ -395,10 +395,10 @@ const ProfilesPanel: React.FC<ProfilesPanelProps> = ({ scope, canManage }) => {
           icon={PlusCircleIcon}
         >
           <EmptyStateBody>
-            Provider profiles define the credential schema and network endpoints
-            for a provider type. A gateway serves the profiles that were
-            imported into it: import profile files, such as the examples
-            OpenShell publishes, or create a profile here.
+            A provider profile is what a provider is created from: its
+            credentials, its endpoints and the binaries that can use them.
+            Import profile files, such as the examples OpenShell publishes, or
+            create a profile here.
           </EmptyStateBody>
           {canManage && (
             <EmptyStateFooter>

@@ -15,7 +15,7 @@ export const combineSandboxLabelSelector = (
     parts[0] !== parts[0].trim() ||
     parts[1] !== parts[1].trim()
   ) {
-    return { selector, error: 'Type label must be one key=value pair.' };
+    return { selector, error: 'Enter the type label as one key=value pair.' };
   }
   const key = parts[0];
   if (selector.split(',').some((entry) => entry.split('=')[0].trim() === key)) {

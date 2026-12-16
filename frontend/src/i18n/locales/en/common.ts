@@ -85,8 +85,8 @@ export default {
     pollingFailed:
       'Automatic log updates stopped after an error. Press Retry to resume.',
     retryStream: 'Retry stream',
-    loadErrorTitle: 'Failed to load logs',
-    refreshErrorTitle: 'The logs could not be refreshed',
+    loadErrorTitle: "Couldn't load logs",
+    refreshErrorTitle: "Couldn't refresh the logs",
   },
   actions: {
     retry: 'Retry',

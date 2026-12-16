@@ -33,8 +33,8 @@ const ProviderDiscoveryCard: React.FC<ProviderDiscoveryCardProps> = ({
           <Stack hasGutter>
             <StackItem>
               <Content component="small">
-                The credentials the OpenShell CLI can pick up from the
-                environment it runs in, with provider create --from-existing.
+                Credentials the OpenShell CLI can read from its environment,
+                with provider create --from-existing.
               </Content>
             </StackItem>
             <StackItem>

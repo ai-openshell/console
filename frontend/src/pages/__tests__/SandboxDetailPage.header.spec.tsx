@@ -285,7 +285,7 @@ describe('SandboxDetailPage header', () => {
       fireEvent.click(screen.getByTestId('sandbox-stop-button'));
 
       expect(mockAddDanger).toHaveBeenCalledWith(
-        'Failed to stop sandbox: sandbox not found',
+        "Couldn't stop the sandbox: sandbox not found",
       );
       expect(mockAddAlert).not.toHaveBeenCalled();
     });
@@ -300,7 +300,7 @@ describe('SandboxDetailPage header', () => {
       fireEvent.click(screen.getByTestId('sandbox-stop-button'));
 
       expect(mockAddDanger).toHaveBeenCalledWith(
-        'Failed to stop sandbox: sandbox must be Ready to stop',
+        "Couldn't stop the sandbox: sandbox must be Ready to stop",
       );
       expect(mockAddAlert).not.toHaveBeenCalled();
     });
@@ -381,7 +381,7 @@ describe('SandboxDetailPage header', () => {
       renderPage();
       fireEvent.click(screen.getByTestId('sandbox-suspend-button'));
       expect(mockAddDanger).toHaveBeenCalledWith(
-        'Failed to suspend sandbox agent-1: compute driver does not support sandbox suspend',
+        "Couldn't suspend sandbox agent-1: compute driver does not support sandbox suspend",
       );
     });
 
@@ -393,7 +393,7 @@ describe('SandboxDetailPage header', () => {
       renderPage(makeSandbox({ phase: 'SUSPENDED' }));
       fireEvent.click(screen.getByTestId('sandbox-resume-button'));
       expect(mockAddDanger).toHaveBeenCalledWith(
-        'Failed to resume sandbox agent-1: restore failed',
+        "Couldn't resume sandbox agent-1: restore failed",
       );
     });
   });

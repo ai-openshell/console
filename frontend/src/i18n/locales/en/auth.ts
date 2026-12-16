@@ -3,31 +3,31 @@ export default {
   description: 'Admin UI for the OpenShell agent sandboxing gateway.',
   devDisabledTitle: 'Authentication is disabled (dev mode)',
   continueAsDeveloper: 'Continue as developer',
-  proxySignInTitle: "Sign-in is handled by this deployment's auth proxy",
-  proxySignInBody: 'Reload the page to be redirected to sign-in.',
+  proxySignInTitle: "This deployment's auth proxy handles sign-in",
+  proxySignInBody: 'Reload the page to go to sign-in.',
   sessionLoading: 'Loading session',
-  sessionVerifyFailed: 'Cannot verify session',
+  sessionVerifyFailed: "Couldn't verify your session",
   sessionRejectedTitle: 'Session rejected',
   sessionRejectedBody:
-    'Sign out, then return and sign in again. If your session is still rejected, contact your administrator.',
-  sessionUnknownUnauthorizedBody: 'Your session could not be verified.',
+    "Sign out, then come back and sign in again. If it's rejected again, contact your administrator.",
+  sessionUnknownUnauthorizedBody: "Your session couldn't be verified.",
   sessionSignOut: 'Sign out',
   sessionGatewayUnavailableHelp:
-    'Retry in a moment. If the problem persists, contact your administrator.',
+    'Retry in a moment. If it keeps failing, contact your administrator.',
   sessionPermissionDeniedHelp:
-    'Ask your administrator to check your access. Once access is granted, sign out and sign in again.',
+    "Ask your administrator to check your access. Once it's granted, sign out and sign in again.",
   sessionBffUnreachable:
-    'Check your network connection and retry. If the problem persists, contact your administrator.',
+    'Check your network connection and retry. If it keeps failing, contact your administrator.',
   requiredTitle: 'Authentication required',
   requiredLead:
-    'This deployment requires a signed-in session. For local development, run',
+    'This deployment needs a signed-in session. For local development, run',
   requiredDevDefault: '(defaults to',
-  requiredAuthOn: '). To test with auth enabled, use',
+  requiredAuthOn: '). To test with auth on, use',
   requiredDevServerNote:
-    '— note that the Vite dev server is not behind an auth proxy, so browser sign-in is not available without',
+    "— the Vite dev server isn't behind an auth proxy, so you can't sign in from the browser without",
   requiredProxyNote: 'and a fronting proxy.',
   entitlementTitle: 'Your account has no OpenShell role',
   entitlementBody:
-    'You are signed in, but the gateway has not granted you an OpenShell role. Ask a platform admin to grant you access, then sign out and sign back in.',
+    "You're signed in, but the gateway hasn't granted you an OpenShell role. Ask a platform admin for access, then sign out and sign back in.",
   entitlementSignOut: 'Sign out',
 } as const;

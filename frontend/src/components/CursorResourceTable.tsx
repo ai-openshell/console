@@ -59,7 +59,7 @@ const CursorResourceTable = <T,>({
       : undefined;
   const refreshNotice = refreshFailed && !pageFailed && (
     <RefreshErrorAlert
-      title={`The ${noun} could not be refreshed`}
+      title={`Couldn't refresh ${noun}`}
       staleNote={`The ${noun} shown were loaded earlier and may be out of date.`}
       error={query.error}
       onRetry={() => query.refetch()}
@@ -77,7 +77,7 @@ const CursorResourceTable = <T,>({
     return (
       <Alert
         variant="danger"
-        title={`Failed to load ${noun}`}
+        title={`Couldn't load ${noun}`}
         data-testid={`${testId}-error`}
         actionLinks={
           <Button variant="link" onClick={() => query.refetch()}>
@@ -200,8 +200,8 @@ const CursorResourceTable = <T,>({
           isInline
           title={
             pageFailed
-              ? 'Could not load this page'
-              : 'The label selector could not be applied'
+              ? "Couldn't load this page"
+              : "Couldn't apply the label selector"
           }
           data-testid={`${testId}-error`}
         >

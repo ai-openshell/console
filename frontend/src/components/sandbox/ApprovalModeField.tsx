@@ -10,6 +10,7 @@ import {
 import { useFeatureFlags } from '../../api/auth';
 import { useWorkspaceRole } from '../../api/rbac';
 import type { ApprovalMode } from '../../api/sandboxSettings';
+import FieldHelp from '../FieldHelp';
 
 type ApprovalModeFieldProps = {
   workspace: string;
@@ -39,7 +40,18 @@ const ApprovalModeField: React.FC<ApprovalModeFieldProps> = ({
   }
 
   return (
-    <FormGroup label="Proposal approval" fieldId={id}>
+    <FormGroup
+      label="Proposal approval"
+      labelHelp={
+        <FieldHelp label="Proposal approval">
+          A proposal is a policy change the sandbox asks for when something is
+          blocked. The prover checks each one for risks. Your choice is saved as
+          the sandbox&apos;s proposal_approval_mode setting once it&apos;s
+          created.
+        </FieldHelp>
+      }
+      fieldId={id}
+    >
       <FormSelect
         id={id}
         data-testid={id}
@@ -53,8 +65,8 @@ const ApprovalModeField: React.FC<ApprovalModeFieldProps> = ({
         <HelperText>
           <HelperTextItem>
             {value === 'auto'
-              ? 'Policy proposals the prover raises no findings on are approved automatically; proposals with findings still wait for review. Written as the proposal_approval_mode setting of the sandbox once it is created.'
-              : 'Every policy proposal an agent makes waits for review, whatever the prover finds.'}
+              ? 'Proposals with no prover findings are approved automatically. The rest wait for your review.'
+              : 'Every proposal waits for your review.'}
           </HelperTextItem>
         </HelperText>
       </FormHelperText>

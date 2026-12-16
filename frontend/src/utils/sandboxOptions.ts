@@ -71,7 +71,7 @@ export const parseServiceExposures = (
     if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > MAX_PORT) {
       return {
         exposures,
-        error: `Port must be a whole number from 1 to ${MAX_PORT}`,
+        error: `Enter a port number from 1 to ${MAX_PORT}`,
       };
     }
     if (names.has(service)) {
@@ -107,7 +107,7 @@ export const parseDriverConfig = (
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     return {
-      error: 'Driver config must be a JSON object keyed by driver name',
+      error: 'Enter a JSON object keyed by compute driver name',
     };
   }
   return { value: parsed as Record<string, unknown> };

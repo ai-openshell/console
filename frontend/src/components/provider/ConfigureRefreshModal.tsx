@@ -122,12 +122,12 @@ const ConfigureRefreshForm: React.FC<ConfigureRefreshModalProps> = ({
       variant="medium"
       isOpen={isOpen}
       onClose={onClose}
-      aria-label="Configure credential refresh"
+      aria-label="Configure refresh"
     >
-      <ModalHeader title="Configure credential refresh" />
+      <ModalHeader title="Configure refresh" />
       <ModalBody>
         <FormGroup
-          label="Credential key"
+          label="Credential"
           isRequired
           fieldId="refresh-credential-key"
         >
@@ -239,7 +239,7 @@ const ConfigureRefreshForm: React.FC<ConfigureRefreshModalProps> = ({
           <Alert
             variant="danger"
             isInline
-            title="Failed to configure refresh"
+            title="Couldn't configure refresh"
             className="pf-v6-u-mt-md"
           >
             {error}
@@ -254,7 +254,7 @@ const ConfigureRefreshForm: React.FC<ConfigureRefreshModalProps> = ({
           isDisabled={isSubmitting || !credentialKey || !strategy}
           data-testid="configure-refresh-submit"
         >
-          Configure
+          Configure refresh
         </Button>
         <Button variant="link" onClick={onClose} isDisabled={isSubmitting}>
           Cancel

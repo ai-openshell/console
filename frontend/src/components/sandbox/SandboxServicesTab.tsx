@@ -3,18 +3,8 @@ import {
   Alert,
   Bullseye,
   Button,
-  Form,
-  FormGroup,
-  FormHelperText,
-  HelperText,
-  HelperTextItem,
   Label,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   Spinner,
-  TextInput,
   Toolbar,
   ToolbarContent,
   ToolbarItem,
@@ -30,26 +20,14 @@ import {
 } from '@patternfly/react-table';
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 
-import {
-  useDeleteService,
-  useExposeService,
-  useServices,
-} from '../../api/sandboxes';
+import { useDeleteService, useServices } from '../../api/sandboxes';
 import RefreshErrorAlert, { isRefreshError } from '../RefreshErrorAlert';
 import { serviceDisplayName } from '../ServiceEndpointsTable';
+import ExposeServiceModal from './ExposeServiceModal';
 
 type SandboxServicesTabProps = {
   workspace: string;
   sandboxName: string;
-};
-
-// A loopback TCP port inside the sandbox: 1 to 65535.
-const parsePort = (input: string): number | undefined => {
-  if (!/^\d{1,5}$/.test(input.trim())) {
-    return undefined;
-  }
-  const port = Number(input.trim());
-  return port >= 1 && port <= 65535 ? port : undefined;
 };
 
 const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
@@ -57,33 +35,8 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
   sandboxName,
 }) => {
   const services = useServices(workspace, sandboxName);
-  const expose = useExposeService(workspace, sandboxName);
   const remove = useDeleteService(workspace, sandboxName);
-
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [serviceName, setServiceName] = useState('');
-  const [targetPort, setTargetPort] = useState('');
-  const port = parsePort(targetPort);
-
-  const resetModal = () => {
-    setServiceName('');
-    setTargetPort('');
-    setIsModalOpen(false);
-  };
-
-  // The request `openshell service expose <sandbox> <port> [service]` sends:
-  // the name may be empty, which is the sandbox's unnamed service, and domain
-  // is always asked for. Gateways 0.1.0 to 0.1.2 route every endpoint for the
-  // browser whatever the flag says, so there is nothing to choose.
-  const handleExpose = () => {
-    if (port === undefined) {
-      return;
-    }
-    expose.mutate(
-      { service: serviceName.trim(), targetPort: port, domain: true },
-      { onSuccess: resetModal },
-    );
-  };
 
   if (services.isLoading) {
     return (
@@ -101,7 +54,7 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load services"
+        title="Couldn't load services"
         actionLinks={
           <Button variant="link" onClick={() => services.refetch()}>
             Retry
@@ -119,7 +72,7 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
     <>
       {refreshFailed && (
         <RefreshErrorAlert
-          title="The services could not be refreshed"
+          title="Couldn't refresh services"
           error={services.error}
           onRetry={() => services.refetch()}
           className="pf-v6-u-mb-md"
@@ -138,9 +91,9 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
           </ToolbarItem>
         </ToolbarContent>
       </Toolbar>
-      {(expose.isError || remove.isError) && (
-        <Alert variant="danger" isInline title="Service operation failed">
-          {((expose.error || remove.error) as Error).message}
+      {remove.isError && (
+        <Alert variant="danger" isInline title="Couldn't delete the service">
+          {(remove.error as Error).message}
         </Alert>
       )}
       <Table
@@ -195,80 +148,13 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
         </Tbody>
       </Table>
 
-      <Modal
-        variant="small"
-        isOpen={isModalOpen}
-        onClose={resetModal}
-        aria-label="Expose service"
-      >
-        <ModalHeader title="Expose service" />
-        <ModalBody>
-          <Form>
-            <FormGroup label="Service name" fieldId="svc-name">
-              <TextInput
-                id="svc-name"
-                data-testid="expose-service-name"
-                value={serviceName}
-                onChange={(_event, value) => setServiceName(value)}
-              />
-              <FormHelperText>
-                <HelperText>
-                  <HelperTextItem>
-                    A lowercase DNS label of at most 19 characters. Leave it
-                    empty for the sandbox&apos;s unnamed service, of which it
-                    can have one.
-                  </HelperTextItem>
-                </HelperText>
-              </FormHelperText>
-            </FormGroup>
-            <FormGroup label="Target port" isRequired fieldId="svc-port">
-              <TextInput
-                id="svc-port"
-                data-testid="expose-service-port"
-                type="number"
-                value={targetPort}
-                onChange={(_event, value) => setTargetPort(value)}
-                isRequired
-              />
-              <FormHelperText>
-                <HelperText>
-                  <HelperTextItem>
-                    The port the service listens on inside the sandbox, on
-                    127.0.0.1.
-                  </HelperTextItem>
-                </HelperText>
-              </FormHelperText>
-            </FormGroup>
-          </Form>
-          {expose.isError && (
-            <Alert
-              variant="danger"
-              isInline
-              title="Failed to expose service"
-              className="pf-v6-u-mt-md"
-            >
-              {(expose.error as Error).message}
-            </Alert>
-          )}
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            onClick={handleExpose}
-            isLoading={expose.isPending}
-            isDisabled={expose.isPending || port === undefined}
-            data-testid="expose-service-confirm"
-          >
-            Expose
-          </Button>
-          <Button
-            variant="link"
-            onClick={resetModal}
-            isDisabled={expose.isPending}
-          >
-            Cancel
-          </Button>
-        </ModalFooter>
-      </Modal>
+      {isModalOpen && (
+        <ExposeServiceModal
+          workspace={workspace}
+          sandboxName={sandboxName}
+          onClose={() => setIsModalOpen(false)}
+        />
+      )}
     </>
   );
 };

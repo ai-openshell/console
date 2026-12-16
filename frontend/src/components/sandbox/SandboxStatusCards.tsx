@@ -169,7 +169,7 @@ const SandboxStatusCards: React.FC<SandboxStatusCardsProps> = ({ sandbox }) => {
               </Table>
               <Content component="small">
                 Results come from observed MCP over HTTP traffic, and the time
-                is when the gateway accepted the report. They do not check
+                is when the gateway accepted the report. They don&apos;t check
                 current availability or tool-call success.
               </Content>
             </CardBody>

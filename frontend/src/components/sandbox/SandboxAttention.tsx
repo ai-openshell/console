@@ -103,7 +103,7 @@ export const buildAttentionItems = (
         key: 'policy-status',
         variant: 'warning',
         title: 'Policy revision pending',
-        description: `v${rev.version} was submitted ${formatAge(rev.createdAtMs)} ago and is not loaded yet`,
+        description: `v${rev.version} was submitted ${formatAge(rev.createdAtMs)} ago and isn't loaded yet`,
       });
     }
   }
@@ -139,9 +139,7 @@ export const buildAttentionItems = (
     items.push({
       key: 'drafts-unavailable',
       variant: 'info',
-      title: 'Proposed rules unavailable',
-      description:
-        'The pending rule proposals of this sandbox could not be read.',
+      title: "Couldn't read this sandbox's pending proposals",
     });
   }
 

@@ -125,7 +125,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
     return (
       <Alert
         variant="danger"
-        title="Failed to load providers"
+        title="Couldn't load providers"
         actionLinks={
           <Button variant="link" onClick={() => providers.refetch()}>
             Retry
@@ -167,7 +167,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
     <>
       {refreshFailed && (
         <RefreshErrorAlert
-          title="The provider list could not be refreshed"
+          title="Couldn't refresh providers"
           staleNote="The providers shown were loaded earlier and may be out of date."
           error={providers.error}
           onRetry={() => providers.refetch()}
@@ -256,7 +256,7 @@ const ProviderListPage: React.FC<ProviderListPageProps> = ({
             <Alert
               variant="warning"
               isInline
-              title="Provider profiles could not be loaded"
+              title="Couldn't load provider profiles"
               data-testid="provider-profiles-unavailable"
               actionLinks={
                 <Button variant="link" onClick={() => profiles.refetch()}>

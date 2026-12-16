@@ -99,7 +99,7 @@ describe('ResourceTable', () => {
     );
 
     const alert = screen.getByTestId('things-error');
-    expect(alert).toHaveTextContent('Failed to load things');
+    expect(alert).toHaveTextContent("Couldn't load things");
     expect(alert).toHaveTextContent("role 'openshell-admin' required");
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -119,11 +119,11 @@ describe('ResourceTable', () => {
     );
 
     const notice = screen.getByTestId('things-refresh-error');
-    expect(notice).toHaveTextContent('The things could not be refreshed');
+    expect(notice).toHaveTextContent("Couldn't refresh things");
     expect(notice).toHaveTextContent('OpenShell gateway is unreachable');
     expect(names()).toEqual(['item-01', 'item-02', 'item-03']);
     expect(screen.queryByTestId('things-error')).not.toBeInTheDocument();
-    expect(screen.queryByText('Failed to load things')).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load things")).not.toBeInTheDocument();
 
     fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -167,7 +167,7 @@ describe('ResourceTable', () => {
 
     expect(screen.getByTestId('things-refresh-error')).toBeInTheDocument();
     expect(
-      screen.queryByText('The label selector could not be applied'),
+      screen.queryByText("Couldn't apply the label selector"),
     ).not.toBeInTheDocument();
     expect(names()).toEqual(['item-01', 'item-02', 'item-03']);
   });
@@ -185,7 +185,7 @@ describe('ResourceTable', () => {
     );
 
     expect(screen.getByTestId('things-error')).toHaveTextContent(
-      'The label selector could not be applied',
+      "Couldn't apply the label selector",
     );
     expect(
       screen.queryByTestId('things-refresh-error'),
@@ -389,7 +389,7 @@ describe('ResourceTable', () => {
     );
 
     const alert = screen.getByTestId('things-error');
-    expect(alert).toHaveTextContent('The label selector could not be applied');
+    expect(alert).toHaveTextContent("Couldn't apply the label selector");
     expect(alert).toHaveTextContent("expected 'key=value', got 'team'");
     expect(
       screen.getByRole('textbox', { name: 'Filter things by label selector' }),

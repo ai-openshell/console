@@ -152,7 +152,7 @@ describe('SandboxListPage while it is being used', () => {
         'bad gateway',
       );
       expect(
-        screen.queryByText('Failed to load sandboxes'),
+        screen.queryByText("Couldn't load sandboxes"),
       ).not.toBeInTheDocument();
     });
 
@@ -218,7 +218,7 @@ describe('SandboxListPage while it is being used', () => {
         refetch: jest.fn(),
       });
       render(page());
-      expect(screen.getByText('Failed to load sandboxes')).toBeInTheDocument();
+      expect(screen.getByText("Couldn't load sandboxes")).toBeInTheDocument();
       expect(
         screen.queryByTestId('sandboxes-refresh-error'),
       ).not.toBeInTheDocument();
@@ -359,7 +359,7 @@ describe('SandboxListPage while it is being used', () => {
 
       expect(
         screen.getByText(
-          '2 sandboxes will be permanently deleted: sb-01, sb-11. This cannot be undone.',
+          "2 sandboxes will be permanently deleted: sb-01, sb-11. This can't be undone.",
         ),
       ).toBeInTheDocument();
       fireEvent.click(screen.getByTestId('confirm-delete'));
@@ -385,7 +385,7 @@ describe('SandboxListPage while it is being used', () => {
 
       expect(
         screen.getByText(
-          '12 sandboxes will be permanently deleted: sb-01, sb-02, sb-03, sb-04, sb-05, sb-06, sb-07, sb-08, sb-09, sb-10 and 2 more. This cannot be undone.',
+          "12 sandboxes will be permanently deleted: sb-01, sb-02, sb-03, sb-04, sb-05, sb-06, sb-07, sb-08, sb-09, sb-10 and 2 more. This can't be undone.",
         ),
       ).toBeInTheDocument();
     });

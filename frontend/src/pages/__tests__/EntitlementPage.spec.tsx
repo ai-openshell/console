@@ -22,7 +22,7 @@ describe('EntitlementPage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'You are signed in, but the gateway has not granted you an OpenShell role. Ask a platform admin to grant you access, then sign out and sign back in.',
+        "You're signed in, but the gateway hasn't granted you an OpenShell role. Ask a platform admin for access, then sign out and sign back in.",
       ),
     ).toBeInTheDocument();
   });

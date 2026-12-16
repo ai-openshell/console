@@ -169,7 +169,7 @@ describe('ProviderListPage while it is polled', () => {
     const notice = await screen.findByTestId('providers-refresh-error');
     expect(notice).toHaveTextContent('gateway away');
     expect(screen.getByTestId('provider-table')).toBeInTheDocument();
-    expect(screen.queryByText('Failed to load providers')).toBeNull();
+    expect(screen.queryByText("Couldn't load providers")).toBeNull();
     // And so is the dialog, as it was.
     expect(screen.getByTestId('provider-name-input')).toHaveValue(
       'typed-by-user',
@@ -205,7 +205,7 @@ describe('ProviderListPage while it is polled', () => {
     renderPage(<ProviderListPage workspace="team-a" />);
 
     expect(
-      await screen.findByText('Failed to load providers'),
+      await screen.findByText("Couldn't load providers"),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('provider-table')).toBeNull();
     expect(screen.queryByTestId('providers-refresh-error')).toBeNull();
@@ -294,7 +294,7 @@ describe('ProviderDetailPage while it is polled', () => {
 
     const notice = await screen.findByTestId('provider-refresh-error');
     expect(notice).toHaveTextContent('gateway away');
-    expect(screen.queryByText('Failed to load provider p1')).toBeNull();
+    expect(screen.queryByText("Couldn't load provider p1")).toBeNull();
     expect(screen.getByTestId('provider-details-card')).toBeInTheDocument();
     expect(screen.getByLabelText('Material value 0')).toHaveValue(
       's3cr3t-value',
@@ -332,7 +332,7 @@ describe('ProviderDetailPage while it is polled', () => {
     renderPage(<ProviderDetailPage workspace="team-a" providerName="p1" />);
 
     expect(
-      await screen.findByText('Failed to load provider p1'),
+      await screen.findByText("Couldn't load provider p1"),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('provider-details-card')).toBeNull();
   });

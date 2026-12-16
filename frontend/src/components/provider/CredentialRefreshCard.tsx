@@ -54,7 +54,7 @@ const RECOVERY: Record<string, Recovery> = {
   RETRY: {
     label: 'Retrying',
     advice:
-      'The gateway will try again by itself. Nothing is needed unless it keeps failing.',
+      'The gateway will retry on its own. No action is needed unless it keeps failing.',
     variant: 'info',
   },
   REAUTHORIZE: {
@@ -66,13 +66,13 @@ const RECOVERY: Record<string, Recovery> = {
   FIX_CONFIGURATION: {
     label: 'Fix configuration',
     advice:
-      'The refresh is configured wrongly. Correct its material, or the refresh the provider profile declares, and configure it again.',
+      'The refresh configuration is wrong. Fix its material, or the refresh the provider profile declares, then configure it again.',
     variant: 'warning',
   },
   INVESTIGATE: {
     label: 'Investigate',
     advice:
-      'The gateway does not recognize this failure. Look at the failure code and the last error, and at the gateway log.',
+      "The gateway doesn't recognize this failure. Check the failure code, the last error and the gateway log.",
     variant: 'danger',
   },
 };
@@ -130,8 +130,8 @@ const CredentialRefreshCard: React.FC<CredentialRefreshCardProps> = ({
       <CardBody>
         {statusFailed && isStatusKnown && (
           <RefreshErrorAlert
-            title="The credential refresh status could not be refreshed"
-            staleNote="The status shown was read earlier and may be out of date."
+            title="Couldn't reload the credential refresh status"
+            staleNote="The status shown is from an earlier read and may be out of date."
             error={statusError}
             onRetry={retry}
             className="pf-v6-u-mb-md"
@@ -143,7 +143,7 @@ const CredentialRefreshCard: React.FC<CredentialRefreshCardProps> = ({
             variant="danger"
             isInline
             component="h3"
-            title="The credential refresh status could not be loaded"
+            title="Couldn't load the credential refresh status"
             data-testid="refresh-status-error"
             actionLinks={
               <Button variant="link" isInline onClick={retry}>
@@ -151,8 +151,8 @@ const CredentialRefreshCard: React.FC<CredentialRefreshCardProps> = ({
               </Button>
             }
           >
-            {(statusError as Error | null)?.message} Whether refresh is
-            configured for this provider is not known.
+            {(statusError as Error | null)?.message} It&apos;s unknown whether
+            refresh is configured for this provider.
           </Alert>
         ) : !isStatusKnown ? (
           // Being read for the first time: nothing is known yet either way.
@@ -186,7 +186,7 @@ const CredentialRefreshCard: React.FC<CredentialRefreshCardProps> = ({
               <Table aria-label="Credential refresh status" variant="compact">
                 <Thead>
                   <Tr>
-                    <Th>Credential key</Th>
+                    <Th>Credential</Th>
                     <Th>Strategy</Th>
                     <Th>Status</Th>
                     <Th>Recovery</Th>
@@ -201,7 +201,7 @@ const CredentialRefreshCard: React.FC<CredentialRefreshCardProps> = ({
                 <Tbody>
                   {refreshStatuses.map((cred) => (
                     <Tr key={cred.credentialKey}>
-                      <Td dataLabel="Credential key">{cred.credentialKey}</Td>
+                      <Td dataLabel="Credential">{cred.credentialKey}</Td>
                       <Td dataLabel="Strategy">
                         <Label isCompact color="blue">
                           {cred.strategy}

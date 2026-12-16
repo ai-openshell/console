@@ -74,7 +74,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
       onClose={close}
       aria-label="Add member"
     >
-      <ModalHeader title="Add workspace member" />
+      <ModalHeader title="Add member" />
       <ModalBody>
         <Form
           onSubmit={(event) => {
@@ -120,14 +120,13 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
             <FormHelperText>
               <HelperText>
                 <HelperTextItem>
-                  To change a role later, remove the member and re-add them —
-                  the API has no role-update operation.
+                  To change a role later, remove the member and add them again.
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
           </FormGroup>
           {addMember.isError && (
-            <Alert variant="danger" isInline title="Add member failed">
+            <Alert variant="danger" isInline title="Couldn't add the member">
               {(addMember.error as Error).message}
             </Alert>
           )}
@@ -141,7 +140,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
           isLoading={addMember.isPending}
           data-testid="add-member-submit"
         >
-          Add
+          Add member
         </Button>
         <Button variant="link" onClick={close}>
           Cancel
