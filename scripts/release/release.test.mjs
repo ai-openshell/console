@@ -21,6 +21,7 @@ import {
   IMAGE as RELEASE_IMAGE,
   artifactsNotes,
   changesNotes,
+  installGuidePath,
   isCiCommit,
   lineDeclaredBy,
   releaseNotes,
@@ -194,6 +195,33 @@ test('the notes end with where the release is published: the image by tag and th
 });
 
 const IMAGE_DIGEST = `sha256:${'ab'.repeat(32)}`;
+
+test('the notes link the install guide the release has: docs/install.md before 0.1.6', () => {
+  for (const version of ['0.1.4', '0.1.5']) {
+    const recorded = withImageDigest('', { version, imageDigest: IMAGE_DIGEST });
+    assert.ok(recorded.includes(`(https://github.com/ai-openshell/console/blob/v${version}/docs/install.md)`), recorded);
+    assert.ok(!recorded.includes('install-kubernetes.md'), recorded);
+  }
+  for (const version of ['0.1.6', '0.1.10', '0.2.0', '1.0.0']) {
+    assert.equal(installGuidePath(version), 'docs/install-kubernetes.md', version);
+  }
+});
+
+// The cutoff above restates the history; check it against every release tag
+// this clone has that holds an install guide (none in CI's shallow checkout).
+test('every release tag holds the install guide its notes link', (t) => {
+  const git = (...args) => spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+  const tags = git('tag', '--list', 'v*.*.*').stdout.split('\n').filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag));
+  const holds = (tag, path) => git('cat-file', '-e', `${tag}:${path}`).status === 0;
+  const withGuide = tags.filter((tag) => holds(tag, 'docs/install.md') || holds(tag, 'docs/install-kubernetes.md'));
+  if (withGuide.length === 0) {
+    t.skip('no release tags with an install guide in this clone');
+    return;
+  }
+  for (const tag of withGuide) {
+    assert.ok(holds(tag, installGuidePath(tag.slice(1))), `${tag} has no ${installGuidePath(tag.slice(1))}`);
+  }
+});
 
 test('once the image is tagged, the Artifacts section names it by digest and nothing else changes', () => {
   const notes = releaseNotes({ tag: 'v0.1.6', previousTag: 'v0.1.5', commits, declared, previous, repoUrl: REPO_URL });

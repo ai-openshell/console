@@ -157,8 +157,19 @@ export function supportedGatewaysNotes({ declared, previous, previousTag, readme
 
 export const IMAGE = 'quay.io/ai-openshell/console';
 export const CHART = 'oci://quay.io/ai-openshell/charts/console';
+/**
+ * The install guide a release has: docs/install-kubernetes.md from 0.1.6 on,
+ * docs/install.md before, which the releases record-artifacts.mjs backfills
+ * (0.1.4, 0.1.5) still have. It goes by the version rather than by reading the
+ * tag, because publish.yml checks out the released commit without its tags.
+ */
+export function installGuidePath(version) {
+  const [major, minor, patch] = version.split('.').map(Number);
+  const before016 = major === 0 && (minor === 0 || (minor === 1 && patch < 6));
+  return before016 ? 'docs/install.md' : 'docs/install-kubernetes.md';
+}
 // The guide as of the release, so the steps match the chart it names.
-const installGuide = (version) => `https://github.com/ai-openshell/console/blob/v${version}/docs/install-kubernetes.md`;
+const installGuide = (version) => `https://github.com/ai-openshell/console/blob/v${version}/${installGuidePath(version)}`;
 const ARTIFACTS_HEADING = '### Artifacts';
 
 /**
