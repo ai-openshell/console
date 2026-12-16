@@ -57,7 +57,10 @@ import {
   PolicyFileBroken,
   ProvidersField,
 } from '../components/policy/SandboxPolicyFields';
-import { describeEndpoint } from '../components/policy/policyBuilder';
+import {
+  describeEndpoint,
+  isAuditEndpoint,
+} from '../components/policy/policyBuilder';
 import ApprovalModeFailureAlert from '../components/sandbox/ApprovalModeFailureAlert';
 import SandboxLaunchFields from '../components/sandbox/SandboxLaunchFields';
 import StartFromField from '../components/sandbox/StartFromField';
@@ -126,6 +129,33 @@ const StepFooter: React.FC<{ isFirst?: boolean }> = ({ isFirst }) => {
         </ActionListGroup>
       </ActionList>
     </WizardFooterWrapper>
+  );
+};
+
+// On the review, a step that holds a field to correct, with a way back to it.
+const StepErrorAlert: React.FC<{ stepId: string; title: string }> = ({
+  stepId,
+  title,
+}) => {
+  const { goToStepById } = useWizardContext();
+  return (
+    <Alert
+      variant="danger"
+      isInline
+      className="pf-v6-u-mt-md"
+      title={title}
+      data-testid={`review-${stepId}-error`}
+      actionLinks={
+        <Button
+          variant="link"
+          isInline
+          onClick={() => goToStepById(stepId)}
+          data-testid={`review-go-to-${stepId}`}
+        >
+          Go to the step
+        </Button>
+      }
+    />
   );
 };
 
@@ -208,6 +238,8 @@ const ReviewSummary: React.FC<{
       : [];
   });
   const rules = Object.values(form.rules);
+  const endpoints = rules.flatMap((rule) => rule.endpoints ?? []);
+  const auditCount = endpoints.filter(isAuditEndpoint).length;
   const resources = [
     form.cpu && `CPU ${form.cpu}`,
     form.memory && `memory ${form.memory}`,
@@ -258,7 +290,9 @@ const ReviewSummary: React.FC<{
                 )),
               )}
               <div>
-                Everything else is blocked and shows up under Proposals.
+                {auditCount > 0
+                  ? `Everything else is blocked and shows up under Proposals, except on the ${auditCount === 1 ? 'endpoint' : `${auditCount} endpoints`} in audit mode, where it is logged and allowed.`
+                  : 'Everything else is blocked and shows up under Proposals.'}
               </div>
             </>
           )}
@@ -266,8 +300,18 @@ const ReviewSummary: React.FC<{
       </DescriptionListGroup>
       <DescriptionListGroup>
         <DescriptionListTerm>Files</DescriptionListTerm>
-        <DescriptionListDescription>
-          {`Writes ${form.readWrite.join(', ') || 'only its working directory'}; reads ${form.readOnly.length} other path${form.readOnly.length === 1 ? '' : 's'}.`}
+        <DescriptionListDescription data-testid="review-files">
+          <div>
+            {`Read-write: ${
+              [
+                ...form.readWrite,
+                ...(form.policy.filesystem?.includeWorkdir
+                  ? ['the working directory']
+                  : []),
+              ].join(', ') || 'none'
+            }`}
+          </div>
+          <div>{`Read-only: ${form.readOnly.join(', ') || 'none'}`}</div>
         </DescriptionListDescription>
       </DescriptionListGroup>
       {form.extras.length > 0 && (
@@ -485,7 +529,12 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                   </Form>
                 </WizardStep>
 
-                <WizardStep name="Files" id="files" footer={<StepFooter />}>
+                <WizardStep
+                  name="Files"
+                  id="files"
+                  status={form.hasFilesError ? 'error' : 'default'}
+                  footer={<StepFooter />}
+                >
                   <Form onSubmit={(event) => event.preventDefault()}>
                     <Content component="p">
                       Optional. The defaults let the sandbox write /sandbox and
@@ -816,19 +865,21 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       data-testid="review-image-error"
                     />
                   )}
+                  {form.hasFilesError && (
+                    <StepErrorAlert
+                      stepId="files"
+                      title="Fix a path on the Files step: every path must start with /"
+                    />
+                  )}
                   {form.hasRunError && (
-                    <Alert
-                      variant="danger"
-                      isInline
-                      className="pf-v6-u-mt-md"
+                    <StepErrorAlert
+                      stepId="run"
                       title="Fix a field on the Run step"
                     />
                   )}
                   {form.hasResourcesError && (
-                    <Alert
-                      variant="danger"
-                      isInline
-                      className="pf-v6-u-mt-md"
+                    <StepErrorAlert
+                      stepId="resources"
                       title="Fix a field on the Resources step"
                     />
                   )}

@@ -143,8 +143,66 @@ export const describeEndpoint = (endpoint: NetworkEndpoint): string => {
     return `${where}: ${parts.join('; ')}`;
   }
   const access = accessWords[String(endpoint.access ?? '')];
-  return access ? `${where}, ${access}` : where;
+  const described = access ? `${where}, ${access}` : where;
+  // In audit mode the gateway logs a request the rules would block and lets
+  // it through, so the rules above are not a limit.
+  return isAuditEndpoint(endpoint)
+    ? `${described}, audit only: other requests are logged and allowed`
+    : described;
 };
+
+// An endpoint whose requests are inspected but not enforced.
+export const isAuditEndpoint = (endpoint: NetworkEndpoint): boolean =>
+  Boolean(endpoint.protocol) &&
+  endpoint.protocol !== 'tcp' &&
+  endpoint.enforcement === 'NETWORK_ENFORCEMENT_MODE_AUDIT';
+
+// Why a host the gateway would refuse is refused, in the words of its own
+// checks (`host_wildcard_shape_invalid` and the TLD wildcard check in
+// openshell-policy at v0.1.12): a bare `*` or `**`, a wildcard right above a
+// top-level domain, a `*` that is part of a label after the first, and a `**`
+// that is not the whole first label.
+export const hostInvalidReason = (host: string): string | undefined => {
+  if (/\s/.test(host)) return 'A host has no spaces.';
+  if (host === '*' || host === '**') {
+    return "A bare * isn't allowed; use *.example.com.";
+  }
+  if (!host.includes('*')) return undefined;
+  const labels = host.split('.');
+  if ((labels[0] === '*' || labels[0] === '**') && labels.length <= 2) {
+    return `${host} matches a whole top-level domain, which the gateway refuses; use *.example.com.`;
+  }
+  if (labels[0].includes('**') && labels[0] !== '**') {
+    return '** must be the whole first label, as in **.example.com.';
+  }
+  if (
+    labels
+      .slice(1)
+      .some(
+        (label) =>
+          label.includes('**') || (label.includes('*') && label !== '*'),
+      )
+  ) {
+    return 'After the first label, a * must be a whole label, as in api.*.example.com.';
+  }
+  return undefined;
+};
+
+// The ports of a field that may list several: `443`, or `80, 443`. Undefined
+// when any is not a whole number from 1 to 65535, or there is none.
+export const parsePorts = (text: string): number[] | undefined => {
+  const parts = text.split(/[\s,]+/).filter(Boolean);
+  if (parts.length === 0) return undefined;
+  const ports = parts.map((part) =>
+    /^[0-9]+$/.test(part) ? Number(part) : NaN,
+  );
+  if (ports.some((port) => !(port >= 1 && port <= 65535))) return undefined;
+  return [...new Set(ports)];
+};
+
+// A filesystem path the policy can hold.
+export const pathInvalidReason = (path: string): string | undefined =>
+  path.startsWith('/') ? undefined : 'must start with /';
 
 // Whether the host form can show this rule and save it back without
 // losing anything: one endpoint, given as plain TCP or as REST with a

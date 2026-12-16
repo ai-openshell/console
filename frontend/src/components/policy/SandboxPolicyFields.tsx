@@ -25,7 +25,11 @@ import FieldHelp from '../FieldHelp';
 import ListInput from '../ListInput';
 import ProviderSelect from '../sandbox/ProviderSelect';
 import HostRuleForm from './HostRuleForm';
-import { describeEndpoint, isSimpleRule } from './policyBuilder';
+import {
+  describeEndpoint,
+  isSimpleRule,
+  pathInvalidReason,
+} from './policyBuilder';
 
 // The pieces of what a sandbox may reach and touch, as the create wizard asks
 // them: the providers it gets keys and access from, the hosts it may reach
@@ -339,13 +343,8 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
   );
 };
 
-const pathInvalidReason = (path: string): string | undefined =>
-  path.startsWith('/') ? undefined : 'must start with /';
-
 export const FilesField: React.FC<Pick<FieldProps, 'form'>> = ({ form }) => {
-  const invalid = [...form.readWrite, ...form.readOnly].some((path) =>
-    pathInvalidReason(path),
-  );
+  const invalid = form.hasFilesError;
   return (
     <>
       <FormGroup label="Read-write paths" fieldId="sandbox-fs-rw">

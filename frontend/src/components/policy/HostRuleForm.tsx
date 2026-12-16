@@ -15,6 +15,7 @@ import {
 import FieldHelp from '../FieldHelp';
 import ListInput from '../ListInput';
 import { generatedRuleName } from '../PolicyRuleEditor/utils';
+import { hostInvalidReason, parsePorts } from './policyBuilder';
 import type { NetworkEndpoint, NetworkPolicyRule } from '../../types';
 
 type Access = 'read-only' | 'read-write' | 'tcp';
@@ -60,8 +61,13 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
 }) => {
   const initialEndpoint = initialRule?.endpoints?.[0];
   const [host, setHost] = useState(initialEndpoint?.host ?? '');
+  // Every port the endpoint has, so that saving a rule for 80 and 443 keeps
+  // both.
   const [port, setPort] = useState(
-    String(initialEndpoint?.ports?.[0] ?? initialEndpoint?.port ?? 443),
+    (initialEndpoint?.ports?.length
+      ? initialEndpoint.ports
+      : [initialEndpoint?.port || 443]
+    ).join(', '),
   );
   const [access, setAccess] = useState<Access>(
     initialRule ? accessOf(initialEndpoint) : 'read-only',
@@ -73,17 +79,16 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
   );
 
   const trimmedHost = host.trim();
-  const portNumber = Number(port);
-  const portInvalid =
-    !/^[0-9]+$/.test(port) || portNumber < 1 || portNumber > 65535;
-  const hostInvalid =
-    trimmedHost === '*' || trimmedHost === '**' || /\s/.test(trimmedHost);
+  const ports = parsePorts(port);
+  const portInvalid = ports === undefined;
+  const hostError = hostInvalidReason(trimmedHost);
+  const hostInvalid = Boolean(hostError);
   const programsInvalid = programs.some((path) => programInvalidReason(path));
   const isValid =
     trimmedHost !== '' && !hostInvalid && !portInvalid && !programsInvalid;
 
   const submit = () => {
-    if (!isValid) return;
+    if (!isValid || !ports) return;
     // What the fields say, over whatever else the endpoint being changed
     // carries. The fields that say how traffic is inspected are dropped
     // with plain TCP, which inspects nothing.
@@ -92,7 +97,7 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
     delete rest.protocol;
     delete rest.access;
     delete rest.enforcement;
-    const where = { host: trimmedHost, port: portNumber, ports: [portNumber] };
+    const where = { host: trimmedHost, port: ports[0], ports };
     const endpoint: NetworkEndpoint =
       access === 'tcp'
         ? { ...rest, ...where }
@@ -106,7 +111,7 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
                 ? 'NETWORK_ACCESS_PRESET_READ_ONLY'
                 : 'NETWORK_ACCESS_PRESET_READ_WRITE',
           };
-    onSubmit(generatedRuleName(trimmedHost, portNumber), {
+    onSubmit(generatedRuleName(trimmedHost, ports[0]), {
       ...initialRule,
       name: initialRule?.name ?? trimmedHost,
       endpoints: [endpoint],
@@ -117,7 +122,7 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
   return (
     <>
       <Grid hasGutter>
-        <GridItem span={9}>
+        <GridItem span={8}>
           <FormGroup label="Host" isRequired fieldId="add-host-host">
             <TextInput
               id="add-host-host"
@@ -126,28 +131,46 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
               onChange={(_event, value) => setHost(value)}
               placeholder="pypi.org"
               validated={hostInvalid ? 'error' : 'default'}
+              aria-describedby="add-host-host-help"
             />
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem
+                  id="add-host-host-help"
+                  variant={hostInvalid ? 'error' : 'default'}
+                  data-testid="add-host-host-help"
+                >
+                  {hostError ??
+                    'Use *.example.com for one subdomain level, or **.example.com for any depth.'}
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
           </FormGroup>
         </GridItem>
-        <GridItem span={3}>
-          <FormGroup label="Port" isRequired fieldId="add-host-port">
+        <GridItem span={4}>
+          <FormGroup label="Ports" isRequired fieldId="add-host-port">
             <TextInput
               id="add-host-port"
               data-testid="add-host-port"
               value={port}
               onChange={(_event, value) => setPort(value)}
               validated={portInvalid ? 'error' : 'default'}
+              aria-describedby="add-host-port-help"
             />
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem
+                  id="add-host-port-help"
+                  variant={portInvalid ? 'error' : 'default'}
+                  data-testid="add-host-port-help"
+                >
+                  {portInvalid
+                    ? 'Enter ports from 1 to 65535, separated by commas.'
+                    : '1 to 65535. Separate several with commas.'}
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
           </FormGroup>
-        </GridItem>
-        <GridItem span={12}>
-          <HelperText>
-            <HelperTextItem variant={hostInvalid ? 'error' : 'default'}>
-              {hostInvalid
-                ? "Enter a host name. A bare * isn't allowed; use *.example.com."
-                : 'Use *.example.com for one subdomain level, or **.example.com for any depth.'}
-            </HelperTextItem>
-          </HelperText>
         </GridItem>
       </Grid>
       <FormGroup

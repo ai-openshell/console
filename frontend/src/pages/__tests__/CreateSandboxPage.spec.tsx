@@ -400,6 +400,25 @@ describe('CreateSandboxPage policy: the form and the file are one policy', () =>
       'Enter a full path, starting with /.',
     );
   });
+
+  it('blocks the create for a path that is not absolute, and leads back to Files', () => {
+    renderPage();
+    goTo('Files');
+    addToList('sandbox-fs-ro', 'opt');
+    goTo('Review');
+    expect(screen.getByTestId('review-files-error')).toBeInTheDocument();
+    expect(screen.getByTestId('create-sandbox-submit')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('review-go-to-files'));
+    expect(screen.getByTestId('sandbox-fs-help')).toBeInTheDocument();
+  });
+
+  it('lists the read-only paths on the review, not only their number', () => {
+    renderPage();
+    goTo('Review');
+    const files = screen.getByTestId('review-files');
+    expect(files).toHaveTextContent('Read-write: /sandbox, /tmp');
+    expect(files).toHaveTextContent('Read-only: /bin, /usr, /lib');
+  });
 });
 
 // The network step says what is allowed before it asks for anything: one

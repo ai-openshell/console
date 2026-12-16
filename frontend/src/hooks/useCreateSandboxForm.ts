@@ -6,6 +6,7 @@ import { useSandboxLaunchOptions } from './useSandboxLaunchOptions';
 import {
   freeRuleName,
   initialPolicy,
+  pathInvalidReason,
   pathsOf,
   policyExtras,
   rulesOf,
@@ -221,11 +222,15 @@ export const useCreateSandboxForm = ({
     labelsError || annotationsError || (!isFromTemplate && driverConfigError),
   );
   const hasResourcesError = (!isFromTemplate && gpuInvalid) || hasAdvancedError;
+  const hasFilesError = [...readWrite, ...readOnly].some((path) =>
+    pathInvalidReason(path),
+  );
 
   const isValid =
     !policyError &&
     canEditPolicy &&
     !hasBasicsError &&
+    !hasFilesError &&
     !hasRunError &&
     !hasResourcesError;
 
@@ -367,6 +372,7 @@ export const useCreateSandboxForm = ({
     readOnly,
     readWrite,
     setPaths,
+    hasFilesError,
     resetPolicy,
     // Run.
     launch,
