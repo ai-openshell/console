@@ -369,7 +369,15 @@ export type Sandbox = {
 export type ServiceExposure = {
   service?: string;
   targetPort: number;
+  // Leave out for STRIP, which is what the gateway does without one.
+  authorizationMode?: ServiceAuthorizationMode;
 };
+
+// What the gateway does with the Authorization header of a request to an
+// exposed service (openshell.v1.ServiceAuthorizationMode, without its
+// prefix): STRIP removes it; BEARER_PASSTHROUGH forwards one bearer token
+// unchanged, for a service that checks the token itself.
+export type ServiceAuthorizationMode = 'STRIP' | 'BEARER_PASSTHROUGH';
 
 export type CreateSandboxRequest = {
   name?: string;
@@ -1101,6 +1109,8 @@ export type ServiceEndpoint = {
   targetPort: number;
   domain: boolean;
   url?: string;
+  // The gateway reports STRIP for an endpoint exposed without a mode.
+  authorizationMode?: ServiceAuthorizationMode;
 };
 
 // Leave service out, or empty, for the sandbox's unnamed endpoint. Gateways
@@ -1109,6 +1119,8 @@ export type ExposeServiceRequest = {
   service?: string;
   targetPort: number;
   domain?: boolean;
+  // Leave out for STRIP, which is what the gateway does without one.
+  authorizationMode?: ServiceAuthorizationMode;
 };
 
 // --- Gateway settings ---

@@ -75,4 +75,24 @@ export default {
       securityNotes: 'Security notes',
     },
   },
+  // The authorization mode of an exposed service: what the gateway does with
+  // the Authorization header of a request to it. Keyed by the gateway's names
+  // for the modes (openshell.v1.ServiceAuthorizationMode, without its prefix).
+  serviceAuthorization: {
+    label: 'Authorization header',
+    column: 'Authorization',
+    // Beside the services to expose in the create forms, one select a row.
+    createHelp:
+      "For each service, choose what the gateway does with a caller's Authorization header: strip it, or pass a bearer token through to a service that checks it itself.",
+    mode: {
+      STRIP: 'Strip',
+      BEARER_PASSTHROUGH: 'Pass bearer through',
+    },
+    description: {
+      STRIP:
+        "The gateway removes the caller's Authorization header. The service never sees the caller's token.",
+      BEARER_PASSTHROUGH:
+        'The gateway forwards one bearer token unchanged, for a service that checks the token itself. A request with any other Authorization header is refused.',
+    },
+  },
 };

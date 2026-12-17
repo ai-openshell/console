@@ -59,6 +59,7 @@ const services: ServiceEndpoint[] = [
     targetPort: 8080,
     domain: true,
     url: 'https://team-a--agent--web.example/',
+    authorizationMode: 'BEARER_PASSTHROUGH',
   },
   {
     id: 'ep-2',
@@ -67,6 +68,7 @@ const services: ServiceEndpoint[] = [
     serviceName: '',
     targetPort: 3000,
     domain: true,
+    authorizationMode: 'STRIP',
   },
 ];
 
@@ -266,6 +268,7 @@ describe('AllWorkspacesPage', () => {
       'Service',
       'Target',
       'URL',
+      'Authorization',
     ]);
     const cells = rowsOf('all-services-table').map((row) =>
       within(row)
@@ -279,8 +282,9 @@ describe('AllWorkspacesPage', () => {
         'web',
         '127.0.0.1:8080',
         'https://team-a--agent--web.example/',
+        'Pass bearer through',
       ],
-      ['team-b', 'agent', '-', '127.0.0.1:3000', '-'],
+      ['team-b', 'agent', '-', '127.0.0.1:3000', '-', 'Strip'],
     ]);
 
     fireEvent.click(screen.getByTestId('service-sandbox-link-team-b-agent'));
