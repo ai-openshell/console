@@ -456,8 +456,16 @@ func TestBuildSDKTemplateGovernanceSpecCarriesCommand(t *testing.T) {
 func TestBuildSDKCreateOptions(t *testing.T) {
 	labels := map[string]string{"team": "ml"}
 	annotations := map[string]string{"owner": "ml-team"}
-	exposures := []ServiceExposure{{TargetPort: 8080}, {Service: "web", TargetPort: 3000}}
-	wantExposures := []openshell.ServiceExposure{{TargetPort: 8080}, {Service: "web", TargetPort: 3000}}
+	exposures := []ServiceExposure{
+		{TargetPort: 8080},
+		{Service: "web", TargetPort: 3000, AuthorizationMode: ServiceAuthorizationBearerPassthrough},
+		{Service: "ui", TargetPort: 3001, AuthorizationMode: ServiceAuthorizationStrip},
+	}
+	wantExposures := []openshell.ServiceExposure{
+		{TargetPort: 8080},
+		{Service: "web", TargetPort: 3000, AuthorizationMode: openshell.ServiceAuthorizationModeBearerPassthrough},
+		{Service: "ui", TargetPort: 3001, AuthorizationMode: openshell.ServiceAuthorizationModeStrip},
+	}
 
 	if got := BuildSDKCreateOptions(nil, nil, nil); got != nil {
 		t.Errorf("options for a create with no labels, annotations or services = %d, want none", len(got))

@@ -8,6 +8,7 @@ import {
 } from '@patternfly/react-core';
 
 import type { SandboxLaunchOptions } from '../../hooks/useSandboxLaunchOptions';
+import { useI18n } from '../../i18n';
 import { isUnsplitCommand } from '../../utils/sandboxOptions';
 import FieldHelp from '../FieldHelp';
 import ApprovalModeField from './ApprovalModeField';
@@ -29,6 +30,7 @@ const SandboxLaunchFields: React.FC<SandboxLaunchFieldsProps> = ({
   options,
   idPrefix,
 }) => {
+  const { t } = useI18n('sandboxes');
   const hasCommand = options.command.length > 0;
   const unsplit = isUnsplitCommand(options.command);
 
@@ -94,7 +96,7 @@ const SandboxLaunchFields: React.FC<SandboxLaunchFieldsProps> = ({
           <FieldHelp label="Expose services">
             Services are exposed when the sandbox is created. One of them can be
             left unnamed. If a service can&apos;t be exposed, the sandbox
-            isn&apos;t created.
+            isn&apos;t created. {t('serviceAuthorization.createHelp')}
           </FieldHelp>
         }
         fieldId={`${idPrefix}-expose`}

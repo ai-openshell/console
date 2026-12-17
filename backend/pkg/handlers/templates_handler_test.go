@@ -392,6 +392,7 @@ func TestCreateSandboxFromTemplateRefusesOptions(t *testing.T) {
 	}{
 		{name: "service port zero", body: prefix + `"serviceExposures":[{"targetPort":0}]}`, wantCode: "invalid_port"},
 		{name: "service port above 65535", body: prefix + `"serviceExposures":[{"targetPort":70000}]}`, wantCode: "invalid_port"},
+		{name: "service authorization mode that is not a mode", body: prefix + `"serviceExposures":[{"targetPort":8080,"authorizationMode":"bearer"}]}`, wantCode: "invalid_authorization_mode"},
 		// The workload is the template's: the request has no field for it.
 		{name: "an image beside a template", body: prefix + `"image":"base"}`, wantCode: "invalid_body"},
 		{name: "environment beside a template", body: prefix + `"environment":{"A":"b"}}`, wantCode: "invalid_body"},
