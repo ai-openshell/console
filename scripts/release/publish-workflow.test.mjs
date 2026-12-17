@@ -214,11 +214,23 @@ test('a dry run publishes nothing, even for a commit that is already released', 
   const released = steps.find((step) => step.startsWith('name: Was a release cut at this commit?\n'));
   assert.ok(released.includes("\n        if: steps.plan.outputs.dry_run != 'true'\n"), released);
   // The jobs after it run only on what that step reports.
-  for (const job of ['tag-image', 'publish-chart']) {
+  for (const job of ['tag-image', 'publish-chart', 'record-artifacts']) {
     const body = workflow.slice(workflow.indexOf(`\n  ${job}:\n`));
     assert.ok(body.slice(0, 200).includes("if: needs.publish.outputs.version != ''"), job);
   }
   assert.ok(workflow.includes('version: ${{ steps.released.outputs.version }}'));
+});
+
+// The notes name the image by digest only after it exists: the job runs after
+// both publishing jobs, holds no registry robot, and only edits the release.
+test('the notes get the image digest after the image and the chart are published', () => {
+  const body = workflow.slice(workflow.indexOf('\n  record-artifacts:\n'));
+  assert.ok(body.includes('needs: [publish, tag-image, publish-chart]'), body);
+  assert.ok(!body.includes('environment:'), 'record-artifacts needs no release environment');
+  assert.ok(!body.includes('quay-login'), 'record-artifacts signs in to no registry');
+  assert.match(body, /permissions:\n {6}contents: write\n/);
+  assert.ok(body.includes('docker buildx imagetools inspect "quay.io/ai-openshell/console:${VERSION}"'), body);
+  assert.ok(body.includes('node scripts/release/record-artifacts.mjs --tag "v${VERSION}" --digest "$digest"'), body);
 });
 
 // --- handing it to cut-release.mjs -------------------------------------------
