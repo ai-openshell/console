@@ -688,10 +688,11 @@ func TestSandboxLogFilters(t *testing.T) {
 
 // serviceEndpoint mirrors models.ServiceEndpoint.
 type serviceEndpoint struct {
-	SandboxName string `json:"sandboxName"`
-	ServiceName string `json:"serviceName"`
-	URL         string `json:"url"`
-	TargetPort  uint32 `json:"targetPort"`
+	SandboxName       string `json:"sandboxName"`
+	ServiceName       string `json:"serviceName"`
+	URL               string `json:"url"`
+	AuthorizationMode string `json:"authorizationMode"`
+	TargetPort        uint32 `json:"targetPort"`
 }
 
 // TestSandboxServices covers exposing a port of a sandbox as a service
@@ -748,5 +749,67 @@ func TestSandboxServices(t *testing.T) {
 			t.Errorf("service %q is still listed after a completed delete", svc)
 		}
 		wantError(t, http.MethodDelete, servicesPath+"/"+svc, nil, http.StatusNotFound, "not_found")
+	})
+}
+
+// TestSandboxServiceAuthorizationModes covers the authorization mode of a
+// service endpoint (ExposeServiceRequest.authorization_mode): whether the
+// gateway strips the caller's Authorization header or passes a bearer through
+// to the service. Each endpoint is read back from the answer to the expose and
+// from the list, because a field the gateway does not know is dropped without
+// an error and the endpoint would then come back as STRIP, the default.
+func TestSandboxServiceAuthorizationModes(t *testing.T) {
+	ws, name := sharedSandbox(t)
+	servicesPath := sandboxPath(ws, name) + "/services"
+
+	// The mode each endpoint is exposed with, "" for none, and the mode the
+	// gateway reports for it: none is STRIP.
+	cases := []struct {
+		service string
+		send    string
+		want    string
+	}{
+		{service: randName("sv"), send: "", want: "STRIP"},
+		{service: randName("sv"), send: "STRIP", want: "STRIP"},
+		{service: randName("sv"), send: "BEARER_PASSTHROUGH", want: "BEARER_PASSTHROUGH"},
+	}
+	for i, tc := range cases {
+		svc := tc.service
+		t.Cleanup(func() {
+			_, _, _ = do(http.MethodDelete, servicesPath+"/"+svc, nil)
+		})
+		body := map[string]any{"service": svc, "targetPort": 8100 + i, "domain": true}
+		if tc.send != "" {
+			body["authorizationMode"] = tc.send
+		}
+		t.Run("expose "+tc.want+" sent as "+strconv.Quote(tc.send), func(t *testing.T) {
+			var got serviceEndpoint
+			mustJSON(t, http.MethodPost, servicesPath, body, &got, http.StatusCreated)
+			if got.AuthorizationMode != tc.want {
+				t.Errorf("exposed endpoint %q has authorizationMode %q, want %q [gateway %s]",
+					svc, got.AuthorizationMode, tc.want, gatewayVersion)
+			}
+		})
+	}
+
+	t.Run("each is listed with its mode", func(t *testing.T) {
+		var endpoints []serviceEndpoint
+		mustJSON(t, http.MethodGet, servicesPath, nil, &endpoints, http.StatusOK)
+		modes := map[string]string{}
+		for _, e := range endpoints {
+			modes[e.ServiceName] = e.AuthorizationMode
+		}
+		for _, tc := range cases {
+			if got, ok := modes[tc.service]; !ok || got != tc.want {
+				t.Errorf("service %q is listed with authorizationMode %q (listed: %v), want %q [gateway %s]",
+					tc.service, got, ok, tc.want, gatewayVersion)
+			}
+		}
+	})
+
+	t.Run("a mode that is not one is refused", func(t *testing.T) {
+		wantError(t, http.MethodPost, servicesPath,
+			map[string]any{"service": randName("sv"), "targetPort": 8199, "authorizationMode": "PASSTHROUGH"},
+			http.StatusBadRequest, "invalid_authorization_mode")
 	})
 }

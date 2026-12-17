@@ -182,7 +182,13 @@ describe('WorkspaceDetailPage', () => {
       .getAllByRole('columnheader')
       .map((header) => header.textContent);
     // No workspace column: every endpoint is in this one.
-    expect(headers).toEqual(['Sandbox', 'Service', 'Target', 'URL']);
+    expect(headers).toEqual([
+      'Sandbox',
+      'Service',
+      'Target',
+      'URL',
+      'Authorization',
+    ]);
 
     const rows = table.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);

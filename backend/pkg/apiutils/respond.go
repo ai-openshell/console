@@ -39,6 +39,7 @@ const (
 	InvalidRequest     ResponseCode = "invalid_request"
 	InvalidService     ResponseCode = "invalid_service"
 	InvalidPort        ResponseCode = "invalid_port"
+	InvalidAuthMode    ResponseCode = "invalid_authorization_mode"
 	InvalidSetting     ResponseCode = "invalid_setting"
 	InvalidTemplate    ResponseCode = "invalid_template"
 	InvalidSubject     ResponseCode = "invalid_subject"

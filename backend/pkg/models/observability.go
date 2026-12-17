@@ -161,15 +161,19 @@ type DraftSummary struct {
 // ServiceEndpoint mirrors openshell.v1.ServiceEndpointResponse. ServiceName is
 // empty for a sandbox's unnamed endpoint, which the gateway allows one of.
 // Workspace is what tells endpoints apart in a list that spans workspaces.
+// AuthorizationMode is STRIP or BEARER_PASSTHROUGH: whether the gateway
+// removes the caller's Authorization header before a request reaches the
+// service, or passes one bearer through.
 type ServiceEndpoint struct {
-	ID          string `json:"id,omitempty"`
-	Workspace   string `json:"workspace,omitempty"`
-	SandboxID   string `json:"sandboxId,omitempty"`
-	SandboxName string `json:"sandboxName"`
-	ServiceName string `json:"serviceName"`
-	URL         string `json:"url,omitempty"`
-	TargetPort  uint32 `json:"targetPort"`
-	Domain      bool   `json:"domain"`
+	ID                string `json:"id,omitempty"`
+	Workspace         string `json:"workspace,omitempty"`
+	SandboxID         string `json:"sandboxId,omitempty"`
+	SandboxName       string `json:"sandboxName"`
+	ServiceName       string `json:"serviceName"`
+	URL               string `json:"url,omitempty"`
+	AuthorizationMode string `json:"authorizationMode,omitempty"`
+	TargetPort        uint32 `json:"targetPort"`
+	Domain            bool   `json:"domain"`
 }
 
 // SettingEntry is one entry of the gateway's settings map. Value mirrors the

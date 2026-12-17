@@ -1,7 +1,10 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
+
+	openshell "github.com/ai-openshell/sdk-go/openshell/v1"
 
 	"github.com/ai-openshell/console/backend/pkg/apiutils"
 	"github.com/ai-openshell/console/backend/pkg/models"
@@ -15,10 +18,17 @@ import (
 // Domain is forwarded as it is. Gateways 0.1.0 to 0.1.2 ignore it and enable
 // browser-facing routing on every endpoint, which is also what the CLI asks
 // for.
+//
+// AuthorizationMode is STRIP or BEARER_PASSTHROUGH: whether the gateway
+// removes the caller's Authorization header before a request reaches the
+// service, or passes one bearer through for the service to check. Empty sends
+// none, which the gateway takes as STRIP, as `openshell service expose` does
+// without --authorization-mode.
 type ExposeServiceRequest struct {
-	Service    string `json:"service"`
-	TargetPort uint32 `json:"targetPort"`
-	Domain     bool   `json:"domain"`
+	Service           string `json:"service"`
+	AuthorizationMode string `json:"authorizationMode,omitempty"`
+	TargetPort        uint32 `json:"targetPort"`
+	Domain            bool   `json:"domain"`
 }
 
 type ServicesHandler struct {
@@ -57,7 +67,18 @@ func (h *ServicesHandler) ExposeService(w http.ResponseWriter, r *http.Request) 
 		apiutils.WriteError(w, http.StatusBadRequest, apiutils.InvalidPort, "targetPort must be greater than 0")
 		return
 	}
-	svc, err := h.svc.Expose(r.Context(), r.PathValue("workspace"), r.PathValue("name"), body.Service, body.TargetPort, body.Domain)
+	mode, ok := models.ParseServiceAuthorizationMode(body.AuthorizationMode)
+	if !ok {
+		apiutils.WriteError(w, http.StatusBadRequest, apiutils.InvalidAuthMode,
+			fmt.Sprintf("authorizationMode must be %s or %s",
+				models.ServiceAuthorizationStrip, models.ServiceAuthorizationBearerPassthrough))
+		return
+	}
+	var opts []openshell.ExposeServiceOptions
+	if mode != 0 {
+		opts = append(opts, openshell.ExposeServiceOptions{AuthorizationMode: mode})
+	}
+	svc, err := h.svc.Expose(r.Context(), r.PathValue("workspace"), r.PathValue("name"), body.Service, body.TargetPort, body.Domain, opts...)
 	if err != nil {
 		apiutils.WriteSDKError(w, err)
 		return

@@ -961,6 +961,7 @@ export const services: Record<string, ServiceEndpoint[]> = {
       targetPort: 8080,
       domain: true,
       url: 'https://code-assistant.default.sandbox.openshell.dev',
+      authorizationMode: 'STRIP',
     },
   ],
   'ml-training': [
@@ -973,6 +974,7 @@ export const services: Record<string, ServiceEndpoint[]> = {
       targetPort: 6006,
       domain: true,
       url: 'https://training-run-42-tensorboard.ml-training.sandbox.openshell.dev',
+      authorizationMode: 'STRIP',
     },
     {
       id: 'svc-3',
@@ -983,6 +985,7 @@ export const services: Record<string, ServiceEndpoint[]> = {
       targetPort: 8888,
       domain: true,
       url: 'https://notebook-dev-jupyter.ml-training.sandbox.openshell.dev',
+      authorizationMode: 'BEARER_PASSTHROUGH',
     },
   ],
   'dev-sandbox': [
@@ -995,6 +998,7 @@ export const services: Record<string, ServiceEndpoint[]> = {
       targetPort: 3000,
       domain: true,
       url: 'https://my-sandbox-dev-server.dev-sandbox.sandbox.openshell.dev',
+      authorizationMode: 'STRIP',
     },
   ],
   staging: [],
