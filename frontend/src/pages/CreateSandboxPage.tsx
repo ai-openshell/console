@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActionList,
   ActionListGroup,
   ActionListItem,
   Alert,
+  AlertVariant,
   Button,
   Content,
   DescriptionList,
@@ -44,9 +45,11 @@ import { CodeIcon } from '@patternfly/react-icons';
 
 import { useDefaultSandboxImage } from '../api/auth';
 import { useProviderProfiles, useProviders } from '../api/providers';
-import { useApplyApprovalMode } from '../api/sandboxSettings';
-import { useCreateSandbox } from '../api/sandboxes';
-import { useCreateSandboxFromTemplate } from '../api/templates';
+import {
+  PROPOSAL_APPROVAL_MODE_KEY,
+  useCreateSandboxWithApprovalMode,
+  type CreatedSandbox,
+} from '../api/sandboxSettings';
 import { useAlerts } from '../app/AlertContext';
 import KeyValueEditor from '../components/KeyValueEditor';
 import PolicyDocumentInput from '../components/policy/PolicyDocumentInput';
@@ -69,7 +72,6 @@ import {
   type CreateSandboxForm,
 } from '../hooks/useCreateSandboxForm';
 import { useI18n } from '../i18n';
-import type { Sandbox } from '../types';
 import { profileForProvider } from '../utils/providerProfiles';
 
 type CreateSandboxPageProps = {
@@ -354,48 +356,70 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
   const form = useCreateSandboxForm({
     defaultImage: defaultImage?.image,
   });
-  const createSandbox = useCreateSandbox(workspace);
-  const createFromTemplate = useCreateSandboxFromTemplate(workspace);
-  const approvalMode = useApplyApprovalMode(workspace);
-  const { addSuccess } = useAlerts();
+  const { addSuccess, addAlert } = useAlerts();
+  // Whether the page is still open when the create finishes. The sidebar
+  // stays usable while it is in flight, so it may not be.
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  // The approval mode is written by the mutation itself, so it is written
+  // whether or not the page is still open. What follows is said here while
+  // the page is open, and by a toast once it has been left.
+  const create = useCreateSandboxWithApprovalMode(workspace, {
+    onCreated: ({ sandbox, approvalModeFailure }) => {
+      if (isOpen.current) return;
+      const name = sandbox.metadata.name;
+      if (approvalModeFailure) {
+        addAlert(
+          t('create.away.approvalModeFailed', {
+            name,
+            key: PROPOSAL_APPROVAL_MODE_KEY,
+            mode: approvalModeFailure.mode,
+          }),
+          AlertVariant.warning,
+        );
+      } else {
+        addSuccess(t('create.away.created', { name }));
+      }
+    },
+  });
   const [isFileOpen, setFileOpen] = useState(false);
-  const [created, setCreated] = useState<string | null>(null);
   const showFile = () => setFileOpen(true);
 
   const submit = () => {
-    const mode = form.launch.approvalMode;
+    const approvalMode = form.launch.approvalMode;
+    // Runs only while the page is open; the mutation's own onCreated covers
+    // a page that has been left. When the approval mode could not be set the
+    // page says so (create.data) instead of moving on.
     const afterCreate = {
-      onSuccess: async (sandbox: Sandbox) => {
-        setCreated(sandbox.metadata.name);
-        // The approval mode is a setting of the sandbox, written once the
-        // sandbox exists. If that fails the sandbox stays and the page says
-        // so instead of moving on.
-        if (await approvalMode.apply(sandbox, mode)) {
-          addSuccess('Sandbox created');
-          onCreated(sandbox.metadata.name);
-        }
+      onSuccess: ({ sandbox, approvalModeFailure }: CreatedSandbox) => {
+        if (approvalModeFailure) return;
+        addSuccess('Sandbox created');
+        onCreated(sandbox.metadata.name);
       },
     };
     // A template holds the whole workload, so a sandbox made from one is a
     // request of its own: the gateway takes a template or an image, not both.
     if (form.isFromTemplate) {
-      const payload = form.buildTemplatePayload();
-      if (payload) createFromTemplate.mutate(payload, afterCreate);
+      const body = form.buildTemplatePayload();
+      if (body) {
+        create.mutate({ from: 'template', body, approvalMode }, afterCreate);
+      }
       return;
     }
-    const payload = form.buildPayload();
-    if (payload) createSandbox.mutate(payload, afterCreate);
+    const body = form.buildPayload();
+    if (body) create.mutate({ from: 'image', body, approvalMode }, afterCreate);
   };
-  const create = form.isFromTemplate ? createFromTemplate : createSandbox;
 
-  // While the create is in flight the page cannot be left from the wizard:
-  // what follows a create that succeeds (the approval mode, written once the
-  // sandbox exists) would otherwise never run.
-  const isBusy =
-    createSandbox.isPending ||
-    createFromTemplate.isPending ||
-    approvalMode.isApplying;
+  // While the create is in flight the wizard cannot be cancelled or stepped
+  // back: there is nothing to cancel, and the answer is on its way.
+  const isBusy = create.isPending;
   const cancel = isBusy ? () => undefined : onCancel;
+  const approvalModeFailure = create.data?.approvalModeFailure;
 
   const header = (
     <PageSection>
@@ -426,15 +450,15 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
     </PageSection>
   );
 
-  if (approvalMode.failure) {
+  if (approvalModeFailure) {
     return (
       <>
         {header}
         <PageSection>
-          <ApprovalModeFailureAlert failure={approvalMode.failure} />
+          <ApprovalModeFailureAlert failure={approvalModeFailure} />
           <Button
             className="pf-v6-u-mt-md"
-            onClick={() => (created ? onCreated(created) : onCancel())}
+            onClick={() => onCreated(approvalModeFailure.sandboxName)}
             data-testid="create-sandbox-done"
           >
             Go to the sandbox

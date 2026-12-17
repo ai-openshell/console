@@ -71,6 +71,29 @@ describe('describeEndpoint', () => {
       'api.example.com:443, read-only, audit only: other requests are logged and allowed',
     );
   });
+
+  it('says when an endpoint only audits what its explicit rules would block', () => {
+    const endpoint = {
+      host: 'github.com',
+      ports: [443],
+      protocol: 'rest',
+      rules: [
+        { allow: { method: 'GET', path: '**' } },
+        { allow: { method: 'POST', path: '/**/git-upload-pack' } },
+      ],
+    };
+    expect(describeEndpoint(endpoint)).toBe(
+      'github.com:443: GET on any path; POST /**/git-upload-pack',
+    );
+    expect(
+      describeEndpoint({
+        ...endpoint,
+        enforcement: 'NETWORK_ENFORCEMENT_MODE_AUDIT',
+      }),
+    ).toBe(
+      'github.com:443: GET on any path; POST /**/git-upload-pack, audit only: other requests are logged and allowed',
+    );
+  });
 });
 
 // The shapes gateway 0.1.12 refuses (openshell-policy's TLD wildcard and

@@ -3,8 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { CONFIG_POLL_MS } from '../constants';
 import { del, get, put } from './client';
-import { sandboxKeys } from './queryKeys';
+import { allWorkspacesKeys, sandboxKeys } from './queryKeys';
+import { createSandbox } from './sandboxes';
+import { createSandboxFromTemplate } from './templates';
 import type {
+  CreateSandboxFromTemplateRequest,
+  CreateSandboxRequest,
   Sandbox,
   SandboxSettings,
   SettingDeleteResult,
@@ -96,11 +100,35 @@ export type ApprovalModeFailure = {
 // --approval-mode`, the sandbox is created first and the mode is then written
 // as a sandbox-scoped setting. "manual" is the default and writes nothing.
 //
+// Resolves to null when there is nothing more to say. When the write fails
+// the sandbox stays, without a mode of its own, and the failure says what to
+// show; the Settings tab of the sandbox is where to try again.
+export const applyApprovalMode = async (
+  workspace: string,
+  sandboxName: string,
+  mode: ApprovalMode,
+): Promise<ApprovalModeFailure | null> => {
+  if (mode === 'manual') {
+    return null;
+  }
+  try {
+    await setSandboxSetting(
+      workspace,
+      sandboxName,
+      PROPOSAL_APPROVAL_MODE_KEY,
+      mode,
+    );
+    return null;
+  } catch (err) {
+    return { sandboxName, mode, message: (err as Error).message };
+  }
+};
+
+// applyApprovalMode for a form that holds the create mutation itself.
+//
 // apply takes the sandbox the create answered with, whose name the gateway
-// may have generated, and resolves to true when there is nothing more to say.
-// When the write fails the sandbox stays, without a mode of its own, and
-// `failure` holds what to show; the Settings tab of the sandbox is where to
-// try again.
+// may have generated, and resolves to true when there is nothing more to say;
+// otherwise `failure` holds what to show.
 export const useApplyApprovalMode = (workspace: string) => {
   const [failure, setFailure] = useState<ApprovalModeFailure | null>(null);
   const [isApplying, setApplying] = useState(false);
@@ -112,19 +140,15 @@ export const useApplyApprovalMode = (workspace: string) => {
       if (mode === 'manual') {
         return true;
       }
-      const sandboxName = created.metadata.name;
       setApplying(true);
       try {
-        await setSandboxSetting(
+        const failed = await applyApprovalMode(
           workspace,
-          sandboxName,
-          PROPOSAL_APPROVAL_MODE_KEY,
+          created.metadata.name,
           mode,
         );
-        return true;
-      } catch (err) {
-        setFailure({ sandboxName, mode, message: (err as Error).message });
-        return false;
+        if (failed) setFailure(failed);
+        return !failed;
       } finally {
         setApplying(false);
       }
@@ -135,4 +159,61 @@ export const useApplyApprovalMode = (workspace: string) => {
   const reset = useCallback(() => setFailure(null), []);
 
   return { apply, failure, isApplying, reset };
+};
+
+// What the Create sandbox page sends: a sandbox from an image or from a
+// template (the gateway takes one or the other), and the approval mode to
+// write once it exists.
+export type CreateSandboxSteps =
+  | { from: 'image'; body: CreateSandboxRequest; approvalMode: ApprovalMode }
+  | {
+      from: 'template';
+      body: CreateSandboxFromTemplateRequest;
+      approvalMode: ApprovalMode;
+    };
+
+export type CreatedSandbox = {
+  sandbox: Sandbox;
+  approvalModeFailure: ApprovalModeFailure | null;
+};
+
+// Creates a sandbox and then writes its approval mode, as one mutation. The
+// write is part of the mutation, not a callback of the page that asked for
+// it: TanStack Query does not run the callbacks given to `mutate` once the
+// component that called it has unmounted, and the page can be left while the
+// create is in flight. A failed write does not fail the mutation, since the
+// sandbox exists; it is in the result.
+//
+// `onCreated` runs whether or not the page is still open, so a page that has
+// been left can still have its outcome told elsewhere.
+export const useCreateSandboxWithApprovalMode = (
+  workspace: string,
+  options: { onCreated?: (created: CreatedSandbox) => void } = {},
+) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (steps: CreateSandboxSteps): Promise<CreatedSandbox> => {
+      const sandbox =
+        steps.from === 'template'
+          ? await createSandboxFromTemplate(workspace, steps.body)
+          : await createSandbox(workspace, steps.body);
+      const approvalModeFailure = await applyApprovalMode(
+        workspace,
+        sandbox.metadata.name,
+        steps.approvalMode,
+      );
+      return { sandbox, approvalModeFailure };
+    },
+    onSuccess: (created) => {
+      options.onCreated?.(created);
+      return Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: sandboxKeys.scope(workspace),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: allWorkspacesKeys.allSandboxes,
+        }),
+      ]);
+    },
+  });
 };

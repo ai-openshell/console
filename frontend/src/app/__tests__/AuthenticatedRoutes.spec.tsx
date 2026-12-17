@@ -23,8 +23,22 @@ jest.mock('../../api/rbac', () => ({
 
 // The workspaces the signed-in user can see, which is where home leads.
 let mockWorkspaces: { metadata: { name: string } }[] = [];
+// The read of one workspace that a page of it waits for: by default it is
+// there.
+type MockWorkspaceRead = {
+  data?: unknown;
+  isLoading: boolean;
+  isError: boolean;
+  error?: Error & { status?: number };
+};
+let mockWorkspaceRead: MockWorkspaceRead = {
+  data: { metadata: { name: 'team-a' } },
+  isLoading: false,
+  isError: false,
+};
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: () => ({ data: mockWorkspaces, isLoading: false }),
+  useWorkspace: () => ({ ...mockWorkspaceRead, refetch: jest.fn() }),
 }));
 
 // The shell and the pages are not what is under test: only which page a path
@@ -69,6 +83,7 @@ jest.mock('../../pages/SandboxDetailPage', () => mockPage('sandbox'));
 jest.mock('../../pages/ProviderDetailPage', () => mockPage('provider'));
 jest.mock('../../pages/GlobalPolicyPage', () => mockPage('global-policy'));
 jest.mock('../../pages/SettingsPage', () => mockPage('settings'));
+jest.mock('../../pages/CreateSandboxPage', () => mockPage('create-sandbox'));
 
 import AuthenticatedRoutes from '../AuthenticatedRoutes';
 
@@ -86,7 +101,45 @@ describe('AuthenticatedRoutes', () => {
   beforeEach(() => {
     mockRole = entitledUser();
     mockWorkspaces = [];
+    mockWorkspaceRead = {
+      data: { metadata: { name: 'team-a' } },
+      isLoading: false,
+      isError: false,
+    };
     window.localStorage.clear();
+  });
+
+  // A link straight to the wizard reads the workspace first, as the
+  // workspace's section pages do, so someone who is not a member is told so
+  // instead of being given a form the gateway will refuse.
+  it('opens the create-sandbox wizard for a member of the workspace', () => {
+    renderAt('/workspaces/team-a/create-sandbox');
+    expect(screen.getByTestId('create-sandbox')).toBeInTheDocument();
+  });
+
+  it('tells someone who is not a member, instead of opening the wizard', () => {
+    const refusal = Object.assign(
+      new Error('permission denied: not a member of workspace team-a'),
+      { status: 403 },
+    );
+    mockWorkspaceRead = { isLoading: false, isError: true, error: refusal };
+    renderAt('/workspaces/team-a/create-sandbox');
+
+    expect(screen.queryByTestId('create-sandbox')).not.toBeInTheDocument();
+    expect(screen.getByTestId('workspace-not-member')).toHaveTextContent(
+      "You're not a member of team-a",
+    );
+    expect(screen.getByTestId('workspace-not-member')).toHaveTextContent(
+      'not a member of workspace team-a',
+    );
+  });
+
+  it('waits for the workspace before opening the wizard', () => {
+    mockWorkspaceRead = { isLoading: true, isError: false };
+    renderAt('/workspaces/team-a/create-sandbox');
+
+    expect(screen.queryByTestId('create-sandbox')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Loading workspace')).toBeInTheDocument();
   });
 
   // A platform page is for platform admins. The route does not decide that

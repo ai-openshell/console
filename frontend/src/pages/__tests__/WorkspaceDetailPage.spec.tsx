@@ -181,4 +181,19 @@ describe('WorkspaceDetailPage', () => {
       screen.getByText("workspace 'team-a' not found"),
     ).toBeInTheDocument();
   });
+
+  it('tells someone who is not a member how to become one', () => {
+    mockUseWorkspace.mockReturnValue({
+      isLoading: false,
+      isError: true,
+      error: Object.assign(new Error('permission denied'), { status: 403 }),
+      refetch: jest.fn(),
+    });
+    renderSection('sandboxes');
+
+    expect(screen.getByTestId('workspace-not-member')).toHaveTextContent(
+      "You're not a member of team-a",
+    );
+    expect(screen.queryByTestId('sandbox-list')).not.toBeInTheDocument();
+  });
 });

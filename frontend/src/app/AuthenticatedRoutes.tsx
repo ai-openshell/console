@@ -32,6 +32,7 @@ import ProviderProfilesPage from '../pages/ProviderProfilesPage';
 import GlobalPolicyPage from '../pages/GlobalPolicyPage';
 import CreateSandboxPage from '../pages/CreateSandboxPage';
 import SettingsPage from '../pages/SettingsPage';
+import WorkspaceGate from '../components/WorkspaceGate';
 import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
 import { useI18n } from '../i18n';
@@ -170,13 +171,17 @@ const CreateSandboxRoute: React.FC = () => {
         section="sandboxes"
         leaf="Create sandbox"
       />
-      <CreateSandboxPage
-        workspace={workspace}
-        onCreated={(name) =>
-          navigate(`/workspaces/${workspace}/sandboxes/${name}`)
-        }
-        onCancel={() => navigate(sectionPath(workspace, 'sandboxes'))}
-      />
+      {/* Read the workspace first, as its section pages do: someone who is
+          not a member is told so, not given a form the gateway will refuse. */}
+      <WorkspaceGate workspace={workspace}>
+        <CreateSandboxPage
+          workspace={workspace}
+          onCreated={(name) =>
+            navigate(`/workspaces/${workspace}/sandboxes/${name}`)
+          }
+          onCancel={() => navigate(sectionPath(workspace, 'sandboxes'))}
+        />
+      </WorkspaceGate>
     </>
   );
 };

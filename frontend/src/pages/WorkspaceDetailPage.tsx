@@ -1,18 +1,13 @@
 import {
-  Alert,
-  Bullseye,
-  Button,
   Content,
   Flex,
   FlexItem,
   Label,
   PageSection,
-  Spinner,
   Title,
 } from '@patternfly/react-core';
 import { Navigate, useSearchParams } from 'react-router-dom';
 
-import type { ApiError } from '../api/client';
 import { useWorkspace } from '../api/workspaces';
 import PhaseLabel from '../components/PhaseLabel';
 import ProfilesTab from '../components/provider/ProfilesTab';
@@ -20,6 +15,7 @@ import RefreshErrorAlert, {
   isRefreshError,
 } from '../components/RefreshErrorAlert';
 import TemplatesTab from '../components/TemplatesTab';
+import WorkspaceGate from '../components/WorkspaceGate';
 import { useSlots } from '../slots';
 import MemberListPage from './MemberListPage';
 import ProviderListPage from './ProviderListPage';
@@ -94,70 +90,14 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
     );
   }
 
-  if (workspaceQuery.isLoading) {
-    return (
-      <PageSection>
-        <Bullseye>
-          <Spinner aria-label="Loading workspace" />
-        </Bullseye>
-      </PageSection>
-    );
-  }
-
-  // The workspace is re-read while the page is open. Only a first load that
-  // failed takes the page: every tab below, and any dialog open in one, lives
-  // in this component, and a refresh that did not get through must not throw
-  // them away. It is reported above the details instead.
+  // A refresh of the workspace that did not get through is reported above
+  // the details; a first load that failed is WorkspaceGate's to say.
   const refreshFailed = isRefreshError(workspaceQuery);
-  // The gateway refuses a workspace to someone who is not its member, with
-  // an instruction for the CLI. Retrying cannot help; a platform admin can.
-  const notMember =
-    workspaceQuery.isError &&
-    !refreshFailed &&
-    (workspaceQuery.error as ApiError | null)?.status === 403;
-  if (notMember) {
-    return (
-      <PageSection>
-        <Alert
-          variant="warning"
-          title={`You're not a member of ${workspace}`}
-          data-testid="workspace-not-member"
-        >
-          <Content component="p">
-            Ask a platform admin to add you under Members in this workspace.
-            Send them your subject ID: copy it from the user menu (Copy my
-            subject ID).
-          </Content>
-          <Content component="small">
-            The gateway said: {(workspaceQuery.error as Error).message}
-          </Content>
-        </Alert>
-      </PageSection>
-    );
-  }
-  if (workspaceQuery.isError && !refreshFailed) {
-    return (
-      <PageSection>
-        <Alert
-          variant="danger"
-          title={`Couldn't load workspace ${workspace}`}
-          actionLinks={
-            <Button variant="link" onClick={() => workspaceQuery.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          {(workspaceQuery.error as Error).message}
-        </Alert>
-      </PageSection>
-    );
-  }
-
   const { title, intro } = SECTIONS[section];
   const details = workspaceQuery.data;
 
   return (
-    <>
+    <WorkspaceGate workspace={workspace}>
       <PageSection>
         {refreshFailed && (
           <RefreshErrorAlert
@@ -209,7 +149,7 @@ const WorkspaceDetailPage: React.FC<WorkspaceDetailPageProps> = ({
         {section === 'templates' && <TemplatesTab workspace={workspace} />}
         {section === 'members' && <MemberListPage workspace={workspace} />}
       </PageSection>
-    </>
+    </WorkspaceGate>
   );
 };
 

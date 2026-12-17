@@ -63,6 +63,19 @@ export default {
         'The user\'s OIDC subject (the "sub" claim), usually not their email address or username. Once they can sign in, they copy it with "{{action}}" in the user menu.',
     },
   },
+  // A page of one workspace (a section, or the create-sandbox wizard) that
+  // the workspace could not be read for. {{workspace}} is its name.
+  access: {
+    loading: 'Loading workspace',
+    notMember: {
+      title: "You're not a member of {{workspace}}",
+      body: 'Ask a platform admin to add you under Members in this workspace. Send them your subject ID: copy it from the user menu (Copy my subject ID).',
+      // {{message}} is the gateway's own words, untranslated.
+      gatewaySaid: 'The gateway said: {{message}}',
+    },
+    loadFailed: "Couldn't load workspace {{workspace}}",
+    retry: 'Retry',
+  },
   // The list is refreshed in the background, and a refresh failed.
   refreshFailed: {
     title: "Couldn't refresh the workspace list",

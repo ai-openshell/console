@@ -49,6 +49,14 @@ export default {
       'Sandbox {{name}} no longer exists. A stop removes a sandbox that never started, such as one whose image could not be pulled; it may also have been deleted elsewhere.',
   },
   create: {
+    // Said by a toast when the Create sandbox page was left while the create
+    // was in flight, and it has finished since. {{name}} is the sandbox's.
+    away: {
+      created: 'Sandbox "{{name}}" created',
+      // {{key}} is the setting's name, {{mode}} the mode that was asked for.
+      approvalModeFailed:
+        'Sandbox "{{name}}" was created, but its approval mode was not set. Set {{key}} to {{mode}} on its Settings tab.',
+    },
     // The folded section of optional fields in the Create sandbox form, and
     // its counterpart in Create sandbox from template, which has no
     // resources. Only the name is generated when it is left empty.

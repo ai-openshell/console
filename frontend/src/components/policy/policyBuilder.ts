@@ -140,16 +140,18 @@ export const describeEndpoint = (endpoint: NetworkEndpoint): string => {
       ...(anyPath.length ? [`${anyPath.join(', ')} on any path`] : []),
       ...scoped,
     ];
-    return `${where}: ${parts.join('; ')}`;
+    return withAuditNote(endpoint, `${where}: ${parts.join('; ')}`);
   }
   const access = accessWords[String(endpoint.access ?? '')];
-  const described = access ? `${where}, ${access}` : where;
-  // In audit mode the gateway logs a request the rules would block and lets
-  // it through, so the rules above are not a limit.
-  return isAuditEndpoint(endpoint)
+  return withAuditNote(endpoint, access ? `${where}, ${access}` : where);
+};
+
+// In audit mode the gateway logs a request the rules or the preset would
+// block and lets it through, so what the description names is not a limit.
+const withAuditNote = (endpoint: NetworkEndpoint, described: string): string =>
+  isAuditEndpoint(endpoint)
     ? `${described}, audit only: other requests are logged and allowed`
     : described;
-};
 
 // An endpoint whose requests are inspected but not enforced.
 export const isAuditEndpoint = (endpoint: NetworkEndpoint): boolean =>
