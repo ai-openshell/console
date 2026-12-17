@@ -47,6 +47,7 @@ Open `http://localhost:4180`, not the port 3000 the dev server prints. The comma
 | `make typecheck`, `make format` | `tsc --noEmit`; Prettier, writing the files |
 | `make build` | The container image, with `docker build` |
 | `make compat` | [The compat suite](#the-compat-suite) |
+| `make starters` | [The agent starter check](agent-starters.md#how-a-starter-is-checked), against the gateway `make gateway` started |
 | `make helm-lint`, `helm-test`, `helm-docs` | [The Helm chart](#the-helm-chart) |
 
 ## Tests
@@ -67,6 +68,10 @@ OPENSHELL_VERSION=0.1.2 make compat    # against another gateway release, by its
 `make compat` starts a gateway of its own, on port 8080, builds the BFF, runs the suite and removes the gateway and its data.
 
 A unit test with a stand-in for the SDK cannot see a gateway that reads a request differently, so the suite runs against the pinned gateway on every pull request ([How it is tested](compatibility.md#how-it-is-tested)).
+
+## The agent starter check
+
+`make starters` runs each agent starter end to end against the gateway `make gateway` started: its profile, provider and template, a sandbox, and one prompt against a stand-in model. CI runs the same check on the pinned gateway when a starter, the check, the pins or the SDK change ([Agent starters](agent-starters.md#how-a-starter-is-checked)).
 
 ## Building the image
 

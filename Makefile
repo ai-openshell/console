@@ -121,6 +121,13 @@ compat-down: ## Remove the compat suite's gateway, if make compat-up or a stoppe
 	deploy/ci/e2e-stack.sh down
 	@scripts/dev-env.sh compat-clean
 
+# The agent starters, each run end to end against a stand-in model
+# (docs/agent-starters.md). CI runs the same check on the compat stack
+# (.github/workflows/starters.yml).
+.PHONY: starters
+starters: ## Check the agent starters against the gateway make gateway started (one: make starters STARTER=opencode)
+	scripts/starters/local.sh $(STARTER)
+
 .PHONY: helm-lint helm-test helm-docs
 helm-lint: ## Lint and render Helm charts and their example values
 	@set -eu; \

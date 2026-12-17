@@ -1,0 +1,73 @@
+{
+  "id": "opencode",
+  "displayName": "OpenCode",
+  "description": "The open-source coding agent. Works with any OpenAI-compatible model endpoint.",
+  "image": "ghcr.io/nvidia/openshell-community/sandboxes/base:latest",
+  "command": ["opencode"],
+  "environment": {
+    "OPENCODE_CONFIG_CONTENT": "{\"$schema\":\"https://opencode.ai/config.json\",\"autoupdate\":false,\"share\":\"disabled\",\"provider\":{\"openshell\":{\"npm\":\"@ai-sdk/openai-compatible\",\"name\":\"OpenShell provider\",\"options\":{\"baseURL\":\"{{baseUrl}}\",\"apiKey\":\"{env:{{credentialEnv}}}\"},\"models\":{\"{{model}}\":{\"name\":\"{{model}}\"}}}},\"model\":\"openshell/{{model}}\",\"small_model\":\"openshell/{{model}}\"}",
+    "OPENCODE_DISABLE_MODELS_FETCH": "true",
+    "OPENCODE_DISABLE_AUTOUPDATE": "true"
+  },
+  "networkPolicies": {
+    "opencode_plugins": {
+      "name": "opencode_plugins",
+      "endpoints": [
+        {
+          "host": "registry.npmjs.org",
+          "port": 443,
+          "protocol": "rest",
+          "enforcement": "NETWORK_ENFORCEMENT_MODE_ENFORCE",
+          "access": "NETWORK_ACCESS_PRESET_READ_ONLY",
+          "allowEncodedSlash": true
+        }
+      ],
+      "binaries": [
+        {
+          "path": "/usr/bin/opencode"
+        },
+        {
+          "path": "/usr/lib/node_modules/opencode-ai/**"
+        }
+      ]
+    }
+  },
+  "profile": {
+    "id": "opencode-openai",
+    "displayName": "OpenAI for OpenCode",
+    "description": "An OpenAI-compatible model API, for OpenCode.",
+    "category": "INFERENCE",
+    "inferenceCapable": true,
+    "credentials": [
+      {
+        "name": "api_key",
+        "description": "API key of the model endpoint",
+        "envVars": ["OPENAI_API_KEY"],
+        "required": true,
+        "authStyle": "bearer",
+        "headerName": "authorization"
+      }
+    ],
+    "networkEndpoints": [
+      {
+        "host": "api.openai.com",
+        "port": 443,
+        "protocol": "rest",
+        "access": "NETWORK_ACCESS_PRESET_READ_WRITE",
+        "enforcement": "NETWORK_ENFORCEMENT_MODE_ENFORCE"
+      }
+    ],
+    "binaries": [
+      {
+        "path": "/usr/bin/opencode"
+      },
+      {
+        "path": "/usr/lib/node_modules/opencode-ai/**"
+      }
+    ]
+  },
+  "check": {
+    "api": "openai",
+    "prompt": ["opencode", "run", "Say hello."]
+  }
+}
