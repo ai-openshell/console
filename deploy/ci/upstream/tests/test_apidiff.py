@@ -114,6 +114,26 @@ class Diff(unittest.TestCase):
         self.assertEqual(added[0]["used_in"], ["Sandbox.phase"])
         self.assertEqual(names(self.changes["enum_values_removed"], "value"), ["SANDBOX_PHASE_GONE"])
 
+    def test_a_value_that_keeps_its_name_and_not_its_number_is_a_change(self):
+        self.assertEqual(self.changes["enum_values_changed"], [])
+        text = protos.NEW.replace("SANDBOX_PHASE_STOPPED = 2;", "SANDBOX_PHASE_STOPPED = 7;")
+        self.assertNotEqual(text, protos.NEW)
+        made = apidiff.diff(surface(protos.OLD), surface(text))
+        self.assertEqual(
+            made["enum_values_changed"],
+            [
+                {
+                    "enum": "openshell.v1.SandboxPhase",
+                    "value": "SANDBOX_PHASE_STOPPED",
+                    "was": 2,
+                    "now": 7,
+                    "used_in": ["Sandbox.phase"],
+                }
+            ],
+        )
+        self.assertEqual(names(made["enum_values_added"], "value"), names(self.changes["enum_values_added"], "value"))
+        self.assertEqual(names(made["enum_values_removed"], "value"), ["SANDBOX_PHASE_GONE"])
+
 
 class Source(unittest.TestCase):
     def setUp(self):
@@ -233,6 +253,21 @@ class Render(unittest.TestCase):
         section = self.text.split("### Removed or changed")[1].split("###")[0]
         for expected in ("RPC `LegacyThing` | removed", "field `SandboxSpec.command` | removed", "enum value `SANDBOX_PHASE_GONE`"):
             self.assertIn(expected, section)
+
+    def test_a_renumbered_enum_value_is_listed_with_what_can_break(self):
+        text = protos.NEW.replace("SANDBOX_PHASE_STOPPED = 2;", "SANDBOX_PHASE_STOPPED = 7;")
+        made = apidiff.annotate(apidiff.diff(surface(protos.OLD), surface(text)))
+        rendered = apidiff.render(made, "0.9.0", "0.9.1")
+        section = rendered.split("### Removed or changed")[1].split("###")[0]
+        self.assertIn("| enum value `SANDBOX_PHASE_STOPPED` | number 2 is now 7 in `SandboxPhase` |", section)
+        self.assertIn("7 things removed or changed.", rendered)
+
+    def test_a_renumbering_alone_is_not_an_unchanged_api(self):
+        text = protos.OLD.replace("SANDBOX_PHASE_STOPPED = 2;", "SANDBOX_PHASE_STOPPED = 7;")
+        self.assertNotEqual(text, protos.OLD)
+        made = apidiff.diff(surface(protos.OLD), surface(text))
+        self.assertFalse(apidiff.is_empty(made))
+        self.assertIn("nothing added. 1 thing removed or changed.", apidiff.headline(made, "0.9.0", "0.9.1"))
 
     def test_internal_rpcs_are_named_and_not_tabled(self):
         self.assertIn("which the dashboard never calls: `PeerNotify`.", self.text)

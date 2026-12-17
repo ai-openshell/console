@@ -427,20 +427,23 @@ def load(read, root=ROOT):
     """`root` and every file it imports, transitively.
 
     `read(name)` returns a file's text, or None when the tag has no such file.
-    Imports of google/protobuf are well-known types and are not read.
+    Imports of google/protobuf are well-known types and are not read. Any
+    other file that cannot be read is an error: without it the messages and
+    fields it declares would be missing, and a comparison would report them
+    as removed, or not report them as new.
     """
-    files, queue = {}, [root]
+    files, queue = {}, [(root, None)]
     while queue:
-        name = queue.pop(0)
+        name, importer = queue.pop(0)
         if name in files or name.startswith("google/"):
             continue
         text = read(name)
         if text is None:
-            if name == root:
+            if importer is None:
                 raise ProtoError("%s: not found" % name)
-            continue
+            raise ProtoError("%s: imports %s, which was not found" % (importer, name))
         files[name] = parse(text, name)
-        queue.extend(files[name]["imports"])
+        queue.extend((imported, name) for imported in files[name]["imports"])
     return files
 
 

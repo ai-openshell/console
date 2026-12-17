@@ -55,7 +55,9 @@ summary, and check A's issue.
   tags. The RPCs that take a user's bearer (upstream writes who may call each
   one in its `authorization` option: `bearer`, `dual` and `unauthenticated`
   are kept; `sandbox`, `peer` and `operator` are listed apart), and every
-  message and enum one of them sends or returns. Added, removed and changed.
+  message and enum one of them sends or returns. Added, removed and changed:
+  a field or an enum value that keeps its name and gets another number is a
+  change, the kind nothing errors on.
 - **Whether the dashboard has it.** Each new RPC and request field is looked
   up, including every field of a new request message (those have a table of
   their own, since no older message held them), in the coverage ledger, `api-coverage.json`, which says of every RPC and
@@ -63,9 +65,11 @@ summary, and check A's issue.
   ([docs/api-coverage.md](../../../docs/api-coverage.md) is made from it).
   What the ledger does not list is searched for in `frontend/src` and
   `backend/pkg`. A name that occurs is a hint; only the ledger says covered.
-- **It decides nothing.** A tag whose protos cannot be fetched, or a proto
-  the parser does not know, does not stop a bump or check A. The report then
-  says the comparison is missing, why, and the command that makes it by hand.
+- **It decides nothing.** A tag whose protos cannot be fetched, a proto the
+  parser does not know, or an import that is not in the tag does not stop a
+  bump or check A. The report then says the comparison is missing, why, and
+  the command that makes it by hand. No comparison is made from part of the
+  protos: with a file missing, what it declares would read as removed.
 - **The pull request's tables are cut** at 40 rows each, because GitHub
   refuses a description over 65,536 characters. The run summary has every row.
 

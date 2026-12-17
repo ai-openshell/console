@@ -104,6 +104,7 @@ def diff(old, new):
         "enums_added": [],
         "enum_values_added": [],
         "enum_values_removed": [],
+        "enum_values_changed": [],
         "internal_added": sorted(set(new["internal"]) - set(old["internal"]) - set(old["rpcs"])),
         "internal_removed": sorted(set(old["internal"]) - set(new["internal"]) - set(new["rpcs"])),
     }
@@ -236,6 +237,20 @@ def diff(old, new):
             )
         for value in sorted(set(before) - set(after)):
             out["enum_values_removed"].append({"enum": name, "value": value})
+        # A value that keeps its name and changes its number is a different
+        # value on the wire: a client built on the old number sends, and
+        # reads, another one, and nothing errors.
+        for value in sorted(set(before) & set(after), key=lambda v: after[v]["number"]):
+            if before[value]["number"] != after[value]["number"]:
+                out["enum_values_changed"].append(
+                    {
+                        "enum": name,
+                        "value": value,
+                        "was": before[value]["number"],
+                        "now": after[value]["number"],
+                        "used_in": sorted(uses.get(name, [])),
+                    }
+                )
     return out
 
 
@@ -409,6 +424,7 @@ def headline(changes, old_version, new_version):
             parts.append("%d %s" % (number, one if number == 1 else many))
     breaking = len(changes["rpcs_removed"]) + len(changes["fields_removed"]) + len(changes["enum_values_removed"])
     breaking += len(changes["rpcs_changed"]) + len(changes["fields_changed"]) + len(changes["messages_removed"])
+    breaking += len(changes.get("enum_values_changed", []))
     text = "OpenShell %s → %s: %s." % (old_version, new_version, ", ".join(parts) or "nothing added")
     if breaking:
         text += " %d thing%s removed or changed." % (breaking, "" if breaking == 1 else "s")
@@ -524,6 +540,13 @@ def render(changes, old_version, new_version, limit=0, heading="##"):
         rows.append(["field `%s`" % _short(item["field"]), "; ".join(item["changes"])])
     for item in changes["enum_values_removed"]:
         rows.append(["enum value `%s`" % item["value"], "removed from `%s`" % _short(item["enum"])])
+    for item in changes.get("enum_values_changed", []):
+        rows.append(
+            [
+                "enum value `%s`" % item["value"],
+                "number %d is now %d in `%s`" % (item["was"], item["now"], _short(item["enum"])),
+            ]
+        )
     if rows:
         lines += [
             "%s Removed or changed" % sub,

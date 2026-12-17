@@ -94,6 +94,13 @@ class Load(unittest.TestCase):
         with self.assertRaises(protoapi.ProtoError):
             protoapi.load({}.get)
 
+    def test_an_import_that_cannot_be_read_is_an_error_that_names_both_files(self):
+        files = protos.files(protos.OLD)
+        del files["datamodel.proto"]
+        with self.assertRaises(protoapi.ProtoError) as caught:
+            protoapi.load(files.get)
+        self.assertEqual(str(caught.exception), "openshell.proto: imports datamodel.proto, which was not found")
+
 
 class Surface(unittest.TestCase):
     def setUp(self):
