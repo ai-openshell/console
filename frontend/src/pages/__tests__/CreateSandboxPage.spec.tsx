@@ -691,6 +691,55 @@ describe('CreateSandboxPage approval mode and the create itself', () => {
     });
   });
 
+  describe.each(['image', 'template'] as const)('%s create failure', (from) => {
+    const startCreate = async () => {
+      let rejectCreate: (reason: Error) => void = () => undefined;
+      const createRequest =
+        from === 'image' ? mockCreate : mockCreateFromTemplate;
+      createRequest.mockImplementation(
+        () =>
+          new Promise<Answer>((_resolve, reject) => {
+            rejectCreate = reject;
+          }),
+      );
+      const view = renderPage();
+      if (from === 'template') startFrom('gpu-notebook');
+      reviewAndCreate();
+      await waitFor(() => expect(createRequest).toHaveBeenCalledTimes(1));
+      return { ...view, rejectCreate };
+    };
+
+    it('reports the gateway error after the wizard unmounts', async () => {
+      const { unmount, rejectCreate } = await startCreate();
+      unmount();
+      await act(async () => rejectCreate(new Error('gateway rejected policy')));
+
+      await waitFor(() =>
+        expect(mockAddAlert).toHaveBeenCalledWith(
+          "Couldn't create the sandbox: gateway rejected policy",
+          'danger',
+        ),
+      );
+      expect(mockAddAlert).toHaveBeenCalledTimes(1);
+      expect(mockAddSuccess).not.toHaveBeenCalled();
+      expect(mockPut).not.toHaveBeenCalled();
+      expect(onCreated).not.toHaveBeenCalled();
+    });
+
+    it('shows only the inline error while the wizard stays open', async () => {
+      const { rejectCreate } = await startCreate();
+      await act(async () => rejectCreate(new Error('gateway rejected policy')));
+
+      expect(
+        await screen.findByTestId('create-sandbox-error'),
+      ).toHaveTextContent('gateway rejected policy');
+      expect(mockAddAlert).not.toHaveBeenCalled();
+      expect(mockAddSuccess).not.toHaveBeenCalled();
+      expect(mockPut).not.toHaveBeenCalled();
+      expect(onCreated).not.toHaveBeenCalled();
+    });
+  });
+
   it('cannot be left while the create is in flight', async () => {
     mockCreate.mockImplementation(inFlight);
     renderPage();
