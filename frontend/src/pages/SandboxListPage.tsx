@@ -49,7 +49,6 @@ import { useAlerts } from '../app/AlertContext';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import CursorPagination from '../components/CursorPagination';
 import CursorPageTransition from '../components/CursorPageTransition';
-import CreateSandboxModal from '../components/CreateSandboxModal';
 import RefreshErrorAlert, {
   isRefreshError,
 } from '../components/RefreshErrorAlert';
@@ -135,7 +134,9 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   const [typeInput, setTypeInput] = useState('');
   const [typeLabel, setTypeLabel] = useState('');
   const [filterError, setFilterError] = useState('');
-  const [isCreateOpen, setCreateOpen] = useState(false);
+  // Creating a sandbox is a page of its own: its wizard opens dialogs of
+  // its own, and shows the policy file beside the form.
+  const openCreate = () => navigate(`/workspaces/${workspace}/create-sandbox`);
   const [nameFilter, setNameFilter] = useState('');
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const { t: tCommon } = useI18n('common');
@@ -286,15 +287,12 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   const emptyState = (
     <EmptyState variant="lg" titleText="No sandboxes" icon={CubesIcon}>
       <EmptyStateBody>
-        Sandboxes are secure execution environments for agents and tools. Create
-        one to get started.
+        A sandbox is an isolated environment for an agent or a tool: it reaches
+        only what you allow.
       </EmptyStateBody>
       <EmptyStateFooter>
         <EmptyStateActions>
-          <Button
-            onClick={() => setCreateOpen(true)}
-            data-testid="create-sandbox-empty"
-          >
+          <Button onClick={openCreate} data-testid="create-sandbox-empty">
             Create sandbox
           </Button>
         </EmptyStateActions>
@@ -402,10 +400,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           )}
           {createActionPosition === 'start' && (
             <ToolbarItem>
-              <Button
-                onClick={() => setCreateOpen(true)}
-                data-testid="create-sandbox"
-              >
+              <Button onClick={openCreate} data-testid="create-sandbox">
                 Create sandbox
               </Button>
             </ToolbarItem>
@@ -444,10 +439,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           )}
           {createActionPosition === 'end' && (
             <ToolbarItem>
-              <Button
-                onClick={() => setCreateOpen(true)}
-                data-testid="create-sandbox"
-              >
+              <Button onClick={openCreate} data-testid="create-sandbox">
                 Create sandbox
               </Button>
             </ToolbarItem>
@@ -463,7 +455,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
           isInline
           title={
             page > 1
-              ? 'Could not load this page'
+              ? "Couldn't load this page"
               : "Couldn't apply the label selector"
           }
           data-testid="sandbox-label-selector-error"
@@ -652,7 +644,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                 ? (name) => viewSandbox(name, 'proposals')
                 : undefined
             }
-            onCreateClick={() => setCreateOpen(true)}
+            onCreateClick={openCreate}
           />
         </CursorPageTransition>
       )}
@@ -680,11 +672,6 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
         />
       )}
       {isEmpty ? emptyState : list}
-      <CreateSandboxModal
-        workspace={workspace}
-        isOpen={isCreateOpen}
-        onClose={() => setCreateOpen(false)}
-      />
       <ConfirmDeleteModal
         title={
           deleteTargets && deleteTargets.length > 1

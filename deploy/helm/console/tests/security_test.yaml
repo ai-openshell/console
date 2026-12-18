@@ -294,3 +294,42 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: podLabels cannot override app.kubernetes.io/name or app.kubernetes.io/instance
+  - it: tells the dashboard no default sandbox image unless one is set
+    template: templates/deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: DEFAULT_SANDBOX_IMAGE
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: DEFAULT_SANDBOX_IMAGE_DESCRIPTION
+  - it: passes the default sandbox image and what it holds to the dashboard
+    template: templates/deployment.yaml
+    set:
+      dashboard.defaultSandboxImage.image: registry.example.com/sandboxes/base:1.2
+      dashboard.defaultSandboxImage.description: Ubuntu with git and Python
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DEFAULT_SANDBOX_IMAGE
+            value: registry.example.com/sandboxes/base:1.2
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DEFAULT_SANDBOX_IMAGE_DESCRIPTION
+            value: Ubuntu with git and Python
+  - it: drops a description that has no image to describe
+    template: templates/deployment.yaml
+    set:
+      dashboard.defaultSandboxImage.description: Ubuntu with git and Python
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: DEFAULT_SANDBOX_IMAGE_DESCRIPTION

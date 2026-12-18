@@ -18,7 +18,7 @@ make gateway    # the OpenShell release this branch pins, in Docker
 make dev        # the UI on http://localhost:3000 and the BFF on port 8080
 ```
 
-Open `http://localhost:3000` and choose **Continue as developer**. Sign-in is off: you are `dev-user`, a platform admin, and the BFF forwards no token. The UI reloads on a change; restart `make dev` after a Go change.
+Open `http://localhost:3000` and choose **Continue as developer**. Sign-in is off: you are `dev-user`, a platform admin, and the BFF forwards no token. The UI reloads on a change; restart `make dev` after a Go change. `make dev` also tells the BFF the default image of the local gateway (`DEFAULT_SANDBOX_IMAGE`), which Create sandbox shows; with a gateway of your own (`OPENSHELL_GATEWAY_URL`) it tells it nothing, and you set the variable yourself.
 
 With sign-in, in place of the last two:
 

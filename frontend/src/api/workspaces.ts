@@ -13,7 +13,6 @@ import type { ListPage, PageRequest } from './pagination';
 import type {
   AddMemberRequest,
   CreateWorkspaceRequest,
-  ServiceEndpoint,
   Workspace,
   WorkspaceMember,
 } from '../types';
@@ -73,15 +72,6 @@ export const removeMember = (
     `/api/v1/workspaces/${encodeURIComponent(workspace)}/members/${encodeURIComponent(subject)}`,
   );
 
-// Every service endpoint exposed by the sandboxes of one workspace: what
-// `openshell service list` prints when no sandbox is named.
-export const listWorkspaceServices = (
-  workspace: string,
-): Promise<ServiceEndpoint[]> =>
-  get<ServiceEndpoint[]>(
-    `/api/v1/workspaces/${encodeURIComponent(workspace)}/services`,
-  );
-
 // While a new selector is being fetched the rows of the last one stay on
 // screen, so the filter box the user is typing in is not replaced by a
 // spinner.
@@ -101,24 +91,6 @@ export const useWorkspaces = (
     placeholderData: keepPreviousData,
     refetchInterval: options.refetchInterval ?? RESOURCE_POLL_MS,
     enabled: options.enabled ?? true,
-  });
-
-type UseWorkspaceServicesOptions = {
-  // False where the services feature is switched off, so nothing is fetched.
-  enabled?: boolean;
-};
-
-// Polled at the pace of the other lists somebody has to change: an endpoint
-// appears when someone exposes it on a sandbox, which is done on another page.
-export const useWorkspaceServices = (
-  workspace: string,
-  options: UseWorkspaceServicesOptions = {},
-) =>
-  useQuery({
-    queryKey: workspaceKeys.services(workspace),
-    queryFn: () => listWorkspaceServices(workspace),
-    enabled: options.enabled ?? true,
-    refetchInterval: RESOURCE_POLL_MS,
   });
 
 export const useWorkspace = (name: string) =>

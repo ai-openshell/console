@@ -38,6 +38,12 @@ const days = (n: number) => n * 24 * 60 * 60_000;
 export const authConfig: AuthConfig = {
   authDisabled: true,
   adminRole: 'admin',
+  // As an operator would state it (DEFAULT_SANDBOX_IMAGE): Create sandbox
+  // then names the default image and says what is in it.
+  defaultSandboxImage: {
+    image: 'registry.example.com/sandboxes/base:1.4',
+    description: 'Ubuntu 24.04 with git, Python and Node.js. No agent CLIs.',
+  },
   features: {
     terminal: true,
     fileTransfer: true,

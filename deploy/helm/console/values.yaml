@@ -29,6 +29,11 @@ dashboard:
   port: 8080
   # -- Browser-facing sign-out URL; rd returns to oauth2-proxy sign-in after clearing the session.
   logoutURL: /oauth2/sign_out?rd=/oauth2/sign_in
+  defaultSandboxImage:
+    # -- Image the Create sandbox form offers as the default and sends as the sandbox's image. Empty leaves the choice to the gateway, whose own default no API names, so the form cannot show it. Set it to the gateway's `default_image` to show people what a sandbox starts from.
+    image: ""
+    # -- One line about what that image holds, shown beside it. Ignored without an image.
+    description: ""
 
 authProxy:
   image:
