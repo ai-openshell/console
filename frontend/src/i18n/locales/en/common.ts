@@ -25,12 +25,7 @@ export default {
     actions: 'Header actions',
     themeToLight: 'Switch to light theme',
     themeToDark: 'Switch to dark theme',
-    help: 'Help',
     about: 'About',
-    // What the badge beside it is the value of — same form as gatewayHealth.label.
-    roleLabel: 'Role:',
-    roleAdmin: 'Platform admin',
-    roleUser: 'Standard user',
     userFallback: 'User',
     copySubject: 'Copy my subject ID',
     identity: 'My identity',
@@ -46,8 +41,7 @@ export default {
     none: 'None',
     close: 'Close',
   },
-  // The About dialog, from the masthead's help menu, and the masthead logo's
-  // alt text.
+  // The About dialog, from the user menu, and the masthead logo's alt text.
   about: {
     productName: 'OpenShell Dashboard',
     trademark: 'Apache-2.0 license.',
@@ -70,16 +64,17 @@ export default {
       body: "This dashboard is built for OpenShell gateway {{line}}.x. This gateway reports {{version}}. Pages might fail to load or show errors that don't explain the cause. Use a gateway {{line}}.x release, or a dashboard release built for gateway {{version}}.",
     },
   },
-  // What the gateway's own health check says, shown in the masthead.
+  // What the gateway's own health check says, raised above every page when
+  // the gateway is not well. Nothing is said while it is.
   gatewayHealth: {
-    // What the label beside it is the value of. The states are in sentence
-    // case: the region they sit in is announced on every change, and some
-    // screen readers spell out text in capitals letter by letter.
-    label: 'Gateway status:',
-    healthy: 'Healthy',
-    notHealthy: 'Not healthy',
-    unreachable: 'Unreachable',
-    unknown: 'Unknown',
+    unreachable: {
+      title: "Can't reach the OpenShell gateway",
+      body: "The dashboard can't reach the gateway, so pages can't load or change anything until it's back.",
+    },
+    notHealthy: {
+      title: "The OpenShell gateway isn't healthy",
+      body: "The gateway's health check reports a problem. Pages and actions might fail until it recovers.",
+    },
   },
   logs: {
     autoRefresh: 'Auto-refresh',

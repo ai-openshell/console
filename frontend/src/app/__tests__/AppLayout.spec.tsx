@@ -135,62 +135,47 @@ const page = (
   </div>
 );
 
-describe('AppLayout role badge', () => {
+// The masthead holds only what is used from every page: the navigation
+// toggle, the logo, the theme and the user menu. The role is under My
+// identity and the gateway's health is raised above the page when it is not
+// well; neither is repeated in the masthead.
+describe('AppLayout masthead', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     refuseGatewayInfo();
     mockVerdict('0.1.2', { status: 'supported', ...line });
-    mockUser();
   });
 
-  it('shows Standard user when roles include a non-admin role', () => {
+  it.each([
+    ['a standard user', ['user']],
+    ['a platform admin', ['admin']],
+  ])('shows %s only the theme and the user menu', (_name, roles) => {
+    mockUser({ roles });
+    renderShell('/workspaces', page);
+    const masthead = within(screen.getByRole('banner'));
+
+    expect(masthead.getByTestId('theme-toggle')).toBeInTheDocument();
+    expect(masthead.getByTestId('current-user')).toBeInTheDocument();
+    expect(masthead.queryByText(/Role:/)).not.toBeInTheDocument();
+    expect(masthead.queryByText('Platform admin')).not.toBeInTheDocument();
+    expect(masthead.queryByText('Standard user')).not.toBeInTheDocument();
+    expect(masthead.queryByText(/Gateway status/)).not.toBeInTheDocument();
+    expect(
+      masthead.queryByRole('button', { name: 'Help' }),
+    ).not.toBeInTheDocument();
+    // Toggle, theme and user menu: nothing else is a button.
+    expect(masthead.getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('leads home from the logo', () => {
     mockUser({ roles: ['user'] });
     renderShell('/workspaces', page);
 
-    expect(screen.getByTestId('role-badge-region')).toHaveTextContent(
-      /Role:\s*Standard user/,
-    );
-    expect(screen.getByTestId('role-badge')).toHaveTextContent('Standard user');
-  });
-
-  it('shows Platform admin when roles include the admin role', () => {
-    mockUser({ roles: ['admin'] });
-    renderShell('/workspaces', page);
-
-    expect(screen.getByTestId('role-badge-region')).toHaveTextContent(
-      /Role:\s*Platform admin/,
-    );
-    expect(screen.getByTestId('role-badge')).toHaveTextContent(
-      'Platform admin',
-    );
-  });
-
-  it('hides the badge when roles are empty', () => {
-    mockUser({ roles: [] });
-    renderShell('/workspaces', page);
-
-    expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();
-  });
-
-  it('hides the badge when roles are only IdP defaults', () => {
-    mockUser({ roles: ['offline_access', 'default-roles-openshell'] });
-    renderShell('/workspaces', page);
-
-    expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();
-  });
-
-  it('hides the badge when roles are null', () => {
-    mockUser({ roles: null });
-    renderShell('/workspaces', page);
-
-    expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();
-  });
-
-  it('hides the badge while the role is loading', () => {
-    mockUser({ roles: ['user'], isLoading: true });
-    renderShell('/workspaces', page);
-
-    expect(screen.queryByTestId('role-badge')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', {
+        name: 'OpenShell Dashboard',
+      }),
+    ).toHaveAttribute('href', '/');
   });
 });
 
@@ -281,14 +266,17 @@ describe('AppLayout gateway compatibility notice', () => {
     expect(
       screen.queryByTestId('gateway-compatibility-alert'),
     ).not.toBeInTheDocument();
-    // Only the empty live region is ahead of the routed page: no section, no
-    // padding, nothing to read.
+    // Only the empty live regions, this one and the gateway health's, are
+    // ahead of the routed page: no section, no padding, nothing to read.
     const main = screen.getByRole('main');
     const region = screen.getByTestId('gateway-compatibility-region');
+    const health = screen.getByTestId('gateway-health-region');
     expect(region).toBeEmptyDOMElement();
+    expect(health).toBeEmptyDOMElement();
     expect(main.querySelector('.pf-v6-c-page__main-section')).toBeNull();
     expect(main.firstElementChild).toBe(region);
-    expect(region.nextElementSibling).toBe(screen.getByTestId('routed-page'));
+    expect(region.nextElementSibling).toBe(health);
+    expect(health.nextElementSibling).toBe(screen.getByTestId('routed-page'));
   });
 
   it('does not put a heading above the page h1 for the notice', () => {
@@ -373,7 +361,7 @@ describe('AppLayout About dialog', () => {
     // The menu positions itself a tick after it opens and again after it
     // closes; act() waits for both, so neither lands outside the test.
     await act(async () => {
-      fireEvent.click(screen.getByTestId('help-menu'));
+      fireEvent.click(screen.getByTestId('current-user'));
     });
     await act(async () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'About' }));
