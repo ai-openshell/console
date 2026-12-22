@@ -31,6 +31,7 @@ Open `http://localhost:4180`, not the port 3000 the dev server prints. The comma
 - **Stop.** Ctrl-C, then `make dev-down`. `make dev-reset` also deletes the gateway's data; run it before you delete the checkout.
 - **Logs.** `make dev-logs` follows the gateway and Keycloak.
 - **Docker.** The gateway runs on the daemon `docker` talks to (`docker context ls`). Tested on colima on macOS only; there, keep the checkout under your home directory.
+- **The Docker driver.** From OpenShell 0.1.13 the gateway image ships no compute driver, so `make gateway` and `make compat` build the pinned image with the 0.1.12 image's Docker driver added ([Compatibility](compatibility.md#how-it-is-tested)).
 - **No gateway at all.** `make dev-mock` serves the UI from fixtures, with no BFF or gateway running; `make dev-mock-empty` is a gateway nobody has used yet. See [The mock API](mock-api.md).
 - **A gateway of your own.** For `make dev`, skip `make gateway` and export its address and certificates first ([Connecting to a gateway outside the chart](configuration.md#connecting-to-a-gateway-outside-the-chart)).
 

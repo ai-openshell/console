@@ -7,7 +7,16 @@
 # (Docker-outside-of-Docker) through the mounted Docker socket.
 services:
   gateway:
-    image: ${OPENSHELL_GATEWAY_IMAGE:-quay.io/ai-openshell/gateway:latest}
+    # The gateway image, with the Docker driver beside it: from 0.1.13 the
+    # image ships none (gateway-docker-driver.Dockerfile). Built on every
+    # `up`, which takes a second once the two images are pulled.
+    build:
+      context: .
+      dockerfile: gateway-docker-driver.Dockerfile
+      args:
+        GATEWAY_IMAGE: ${OPENSHELL_GATEWAY_IMAGE:-quay.io/ai-openshell/gateway:latest}
+    image: openshell-compat-gateway:local
+    pull_policy: build
     command: []
     user: "0"
     ports:
@@ -36,6 +45,11 @@ services:
       OPENSHELL_DB_URL: "sqlite:/var/lib/openshell/gateway.db?mode=rwc"
       XDG_DATA_HOME: /var/lib/openshell
       HOME: /var/lib/openshell
+      # The gateway makes the socket of the driver it launches under its state
+      # directory, $HOME/.local/state by default. Keep it in the container: a
+      # bind mount of a macOS directory (make compat, through colima) refuses
+      # to chmod a socket, and the gateway then stops.
+      XDG_STATE_HOME: /tmp/openshell-state
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8081/healthz"]
       interval: 5s

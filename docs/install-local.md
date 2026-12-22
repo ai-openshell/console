@@ -4,7 +4,7 @@ This guide runs the dashboard on your own workstation, next to the OpenShell gat
 
 ## Before you start
 
-- **OpenShell on this machine, `0.1` release line.** Install it as [OpenShell's installation page](https://github.com/NVIDIA/OpenShell/blob/main/docs/about/installation.mdx) describes. The installer starts a local gateway and registers it with the CLI as `openshell`. `openshell status` has to show it connected.
+- **OpenShell on this machine, `0.1` release line.** Install it as [OpenShell's installation page](https://github.com/NVIDIA/OpenShell/blob/main/docs/about/installation.mdx) describes. The installer starts a local gateway and registers it with the CLI as `openshell`. `openshell status` has to show it connected. OpenShell 0.1.13 publishes no Docker, Podman or VM compute driver, and its gateway does not start one it cannot find, so for a gateway on this machine use 0.1.12 until upstream ships the drivers again ([ai-openshell/openshell#6705](https://github.com/ai-openshell/openshell/issues/6705)).
 - **Where the gateway listens.** Homebrew on macOS runs it at `https://localhost:17670`; the Debian and RPM packages on Linux at `https://127.0.0.1:17670`. Its certificate is valid for `localhost`, `127.0.0.1` and `::1` only, so the dashboard has to reach it over this machine's loopback.
 - **The CLI's certificates.** The CLI keeps them in `~/.config/openshell/gateways/openshell/mtls/`: `ca.crt`, `tls.crt` and `tls.key`. The dashboard uses the same three files.
 - **A dashboard release of the same line as the gateway**: a dashboard `0.1.N` for a gateway `0.1.x` ([Compatibility](../README.md#compatibility), [releases](https://github.com/ai-openshell/console/releases)). `openshell status` prints the gateway's version.

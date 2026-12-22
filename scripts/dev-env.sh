@@ -185,10 +185,18 @@ mount_hint() {
 # prepare writes what the gateway reads: its config, rendered from the template
 # the compat stack uses, and the keys it signs sandbox tokens with.
 prepare() {
-  local schema template supervisor sandbox
+  local schema template supervisor sandbox runtime
   schema="$(pinned config_schema)"
   supervisor="$(pinned supervisor_image)"
   sandbox="$(pinned sandbox_image)"
+  # The release's sandbox runtime image, which its own Docker driver would
+  # pick: the supervisor's repository with `sandbox` in place of `supervisor`,
+  # at the same tag (deploy/ci/gateway.e2e.v2.toml.tmpl says why it is named).
+  runtime="${supervisor%%@*}"
+  case "$runtime" in
+    */supervisor:*) runtime="${runtime%/supervisor:*}/sandbox:${runtime##*/supervisor:}" ;;
+    *) die "cannot tell the sandbox runtime image from the pinned supervisor image $supervisor" ;;
+  esac
   template="$ROOT/deploy/ci/gateway.e2e.${schema}.toml.tmpl"
   [ -f "$template" ] || die "no gateway config template for schema $schema ($template)"
 
@@ -196,6 +204,7 @@ prepare() {
   # The template's placeholders, and one line more: the label of this stack's
   # sandboxes (SANDBOX_LABEL above), as the first key of the Docker driver's table.
   sed -e "s|\${OPENSHELL_SUPERVISOR_IMAGE}|${supervisor}|g" \
+    -e "s|\${OPENSHELL_SANDBOX_RUNTIME_IMAGE}|${runtime}|g" \
     -e "s|\${COMPAT_SANDBOX_IMAGE}|${sandbox}|g" \
     -e "s|\${OPENSHELL_GRPC_ENDPOINT}|${CALLBACK}|g" \
     "$template" |
@@ -256,8 +265,9 @@ summary() {
     return
   fi
   [ "$mode" = plain ] || service=gateway-sign-in
-  # The release of the gateway that runs, which is the pinned one after `up`.
-  image="$(docker inspect --format '{{.Config.Image}}' "$(compose ps -q "$service")")"
+  # The release of the gateway that runs, which is the pinned one after `up`:
+  # the image it was built from (deploy/ci/gateway-docker-driver.Dockerfile).
+  image="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.base.name"}}' "$(compose ps -q "$service")")"
   release="${image#*/gateway:}"
   release="${release%%@*}"
   say "OpenShell gateway ${release} at 127.0.0.1:${GATEWAY_PORT} (plain HTTP, where make dev looks for it); Compose project ${PROJECT}"

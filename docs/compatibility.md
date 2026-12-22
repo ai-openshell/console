@@ -44,3 +44,5 @@ A branch is built on one OpenShell release, named in [`deploy/ci/gateway-pins.js
 | BFF and UI | both are built from one commit into one image |
 
 Only the pinned release is run. For the rest of the line, the claim rests on OpenShell not breaking an interface it marks Stable within a minor release line (ADR 0005, decisions 6 and 10).
+
+The gateway runs sandboxes with its Docker compute driver, a separate program it starts. From OpenShell 0.1.13 the gateway image carries no compute driver and no release publishes one ([ai-openshell/openshell#6705](https://github.com/ai-openshell/openshell/issues/6705)). Until one does, the compat stack and `make gateway` build the pinned gateway image with the 0.1.12 image's Docker driver beside it ([`deploy/ci/gateway-docker-driver.Dockerfile`](../deploy/ci/gateway-docker-driver.Dockerfile)), the stopgap upstream suggests. The gateway, the supervisor and the sandbox runtime stay those of the pinned release, and a gateway image with a driver of its own keeps using it.

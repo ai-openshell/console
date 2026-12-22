@@ -56,6 +56,21 @@ else
 fi
 export OPENSHELL_GATEWAY_IMAGE="${OPENSHELL_GATEWAY_IMAGE:-${default_gateway:-quay.io/ai-openshell/gateway:latest}}"
 export OPENSHELL_SUPERVISOR_IMAGE="${OPENSHELL_SUPERVISOR_IMAGE:-${default_supervisor:-quay.io/ai-openshell/supervisor:latest}}"
+# The sandbox runtime image of the gateway's release, which its own Docker
+# driver defaults to: the supervisor's repository with `sandbox` in place of
+# `supervisor`, at the same tag. Named in the config because the driver may be
+# another release's (gateway-docker-driver.Dockerfile).
+sandbox_runtime_image() {
+  local ref="${OPENSHELL_SUPERVISOR_IMAGE%%@*}"
+  case "$ref" in
+    */supervisor:*) echo "${ref%/supervisor:*}/sandbox:${ref##*/supervisor:}" ;;
+    *)
+      echo "e2e-stack: cannot tell the sandbox runtime image from '${OPENSHELL_SUPERVISOR_IMAGE}'; set OPENSHELL_SANDBOX_RUNTIME_IMAGE" >&2
+      exit 1
+      ;;
+  esac
+}
+OPENSHELL_SANDBOX_RUNTIME_IMAGE="${OPENSHELL_SANDBOX_RUNTIME_IMAGE:-$(sandbox_runtime_image)}"
 # The workload image is pinned by digest in gateway-pins.json. Fall back to the
 # moving tag only when the pins cannot be read.
 COMPAT_SANDBOX_IMAGE="${COMPAT_SANDBOX_IMAGE:-$(pinned sandbox_image)}"
@@ -140,9 +155,10 @@ render_config() {
   fi
   echo "e2e-stack: config schema=${schema} ($tmpl)"
   echo "e2e-stack: supervisor callback=${OPENSHELL_GRPC_ENDPOINT}"
-  # envsubst would be another dependency; substitute the three placeholders the
+  # envsubst would be another dependency; substitute the placeholders the
   # templates use and nothing else, so the rest of the TOML is not touched.
   sed -e "s|\${OPENSHELL_SUPERVISOR_IMAGE}|${OPENSHELL_SUPERVISOR_IMAGE}|g" \
+      -e "s|\${OPENSHELL_SANDBOX_RUNTIME_IMAGE}|${OPENSHELL_SANDBOX_RUNTIME_IMAGE}|g" \
       -e "s|\${COMPAT_SANDBOX_IMAGE}|${COMPAT_SANDBOX_IMAGE}|g" \
       -e "s|\${OPENSHELL_GRPC_ENDPOINT}|${OPENSHELL_GRPC_ENDPOINT}|g" \
       "$tmpl" > .rendered/gateway.toml
@@ -167,6 +183,7 @@ ensure_jwt_keys() {
 up() {
   echo "e2e-stack: gateway=${OPENSHELL_GATEWAY_IMAGE}"
   echo "e2e-stack: supervisor=${OPENSHELL_SUPERVISOR_IMAGE}"
+  echo "e2e-stack: sandbox runtime=${OPENSHELL_SANDBOX_RUNTIME_IMAGE}"
   echo "e2e-stack: sandbox=${COMPAT_SANDBOX_IMAGE}"
 
   as_root mkdir -p "$STATE_DIR"
