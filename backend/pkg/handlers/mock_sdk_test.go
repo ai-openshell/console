@@ -34,8 +34,9 @@ func (m *mockSDK) Health() openshell.HealthInterface      { return &m.health }
 func (m *mockSDK) SandboxSuspendResume() openshell.SandboxSuspendResumeInterface {
 	return &m.sandboxes
 }
-func (m *mockSDK) SSH() openshell.SSHInterface { panic("not implemented") }
-func (m *mockSDK) TCP() openshell.TCPInterface { panic("not implemented") }
+func (m *mockSDK) Secrets() openshell.SecretInterface { panic("not implemented") }
+func (m *mockSDK) SSH() openshell.SSHInterface        { panic("not implemented") }
+func (m *mockSDK) TCP() openshell.TCPInterface        { panic("not implemented") }
 func (m *mockSDK) SandboxLogsWatch() openshell.SandboxLogsWatchInterface {
 	panic("not implemented")
 }
@@ -384,6 +385,10 @@ func (m *mockSDKRefresh) Rotate(ctx context.Context, workspace, provider, creden
 		return m.rotateFn(ctx, workspace, provider, credentialKey)
 	}
 	return &openshell.RefreshStatus{CredentialKey: credentialKey}, nil
+}
+
+func (m *mockSDKRefresh) InlineSecrets(context.Context, string, string, string) (*openshell.RefreshStatus, error) {
+	panic("not implemented")
 }
 
 func (m *mockSDKRefresh) Delete(ctx context.Context, workspace, provider, credentialKey string, _ ...openshell.DeleteOptions) (*openshell.DeletionResult, error) {
