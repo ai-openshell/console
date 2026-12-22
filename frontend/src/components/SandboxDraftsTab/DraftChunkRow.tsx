@@ -9,6 +9,7 @@ import {
   DescriptionListDescription,
   DescriptionListGroup,
   DescriptionListTerm,
+  ExpandableSection,
   Flex,
   FlexItem,
   Label,
@@ -23,9 +24,29 @@ import { ExpandableRowContent, Tbody, Td, Tr } from '@patternfly/react-table';
 
 import { useI18n } from '../../i18n';
 import { formatTimestamp } from '../../utils/formatters';
+import {
+  isSimpleRule,
+  proposalChanges,
+  proposalHeadline,
+  proposalScope,
+} from './proposalWords';
 import { approvalAnnotation, chunkStatusColor, chunkStatusIcon } from './utils';
 import type { useDraftActions } from './useDraftActions';
-import type { PolicyChunk } from '../../types';
+import type { PolicyChunk, PolicyUpdateResult } from '../../types';
+
+// The number of columns the proposals table has, the expand toggle and the
+// actions included.
+export const draftColumns = (isWorkspaceAdmin: boolean): number =>
+  isWorkspaceAdmin ? 5 : 4;
+
+// "curl → pypi.org:443", what a proposal allows, for the note that follows
+// an approval.
+export const allowedWhat = (chunk: PolicyChunk): string => {
+  const words = proposalHeadline(chunk);
+  return words.program && words.target
+    ? `${words.program} → ${words.target}`
+    : chunk.ruleName || chunk.id;
+};
 
 type DraftChunkRowProps = {
   chunk: PolicyChunk;
@@ -36,7 +57,12 @@ type DraftChunkRowProps = {
   // refuses the decisions that would change the sandbox's own policy.
   isGlobalPolicy?: boolean;
   onToggle: () => void;
+  // Opens the rule as JSON.
   onEdit: (chunk: PolicyChunk) => void;
+  // Opens the rule in the host form of the create-sandbox wizard.
+  onChange: (chunk: PolicyChunk) => void;
+  // The gateway took the approval and wrote this revision of the policy.
+  onAllowed: (chunk: PolicyChunk, result: PolicyUpdateResult) => void;
   actions: ReturnType<typeof useDraftActions>;
   rejecting: string | null;
   rejectReason: string;
@@ -52,6 +78,8 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
   isGlobalPolicy = false,
   onToggle,
   onEdit,
+  onChange,
+  onAllowed,
   actions,
   rejecting,
   rejectReason,
@@ -72,6 +100,21 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
     chunk.status === 'pending' ||
     (chunk.status === 'approved' && !isGlobalPolicy);
 
+  const headline = proposalHeadline(chunk);
+  const scope = proposalScope(chunk);
+  const changes = proposalChanges(chunk);
+  const [isJsonOpen, setJsonOpen] = React.useState(false);
+  const isAllowing =
+    approve.isPending && approve.variables?.chunkId === chunk.id;
+  const headlineKey =
+    chunk.status === 'approved'
+      ? 'drafts.headline.allowed'
+      : chunk.status === 'rejected'
+        ? 'drafts.headline.rejected'
+        : headline.wasBlocked
+          ? 'drafts.headline.blocked'
+          : 'drafts.headline.asks';
+
   const startRejecting = () => {
     onSetRejecting(chunk.id);
     if (!isOpen) onToggle();
@@ -87,10 +130,33 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
             onToggle,
           }}
         />
-        <Td dataLabel="Rule">
+        <Td dataLabel={t('drafts.columns.proposal')}>
           <Stack>
-            <StackItem>
-              {chunk.ruleName || chunk.id}
+            <StackItem data-testid={`chunk-headline-${chunk.id}`}>
+              {/* "curl was blocked from pypi.org:443": who asked for what,
+                  which is how the person whose agent stopped thinks of it.
+                  The rule's own name is in the details. */}
+              {headline.target ? (
+                <strong>
+                  {t(headlineKey, {
+                    program:
+                      headline.program ?? t('drafts.headline.anyProgram'),
+                    target: headline.target,
+                  })}
+                  {headline.moreTargets > 0 &&
+                    t('drafts.headline.more', { count: headline.moreTargets })}
+                </strong>
+              ) : (
+                chunk.ruleName || chunk.id
+              )}
+              {headline.wasBlocked && chunk.status === 'pending' && (
+                <span
+                  className="pf-v6-u-ml-sm pf-v6-u-font-size-sm pf-v6-u-text-color-subtle pf-v6-u-text-nowrap"
+                  data-testid={`chunk-hits-${chunk.id}`}
+                >
+                  · {t('drafts.headline.times', { count: chunk.hitCount })}
+                </span>
+              )}
               {/* The one label that stays in the table: it marks the chunks
                   the gateway skips on an approve-all, so it has to be
                   readable without opening the row. */}
@@ -100,14 +166,24 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
                 </Label>
               )}
             </StackItem>
-            {chunk.rationale && (
-              <StackItem>
-                <Content component="small">{chunk.rationale}</Content>
+            {/* What allowing admits, said before it is allowed: a proposal
+                is scoped to the binary that was denied, so another binary
+                asking for the same host is denied again. */}
+            {scope && chunk.status === 'pending' && (
+              <StackItem data-testid={`chunk-scope-${chunk.id}`}>
+                <Content component="small">
+                  {scope.programs.length > 0
+                    ? t('drafts.scope.allows', {
+                        programs: scope.programs.join(', '),
+                        where: scope.where,
+                      })
+                    : t('drafts.scope.noPrograms')}
+                </Content>
               </StackItem>
             )}
           </Stack>
         </Td>
-        <Td dataLabel="Status">
+        <Td dataLabel={t('drafts.columns.status')}>
           {chunk.status === 'rejected' && chunk.rejectionReason ? (
             <Popover
               headerContent="Rejection reason"
@@ -137,43 +213,54 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
             </Label>
           )}
         </Td>
-        <Td dataLabel="Confidence">{chunk.confidence.toFixed(2)}</Td>
-        <Td dataLabel="Denied">
-          {chunk.hitCount} {chunk.hitCount === 1 ? 'time' : 'times'}
-        </Td>
-        <Td dataLabel="Proposed">
-          <Timestamp date={new Date(chunk.createdAtMs)} />
+        <Td dataLabel={t('drafts.columns.lastSeen')}>
+          <Timestamp date={new Date(chunk.lastSeenMs || chunk.createdAtMs)} />
         </Td>
         {isWorkspaceAdmin && (
           <Td isActionCell>
             <Flex flexWrap={{ default: 'nowrap' }} gap={{ default: 'gapSm' }}>
               {canApprove && (
                 <FlexItem>
+                  {/* With the review token the chunk was read with, which
+                      pins the approval to the candidate shown here. */}
                   <Button
-                    variant="secondary"
+                    variant={
+                      chunk.status === 'pending' ? 'primary' : 'secondary'
+                    }
                     size="sm"
                     onClick={() =>
-                      approve.mutate({
-                        chunkId: chunk.id,
-                        reviewToken: chunk.reviewToken,
-                      })
+                      approve.mutate(
+                        {
+                          chunkId: chunk.id,
+                          reviewToken: chunk.reviewToken,
+                        },
+                        { onSuccess: (result) => onAllowed(chunk, result) },
+                      )
                     }
                     isDisabled={approve.isPending}
+                    isLoading={isAllowing}
                     data-testid={`approve-chunk-${chunk.id}`}
                   >
-                    Approve
+                    {t('drafts.actions.allow')}
                   </Button>
                 </FlexItem>
               )}
               {chunk.status === 'pending' && (
                 <FlexItem>
+                  {/* The wizard's host form when it can carry the rule whole;
+                      the rule as JSON when it says more than the form has
+                      fields for. */}
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => onEdit(chunk)}
-                    data-testid={`edit-chunk-${chunk.id}`}
+                    onClick={() =>
+                      isSimpleRule(chunk.proposedRule)
+                        ? onChange(chunk)
+                        : onEdit(chunk)
+                    }
+                    data-testid={`change-chunk-${chunk.id}`}
                   >
-                    Edit
+                    {t('drafts.actions.change')}
                   </Button>
                 </FlexItem>
               )}
@@ -209,7 +296,7 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
         )}
       </Tr>
       <Tr isExpanded={isOpen}>
-        <Td dataLabel="Details" colSpan={isWorkspaceAdmin ? 7 : 6}>
+        <Td dataLabel="Details" colSpan={draftColumns(isWorkspaceAdmin)}>
           <ExpandableRowContent>
             <Stack hasGutter>
               {isWorkspaceAdmin && canReject && rejecting === chunk.id && (
@@ -278,12 +365,64 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
                   </Alert>
                 </StackItem>
               )}
+              {changes.length > 0 && (
+                <StackItem data-testid={`chunk-changes-${chunk.id}`}>
+                  <Content component="h6">
+                    {chunk.status === 'approved'
+                      ? t('drafts.changes.titleApproved')
+                      : t('drafts.changes.title')}
+                  </Content>
+                  {changes.map((change) => (
+                    <Content
+                      component="p"
+                      key={`${change.kind}-${change.name}`}
+                    >
+                      <strong>{t(`drafts.changes.${change.kind}`)}</strong>{' '}
+                      {change.endpoints.join('; ') || change.name}
+                      <br />
+                      <Content component="small">
+                        {change.programs.length > 0
+                          ? t('drafts.changes.from', {
+                              programs: change.programs.join(', '),
+                            })
+                          : t('drafts.changes.fromNone')}
+                      </Content>
+                    </Content>
+                  ))}
+                </StackItem>
+              )}
               <StackItem>
                 <DescriptionList
                   isCompact
                   isHorizontal
                   data-testid={`chunk-details-${chunk.id}`}
                 >
+                  <DescriptionListGroup>
+                    <DescriptionListTerm>
+                      {t('drafts.details.rule')}
+                    </DescriptionListTerm>
+                    <DescriptionListDescription className="pf-v6-u-font-family-monospace">
+                      {chunk.ruleName || '-'}
+                    </DescriptionListDescription>
+                  </DescriptionListGroup>
+                  {chunk.rationale && (
+                    <DescriptionListGroup>
+                      <DescriptionListTerm>
+                        {t('drafts.details.why')}
+                      </DescriptionListTerm>
+                      <DescriptionListDescription>
+                        {chunk.rationale}
+                      </DescriptionListDescription>
+                    </DescriptionListGroup>
+                  )}
+                  <DescriptionListGroup>
+                    <DescriptionListTerm>
+                      {t('drafts.details.confidence')}
+                    </DescriptionListTerm>
+                    <DescriptionListDescription>
+                      {chunk.confidence.toFixed(2)}
+                    </DescriptionListDescription>
+                  </DescriptionListGroup>
                   {/* What the row used to carry beside the rule name, less
                       the security flag, which stays in the table. */}
                   {(annotation || chunk.stage) && (
@@ -421,11 +560,31 @@ const DraftChunkRow: React.FC<DraftChunkRowProps> = ({
               </StackItem>
               {chunk.proposedRule && (
                 <StackItem>
-                  <CodeBlock>
-                    <CodeBlockCode>
-                      {JSON.stringify(chunk.proposedRule, null, 2)}
-                    </CodeBlockCode>
-                  </CodeBlock>
+                  <ExpandableSection
+                    toggleText={t('drafts.actions.ruleJson')}
+                    isExpanded={isJsonOpen}
+                    onToggle={(_event, open) => setJsonOpen(open)}
+                    data-testid={`chunk-json-${chunk.id}`}
+                  >
+                    <CodeBlock
+                      actions={
+                        isWorkspaceAdmin && chunk.status === 'pending' ? (
+                          <Button
+                            variant="link"
+                            isInline
+                            onClick={() => onEdit(chunk)}
+                            data-testid={`edit-chunk-${chunk.id}`}
+                          >
+                            {t('drafts.actions.editJson')}
+                          </Button>
+                        ) : undefined
+                      }
+                    >
+                      <CodeBlockCode>
+                        {JSON.stringify(chunk.proposedRule, null, 2)}
+                      </CodeBlockCode>
+                    </CodeBlock>
+                  </ExpandableSection>
                 </StackItem>
               )}
             </Stack>

@@ -6,7 +6,12 @@ import {
   pendingApprovals,
   validationIssueSummary,
 } from '../utils';
-import type { DraftPolicy, EffectivePolicy, PolicyChunk } from '../../../types';
+import type {
+  DraftPolicy,
+  EffectivePolicy,
+  PolicyChunk,
+  SandboxPolicyView,
+} from '../../../types';
 
 const mockApproveAll = jest.fn();
 const mockApprove = jest.fn();
@@ -19,6 +24,8 @@ let mockEditError: Error | null = null;
 let mockEffective: Partial<EffectivePolicy> | undefined;
 // Whether a rejection is on its way.
 let mockRejectPending = false;
+// The sandbox's policy revisions, which say whether an approval has loaded.
+let mockSandboxPolicy: Partial<SandboxPolicyView> | undefined;
 
 const mutation = (mutate: jest.Mock, error: Error | null = null) => ({
   mutate,
@@ -31,6 +38,8 @@ const mutation = (mutate: jest.Mock, error: Error | null = null) => ({
 jest.mock('../../../api/policy', () => ({
   useDraftPolicy: jest.fn(),
   useEffectiveSandboxPolicy: jest.fn(() => ({ data: mockEffective })),
+  useSandboxPolicy: jest.fn(() => ({ data: mockSandboxPolicy })),
+  POLICY_PENDING_WATCH_MS: 60_000,
   useDraftHistory: jest.fn(() => ({ data: [], isLoading: false })),
   useApproveDraftChunk: jest.fn(() => mutation(mockApprove)),
   useRejectDraftChunk: jest.fn(() => ({
@@ -199,6 +208,7 @@ describe('SandboxDraftsTab', () => {
     mockEditError = null;
     mockEffective = { policySource: 'SANDBOX' };
     mockRejectPending = false;
+    mockSandboxPolicy = undefined;
   });
 
   // The gateway skips a chunk approved without the review token it carries,
@@ -235,14 +245,17 @@ describe('SandboxDraftsTab', () => {
     });
   });
 
-  // PatternFly has no success button. Approve is a plain secondary button,
-  // not one recoloured through PatternFly's private custom properties.
-  it('draws the approvals as plain secondary buttons', () => {
+  // PatternFly has no success button. Allow is the primary action of a row,
+  // not a button recoloured through PatternFly's private custom properties.
+  it('makes Allow the primary decision on a pending proposal, and keeps approve-all secondary', () => {
     renderTab();
+    expect(screen.getByTestId('approve-chunk-c1')).toHaveClass('pf-m-primary');
+    expect(screen.getByTestId('approve-chunk-c1')).toHaveTextContent('Allow');
+    expect(screen.getByTestId('approve-all-chunks')).toHaveClass(
+      'pf-m-secondary',
+    );
     for (const id of ['approve-all-chunks', 'approve-chunk-c1']) {
-      const button = screen.getByTestId(id);
-      expect(button).toHaveClass('pf-m-secondary');
-      expect(button).not.toHaveAttribute('style');
+      expect(screen.getByTestId(id)).not.toHaveAttribute('style');
     }
   });
 
@@ -382,7 +395,7 @@ describe('SandboxDraftsTab', () => {
     renderTab();
     // Pending: approve, edit, reject.
     expect(screen.getByTestId('approve-chunk-c1')).toBeInTheDocument();
-    expect(screen.getByTestId('edit-chunk-c1')).toBeInTheDocument();
+    expect(screen.getByTestId('change-chunk-c1')).toBeInTheDocument();
     expect(screen.getByTestId('reject-chunk-c1')).toBeInTheDocument();
     // Approved: undo, or reject with a reason.
     expect(screen.getByTestId('undo-chunk-c3')).toBeInTheDocument();
@@ -415,7 +428,7 @@ describe('SandboxDraftsTab', () => {
   // the request exactly as it was read.
   it('edits a proposed rule without losing the fields that were not changed', () => {
     renderTab();
-    fireEvent.click(screen.getByTestId('edit-chunk-c1'));
+    fireEvent.click(screen.getByTestId('change-chunk-c1'));
     const editor = screen.getByTestId('edit-chunk-json') as HTMLTextAreaElement;
     expect(JSON.parse(editor.value)).toEqual(richRule);
 
@@ -438,7 +451,7 @@ describe('SandboxDraftsTab', () => {
       'proposedRule does not match NetworkPolicyRule schema: unknown field "hosts"',
     );
     renderTab();
-    fireEvent.click(screen.getByTestId('edit-chunk-c1'));
+    fireEvent.click(screen.getByTestId('change-chunk-c1'));
     expect(screen.getByTestId('edit-chunk-error')).toHaveTextContent(
       'unknown field "hosts"',
     );
@@ -510,7 +523,7 @@ describe('SandboxDraftsTab', () => {
     it('still offers what the gateway takes: rejecting, editing and clearing what is pending', () => {
       renderTab();
       expect(screen.getByTestId('reject-chunk-c1')).toBeInTheDocument();
-      expect(screen.getByTestId('edit-chunk-c1')).toBeInTheDocument();
+      expect(screen.getByTestId('change-chunk-c1')).toBeInTheDocument();
       expect(screen.getByTestId('clear-all-chunks')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('reject-chunk-c1'));
@@ -571,7 +584,7 @@ describe('SandboxDraftsTab', () => {
     it('keeps the rule being edited as it was typed', () => {
       answerWith({ isError: false });
       const view = render(page());
-      fireEvent.click(screen.getByTestId('edit-chunk-c1'));
+      fireEvent.click(screen.getByTestId('change-chunk-c1'));
       const editor = () =>
         screen.getByTestId('edit-chunk-json') as HTMLTextAreaElement;
       fireEvent.change(editor(), {
@@ -617,5 +630,129 @@ describe('SandboxDraftsTab', () => {
         screen.queryByTestId('drafts-refresh-error'),
       ).not.toBeInTheDocument();
     });
+  });
+});
+
+// A proposal said as what happened, and the two decisions on it: Allow, and
+// Change in the host form the create-sandbox wizard uses.
+describe('SandboxDraftsTab, a proposal to act on', () => {
+  const pypiRule = {
+    name: 'allow_pypi_org_443',
+    endpoints: [{ host: 'pypi.org', port: 443, ports: [443] }],
+    binaries: [{ path: '/usr/bin/curl' }],
+  };
+  const pypiInbox: DraftPolicy = {
+    draftVersion: 3,
+    chunks: [
+      chunk({
+        id: 'p1',
+        reviewToken: 'tok-p1',
+        ruleName: 'allow_pypi_org_443',
+        binary: '/usr/bin/curl',
+        hitCount: 4,
+        proposedRule: pypiRule,
+      }),
+    ],
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockIsAdmin = true;
+    mockEditError = null;
+    mockEffective = { policySource: 'SANDBOX' };
+    mockRejectPending = false;
+    mockSandboxPolicy = undefined;
+    mockApprove.mockImplementation((_args, options) =>
+      options?.onSuccess?.({ version: 5 }),
+    );
+  });
+
+  it('says what was blocked, from where, and how often', () => {
+    renderTab(pypiInbox);
+    expect(screen.getByTestId('chunk-headline-p1')).toHaveTextContent(
+      'curl was blocked from pypi.org:443· 4 times',
+    );
+    expect(screen.getByTestId('chunk-scope-p1')).toHaveTextContent(
+      'Allows /usr/bin/curl to reach pypi.org:443',
+    );
+  });
+
+  it('allows with the review token, then waits for the sandbox to load the revision', () => {
+    const { rerender } = renderTab(pypiInbox);
+    fireEvent.click(screen.getByTestId('approve-chunk-p1'));
+    expect(mockApprove.mock.calls[0][0]).toEqual({
+      chunkId: 'p1',
+      reviewToken: 'tok-p1',
+    });
+    expect(screen.getByTestId('allow-tracker-pending')).toHaveTextContent(
+      'Allowing curl → pypi.org:443',
+    );
+    expect(screen.getByTestId('allow-tracker-pending')).toHaveTextContent(
+      'revision 5',
+    );
+
+    mockSandboxPolicy = {
+      activeVersion: 5,
+      revisions: [{ version: 5, status: 'LOADED', createdAtMs: 1 }],
+    };
+    rerender(<SandboxDraftsTab workspace="team-a" sandboxName="sb1" />);
+    expect(screen.getByTestId('allow-tracker-loaded')).toHaveTextContent(
+      'Run the command again now',
+    );
+  });
+
+  it('says so when the sandbox cannot load the revision', () => {
+    mockSandboxPolicy = {
+      activeVersion: 4,
+      revisions: [
+        {
+          version: 5,
+          status: 'FAILED',
+          loadError: 'invalid host',
+          createdAtMs: 1,
+        },
+      ],
+    };
+    renderTab(pypiInbox);
+    fireEvent.click(screen.getByTestId('approve-chunk-p1'));
+    expect(screen.getByTestId('allow-tracker-failed')).toHaveTextContent(
+      'invalid host It is still enforcing revision 4',
+    );
+  });
+
+  it('changes a proposal in the host form, keeping what the form does not show', () => {
+    renderTab(pypiInbox);
+    fireEvent.click(screen.getByTestId('change-chunk-p1'));
+    expect(screen.getByTestId('change-chunk-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('add-host-host')).toHaveValue('pypi.org');
+
+    fireEvent.change(screen.getByTestId('add-host-host'), {
+      target: { value: 'files.pythonhosted.org' },
+    });
+    fireEvent.click(screen.getByTestId('add-host-submit'));
+
+    expect(mockEdit).toHaveBeenCalledTimes(1);
+    const sent = mockEdit.mock.calls[0][0];
+    expect(sent.chunkId).toBe('p1');
+    expect(sent.proposedRule).toMatchObject({
+      name: 'allow_pypi_org_443',
+      binaries: [{ path: '/usr/bin/curl' }],
+      endpoints: [{ host: 'files.pythonhosted.org', port: 443, ports: [443] }],
+    });
+  });
+
+  it('opens a rule the host form cannot carry whole as JSON', () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId('change-chunk-c1'));
+    expect(screen.getByTestId('edit-chunk-modal')).toBeInTheDocument();
+    expect(screen.queryByTestId('change-chunk-modal')).not.toBeInTheDocument();
+  });
+
+  it('tells a reader who can decide', () => {
+    mockIsAdmin = false;
+    renderTab(pypiInbox);
+    expect(screen.getByTestId('drafts-ask-admin')).toHaveTextContent(
+      'workspace admin of team-a',
+    );
   });
 });

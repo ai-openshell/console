@@ -507,6 +507,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
                 <Th>Providers</Th>
                 <Th>Labels</Th>
                 <Th>Created</Th>
+                <Th screenReaderText={tSandboxes('list.open')} />
                 <Th screenReaderText="Actions" />
               </Tr>
             </Thead>
@@ -600,7 +601,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
               ))}
               {rows.length === 0 && !loadFailed && (
                 <Tr>
-                  <Td colSpan={8}>
+                  <Td colSpan={9}>
                     {nameFilter
                       ? 'No sandboxes match on this page.'
                       : 'No sandboxes match this filter.'}

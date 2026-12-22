@@ -100,7 +100,11 @@ describe('SandboxTableRow', () => {
       expect(
         screen.queryByTestId('sandbox-created-agent-1'),
       ).not.toBeInTheDocument();
-      expect(screen.getByRole('row')).toHaveTextContent(/-$/);
+      expect(
+        screen
+          .getAllByRole('cell')
+          .find((cell) => cell.getAttribute('data-label') === 'Created'),
+      ).toHaveTextContent(/^-$/);
     });
   });
 
@@ -359,5 +363,40 @@ describe('SandboxTableRow', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: title }));
       expect(handler).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+// Terminal and Logs are what most visits to a sandbox are for, so each is
+// one click from its row, not two through the menu.
+describe('SandboxTableRow shortcuts', () => {
+  it('opens the terminal and the logs from the row', () => {
+    const onOpenTerminal = jest.fn();
+    const onViewLogs = jest.fn();
+    renderRow(makeSandbox(), { onOpenTerminal, onViewLogs });
+
+    fireEvent.click(screen.getByTestId('sandbox-terminal-agent-1'));
+    expect(onOpenTerminal).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('sandbox-logs-agent-1'));
+    expect(onViewLogs).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole('button', { name: 'Open a terminal in agent-1' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no terminal when there is none to open, and the logs still', () => {
+    renderRow(makeSandbox({ phase: 'STOPPED' }));
+    expect(
+      screen.queryByTestId('sandbox-terminal-agent-1'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('sandbox-logs-agent-1')).toBeInTheDocument();
+  });
+
+  it('opens the pending proposals from the row', () => {
+    const onReviewDrafts = jest.fn();
+    renderRow(makeSandbox(), { draftSummary: summary(), onReviewDrafts });
+    fireEvent.click(
+      within(screen.getByTestId('sandbox-pending-agent-1')).getByRole('button'),
+    );
+    expect(onReviewDrafts).toHaveBeenCalledTimes(1);
   });
 });

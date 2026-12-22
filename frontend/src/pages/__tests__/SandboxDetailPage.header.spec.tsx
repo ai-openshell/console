@@ -59,6 +59,7 @@ jest.mock('../../api/sandboxes', () => ({
 jest.mock('../../api/policy', () => ({
   useDraftPolicy: jest.fn(() => ({ data: undefined })),
   useSandboxPolicy: jest.fn(() => ({ data: undefined })),
+  useEffectiveSandboxPolicy: jest.fn(() => ({ data: undefined })),
 }));
 
 jest.mock('../../api/providers', () => ({
