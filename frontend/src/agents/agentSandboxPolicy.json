@@ -2,8 +2,17 @@
   "version": 1,
   "filesystem": {
     "includeWorkdir": true,
-    "readOnly": ["/usr", "/lib", "/proc", "/app", "/etc"],
-    "readWrite": ["/sandbox", "/tmp"]
+    "readOnly": [
+      "/bin",
+      "/usr",
+      "/lib",
+      "/proc",
+      "/dev/urandom",
+      "/app",
+      "/etc",
+      "/var/log"
+    ],
+    "readWrite": ["/sandbox", "/tmp", "/dev/null"]
   },
   "landlock": { "compatibility": "best_effort" },
   "process": { "runAsUser": "sandbox", "runAsGroup": "sandbox" },
