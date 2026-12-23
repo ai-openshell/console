@@ -19,10 +19,10 @@ type mockSDK struct {
 	workspaces mockSDKWorkspaces
 	policy     mockSDKPolicy
 	config     mockSDKConfig
-	services   mockSDKServices
 	health     mockSDKHealth
 	exec       mockSDKExec
 	files      mockSDKFiles
+	services   mockSDKServices
 }
 
 func (m *mockSDK) Sandboxes() openshell.SandboxInterface  { return &m.sandboxes }
@@ -670,9 +670,12 @@ type mockSDKServices struct {
 	getFn    func(ctx context.Context, workspace, sandboxName, serviceName string) (*openshell.ServiceEndpoint, error)
 	listFn   func(ctx context.Context, workspace, sandboxName string, opts ...openshell.ListOptions) ([]*openshell.ServiceEndpoint, error)
 	deleteFn func(ctx context.Context, workspace, sandboxName, serviceName string) error
+	// exposeOpts holds the options of the last Expose call.
+	exposeOpts []openshell.ExposeServiceOptions
 }
 
-func (m *mockSDKServices) Expose(ctx context.Context, workspace, sandboxName, serviceName string, targetPort uint32, domain bool, _ ...openshell.ExposeServiceOptions) (*openshell.ServiceEndpoint, error) {
+func (m *mockSDKServices) Expose(ctx context.Context, workspace, sandboxName, serviceName string, targetPort uint32, domain bool, opts ...openshell.ExposeServiceOptions) (*openshell.ServiceEndpoint, error) {
+	m.exposeOpts = opts
 	if m.exposeFn != nil {
 		return m.exposeFn(ctx, workspace, sandboxName, serviceName, targetPort, domain)
 	}

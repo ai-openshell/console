@@ -256,7 +256,7 @@ func TestCreateSandboxForwardsOptions(t *testing.T) {
 		"tty": true,
 		"runtimeClassName": "kata",
 		"driverConfig": {"kubernetes": {"pod": {"node_selector": {"pool": "gpu"}}}},
-		"serviceExposures": [{"targetPort": 8080}, {"service": "web", "targetPort": 3000}]
+		"serviceExposures": [{"targetPort": 8080}, {"service": "web", "targetPort": 3000, "authorizationMode": "BEARER_PASSTHROUGH"}, {"service": "ui", "targetPort": 3001, "authorizationMode": "STRIP"}]
 	}`
 	w, spec, opts := postSandbox(t, body, nil)
 	if w.Code != http.StatusCreated {
@@ -291,8 +291,13 @@ func TestCreateSandboxForwardsOptions(t *testing.T) {
 	if want := map[string]string{"owner": "ml-team"}; !reflect.DeepEqual(sent.annotations, want) {
 		t.Errorf("annotations = %v, want %v", sent.annotations, want)
 	}
-	if want := []openshell.ServiceExposure{{TargetPort: 8080}, {Service: "web", TargetPort: 3000}}; !reflect.DeepEqual(sent.serviceExposures, want) {
-		t.Errorf("service exposures = %+v, want %+v", sent.serviceExposures, want)
+	wantExposures := []openshell.ServiceExposure{
+		{TargetPort: 8080},
+		{Service: "web", TargetPort: 3000, AuthorizationMode: openshell.ServiceAuthorizationModeBearerPassthrough},
+		{Service: "ui", TargetPort: 3001, AuthorizationMode: openshell.ServiceAuthorizationModeStrip},
+	}
+	if !reflect.DeepEqual(sent.serviceExposures, wantExposures) {
+		t.Errorf("service exposures = %+v, want %+v", sent.serviceExposures, wantExposures)
 	}
 }
 
@@ -395,6 +400,7 @@ func TestCreateSandboxRefusesOptions(t *testing.T) {
 		{name: "service port missing", body: prefix + `"serviceExposures":[{"service":"web"}]}`, wantCode: "invalid_port"},
 		{name: "service port above 65535", body: prefix + `"serviceExposures":[{"targetPort":8080},{"targetPort":65536}]}`, wantCode: "invalid_port"},
 		{name: "service port negative", body: prefix + `"serviceExposures":[{"targetPort":-1}]}`, wantCode: "invalid_body"},
+		{name: "service authorization mode that is not a mode", body: prefix + `"serviceExposures":[{"targetPort":8080,"authorizationMode":"passthrough"}]}`, wantCode: "invalid_authorization_mode"},
 		{name: "driver config that is not an object", body: prefix + `"driverConfig":["kubernetes"]}`, wantCode: "invalid_body"},
 		{name: "command that is not a list", body: prefix + `"command":"sleep infinity"}`, wantCode: "invalid_body"},
 		{name: "a field the BFF does not know", body: prefix + `"forward":"8080"}`, wantCode: "invalid_body"},

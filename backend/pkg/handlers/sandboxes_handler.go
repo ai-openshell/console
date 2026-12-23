@@ -96,7 +96,8 @@ const maxServicePort = 65535
 
 // validServiceExposures refuses a service to expose at create whose port is
 // not a port, the one check `openshell sandbox create --expose` makes before
-// it calls the gateway, and reports whether there was none. Everything else
+// it calls the gateway, or whose authorization mode is not a mode, which the
+// SDK cannot carry, and reports whether there was none. Everything else
 // about an exposure (its name, a name used twice, how many there are) is the
 // gateway's to judge, and its answer is passed on.
 func validServiceExposures(w http.ResponseWriter, exposures []models.ServiceExposure) bool {
@@ -104,6 +105,12 @@ func validServiceExposures(w http.ResponseWriter, exposures []models.ServiceExpo
 		if exposure.TargetPort == 0 || exposure.TargetPort > maxServicePort {
 			apiutils.WriteError(w, http.StatusBadRequest, apiutils.InvalidPort,
 				fmt.Sprintf("serviceExposures[%d].targetPort must be in 1..=%d", i, maxServicePort))
+			return false
+		}
+		if _, ok := models.ParseServiceAuthorizationMode(exposure.AuthorizationMode); !ok {
+			apiutils.WriteError(w, http.StatusBadRequest, apiutils.InvalidAuthMode,
+				fmt.Sprintf("serviceExposures[%d].authorizationMode must be %s or %s", i,
+					models.ServiceAuthorizationStrip, models.ServiceAuthorizationBearerPassthrough))
 			return false
 		}
 	}
