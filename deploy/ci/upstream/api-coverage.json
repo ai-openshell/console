@@ -18,7 +18,7 @@
   "  python3 deploy/ci/upstream/follow.py api-coverage --upstream     # is anything of the pinned release unclassified?",
   "The Follow upstream workflow reads it to say, of each thing a new release adds, whether the dashboard has it."
  ],
- "release": "0.1.12",
+ "release": "0.1.13",
  "groups": [
   {
    "id": "workspaces",
@@ -339,10 +339,10 @@
   },
   "OpenShell.CreateSandbox": {
    "bff": "POST /api/v1/workspaces/{workspace}/sandboxes; POST /api/v1/workspaces/{workspace}/sandboxes/from-template",
-   "note": "Two forms: Create sandbox (inline workload) and Create sandbox from a template row (TemplatesTab.tsx:310).",
+   "note": "Create sandbox is a step-by-step form that starts from an image or a workspace template; a template row also has its own form (TemplatesTab.tsx:310).",
    "sdk": "Sandboxes().Create; Client.CreateSandboxFromTemplate when a workload template is named",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:78"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:415"
   },
   "OpenShell.CreateSandboxTemplate": {
    "bff": "POST /api/v1/workspaces/{workspace}/templates",
@@ -405,7 +405,7 @@
    "note": "",
    "sdk": "Services().Delete",
    "ui": "action",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:182"
+   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:135"
   },
   "OpenShell.DeleteWorkspace": {
    "bff": "DELETE /api/v1/workspaces/{workspace}",
@@ -447,7 +447,7 @@
    "note": "Create-or-update on the gateway: exposing an existing name again rewrites it, authorization mode included.",
    "sdk": "Services().Expose",
    "ui": "form",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:83"
+   "where": "frontend/src/components/sandbox/ExposeServiceModal.tsx:60"
   },
   "OpenShell.ForwardTcp": {
    "bff": "none",
@@ -566,7 +566,7 @@
    "note": "",
    "sdk": "Workspaces().Get",
    "ui": "read-only",
-   "where": "frontend/src/pages/WorkspaceDetailPage.tsx:67"
+   "where": "frontend/src/pages/WorkspaceDetailPage.tsx:77"
   },
   "OpenShell.Health": {
    "bff": "GET /api/v1/gateway/compatibility; GET /api/v1/readyz (public probe)",
@@ -629,14 +629,14 @@
    "note": "",
    "sdk": "Sandboxes().List (paged) / ListAll",
    "ui": "action",
-   "where": "frontend/src/pages/SandboxListPage.tsx:168"
+   "where": "frontend/src/pages/SandboxListPage.tsx:176"
   },
   "OpenShell.ListServices": {
    "bff": "GET /api/v1/workspaces/{workspace}/sandboxes/{name}/services, GET /api/v1/workspaces/{workspace}/services, GET /api/v1/services (all workspaces)",
    "note": "",
    "sdk": "Services().ListAll",
    "ui": "action",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:59"
+   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:37"
   },
   "OpenShell.ListWorkspaceMembers": {
    "bff": "GET /api/v1/workspaces/{workspace}/members",
@@ -745,8 +745,8 @@
   },
   "SandboxUpdates.UpdateSandbox": {
    "bff": "none",
-   "note": "Separate gRPC service (pb.NewSandboxUpdatesClient) with no SDK wrapper; nothing in the dashboard changes a sandbox's image, command, environment, labels or annotations after create.",
-   "sdk": "generated client only",
+   "note": "A separate gRPC service, in the SDK since 0.1.13. No route: nothing in the dashboard changes a sandbox's image, command, environment, labels or annotations after create (issue #180).",
+   "sdk": "SandboxUpdates().UpdateSandbox",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
@@ -766,43 +766,43 @@
   },
   "OpenShell.CreateSecret": {
    "bff": "none",
-   "note": "No SDK method in 0.1.12, no route, no UI; issue #143 (open, no PR) proposes the workspace secrets page.",
-   "sdk": "generated client only",
+   "note": "In the SDK since 0.1.13; no route, no UI. Issue #143 proposes the workspace secrets page.",
+   "sdk": "Secrets().Create",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "OpenShell.DeleteSecret": {
    "bff": "none",
    "note": "",
-   "sdk": "generated client only",
+   "sdk": "Secrets().Delete",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "OpenShell.GetSecret": {
    "bff": "none",
    "note": "Never returns the value.",
-   "sdk": "generated client only",
+   "sdk": "Secrets().Get",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "OpenShell.InlineProviderRefreshSecrets": {
    "bff": "none",
    "note": "Copies the workspace secrets one credential's refresh refers to into the provider's own material and drops the references. Nothing to do in the dashboard until it can set material_secrets.",
-   "sdk": "generated client only",
+   "sdk": "Refresh().InlineSecrets",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "OpenShell.ListSecrets": {
    "bff": "none",
    "note": "",
-   "sdk": "generated client only",
+   "sdk": "Secrets().List, ListAll",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "OpenShell.UpdateSecret": {
    "bff": "none",
    "note": "Replaces the value or the description; the allowed token endpoints change only through SetSecretRefreshUse, which is for mTLS operators.",
-   "sdk": "generated client only",
+   "sdk": "Secrets().Update",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   }
@@ -957,17 +957,17 @@
   },
   "openshell.sandbox.v1.FilesystemPolicy.read_only": {
    "bff": "yes",
-   "note": "Create presets all send the same list; on a live sandbox the gateway accepts additions only.",
+   "note": "A list of paths in Create sandbox; on a live sandbox the gateway accepts additions only, and the dashboard offers none.",
    "sdk": "yes",
-   "ui": "document",
-   "where": "frontend/src/utils/policyFile.ts:1115"
+   "ui": "form",
+   "where": "frontend/src/components/policy/SandboxPolicyFields.tsx:363"
   },
   "openshell.sandbox.v1.FilesystemPolicy.read_write": {
    "bff": "yes",
-   "note": "Create presets all send the same list; on a live sandbox the gateway accepts additions only.",
+   "note": "A list of paths in Create sandbox; on a live sandbox the gateway accepts additions only, and the dashboard offers none.",
    "sdk": "yes",
-   "ui": "document",
-   "where": "frontend/src/utils/policyFile.ts:1116"
+   "ui": "form",
+   "where": "frontend/src/components/policy/SandboxPolicyFields.tsx:350"
   },
   "openshell.sandbox.v1.GetSandboxConfigRequest.name": {
    "bff": "yes",
@@ -1256,6 +1256,20 @@
    "ui": "form",
    "where": "frontend/src/components/PolicyRuleEditor/AddEndpointModal.tsx:205"
   },
+  "openshell.sandbox.v1.NetworkEndpoint.forward_request_id": {
+   "bff": "yes",
+   "note": "Sends the inspected request's OpenShell receipt to the upstream. JSON document only: a YAML policy file refuses the key as unknown, and a policy that has it cannot be shown as YAML.",
+   "sdk": "yes",
+   "ui": "document",
+   "where": "frontend/src/utils/policyFile.ts:1951"
+  },
+  "openshell.sandbox.v1.NetworkEndpoint.forward_trace_context": {
+   "bff": "yes",
+   "note": "Sends the supervisor span's W3C trace context to the upstream. JSON document only: a YAML policy file refuses the key as unknown, and a policy that has it cannot be shown as YAML.",
+   "sdk": "yes",
+   "ui": "document",
+   "where": "frontend/src/utils/policyFile.ts:1951"
+  },
   "openshell.sandbox.v1.NetworkEndpoint.graphql_max_body_bytes": {
    "bff": "yes",
    "note": "",
@@ -1461,10 +1475,10 @@
   },
   "openshell.sandbox.v1.SandboxPolicy.filesystem": {
    "bff": "yes",
-   "note": "Read-only card on the Policy tab; set only in the create or global policy document.",
+   "note": "Set in the Files step of Create sandbox, or in a policy document; a read-only card on the Policy tab.",
    "sdk": "yes",
-   "ui": "document",
-   "where": "frontend/src/utils/policyFile.ts:1112"
+   "ui": "form",
+   "where": "frontend/src/components/policy/SandboxPolicyFields.tsx:346"
   },
   "openshell.sandbox.v1.SandboxPolicy.landlock": {
    "bff": "yes",
@@ -1828,7 +1842,7 @@
    "note": "Key/value editor on both create forms.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:368"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:741"
   },
   "openshell.v1.CreateSandboxRequest.await_main_process_attachment": {
    "bff": "no",
@@ -1839,17 +1853,17 @@
   },
   "openshell.v1.CreateSandboxRequest.labels": {
    "bff": "yes",
-   "note": "One text input of comma-separated key=value pairs, on both create forms.",
+   "note": "Key/value editor in Create sandbox; one text input of comma-separated key=value pairs in the form a template row opens.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:258"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:716"
   },
   "openshell.v1.CreateSandboxRequest.name": {
    "bff": "yes",
    "note": "Optional; empty lets the gateway generate one.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:244"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:521"
   },
   "openshell.v1.CreateSandboxRequest.request_id": {
    "bff": "no",
@@ -1870,14 +1884,14 @@
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/hooks/useCreateSandboxForm.ts:163"
+   "where": "frontend/src/hooks/useCreateSandboxForm.ts:278"
   },
   "openshell.v1.CreateSandboxRequest.workload_template": {
    "bff": "yes",
-   "note": "Chosen by the 'Create sandbox' action of a row on the workspace Templates tab; the Create sandbox form itself has no template picker.",
+   "note": "Chosen in Create sandbox's Start from select, or by the 'Create sandbox' action of a row on the workspace Templates tab.",
    "sdk": "yes",
-   "ui": "action",
-   "where": "frontend/src/components/TemplatesTab.tsx:310"
+   "ui": "form",
+   "where": "frontend/src/components/sandbox/StartFromField.tsx:204"
   },
   "openshell.v1.CreateSandboxRequest.workspace_scope": {
    "bff": "yes",
@@ -2101,7 +2115,7 @@
    "note": "The name of the row whose Delete action was chosen; empty for the unnamed endpoint.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:182"
+   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:135"
   },
   "openshell.v1.DeleteServiceRequest.request_id": {
    "bff": "no",
@@ -2115,14 +2129,14 @@
    "note": "From the route.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:182"
+   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:135"
   },
   "openshell.v1.DeleteServiceRequest.workspace_scope": {
    "bff": "yes",
    "note": "From the route.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:182"
+   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:135"
   },
   "openshell.v1.DeleteWorkspaceRequest.allow_missing": {
    "bff": "fixed",
@@ -2360,14 +2374,14 @@
    "note": "The form always sends true; gateway 0.1.9 still stores true whatever is sent (grpc/service.rs).",
    "sdk": "yes",
    "ui": "fixed",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:83"
+   "where": "frontend/src/components/sandbox/ExposeServiceModal.tsx:60"
   },
   "openshell.v1.ExposeServiceRequest.name": {
    "bff": "yes",
    "note": "Optional; empty is the sandbox's unnamed endpoint.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:208"
+   "where": "frontend/src/components/sandbox/ExposeServiceModal.tsx:96"
   },
   "openshell.v1.ExposeServiceRequest.request_id": {
    "bff": "no",
@@ -2381,21 +2395,21 @@
    "note": "From the route.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:83"
+   "where": "frontend/src/components/sandbox/ExposeServiceModal.tsx:60"
   },
   "openshell.v1.ExposeServiceRequest.target_port": {
    "bff": "yes",
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:225"
+   "where": "frontend/src/components/sandbox/ExposeServiceModal.tsx:112"
   },
   "openshell.v1.ExposeServiceRequest.workspace_scope": {
    "bff": "yes",
    "note": "From the route.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:83"
+   "where": "frontend/src/components/sandbox/ExposeServiceModal.tsx:60"
   },
   "openshell.v1.GetDraftHistoryRequest.sandbox": {
    "bff": "yes",
@@ -2640,14 +2654,14 @@
    "note": "From the route's {workspace}.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/pages/WorkspaceDetailPage.tsx:67"
+   "where": "frontend/src/pages/WorkspaceDetailPage.tsx:77"
   },
   "openshell.v1.GpuResourceRequirements.count": {
    "bff": "yes",
    "note": "A count of 1 or more only: gpuCount 0 is not sent (sdk_converters.go:234) and the template form sends gpu only when the count is above 0 (CreateTemplateModal.tsx:118), so a GPU with no count (driver default) cannot be requested.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:286"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:670"
   },
   "openshell.v1.ImportProviderProfilesRequest.profiles": {
    "bff": "yes",
@@ -2871,21 +2885,21 @@
    "note": "Free-text selector plus a second 'type label' input, combined into one selector.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/pages/SandboxListPage.tsx:334"
+   "where": "frontend/src/pages/SandboxListPage.tsx:179"
   },
   "openshell.v1.ListSandboxesRequest.page_size": {
    "bff": "yes",
    "note": "Per-page select of the cursor pagination; the BFF accepts 1 to 100.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/pages/SandboxListPage.tsx:169"
+   "where": "frontend/src/pages/SandboxListPage.tsx:177"
   },
   "openshell.v1.ListSandboxesRequest.page_token": {
    "bff": "yes",
    "note": "",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/pages/SandboxListPage.tsx:170"
+   "where": "frontend/src/pages/SandboxListPage.tsx:178"
   },
   "openshell.v1.ListSandboxesRequest.workspace_scope": {
    "bff": "yes",
@@ -2913,14 +2927,14 @@
    "note": "The sandbox of the route on the Services tab; empty on the workspace and all-workspaces lists.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:59"
+   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:37"
   },
   "openshell.v1.ListServicesRequest.workspace_scope": {
    "bff": "yes",
    "note": "The route's workspace, or all workspaces on GET /api/v1/services.",
    "sdk": "yes",
    "ui": "plumbing",
-   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:59"
+   "where": "frontend/src/components/sandbox/SandboxServicesTab.tsx:37"
   },
   "openshell.v1.ListWorkspaceMembersRequest.page_size": {
    "bff": "fixed",
@@ -2990,7 +3004,7 @@
    "note": "The BFF and SDK carry it but no UI issues it; removing a binary means replacing the policy document.",
    "sdk": "yes",
    "ui": "none",
-   "where": "backend/pkg/models/policyproto.go:596"
+   "where": "backend/pkg/models/policyproto.go:635"
   },
   "openshell.v1.PolicyMergeOperation.remove_endpoint": {
    "bff": "yes",
@@ -3487,14 +3501,14 @@
    "note": "No UI issues removeBinary.",
    "sdk": "yes",
    "ui": "none",
-   "where": "backend/pkg/models/policyproto.go:599"
+   "where": "backend/pkg/models/policyproto.go:638"
   },
   "openshell.v1.RemoveNetworkBinary.rule_name": {
    "bff": "yes",
    "note": "No UI issues removeBinary.",
    "sdk": "yes",
    "ui": "none",
-   "where": "backend/pkg/models/policyproto.go:598"
+   "where": "backend/pkg/models/policyproto.go:637"
   },
   "openshell.v1.RemoveNetworkEndpoint.host": {
    "bff": "yes",
@@ -3557,7 +3571,7 @@
    "note": "Set through the GPU count input of the Create sandbox form; present only when a count is given.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:286"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:670"
   },
   "openshell.v1.ResumeSandboxRequest.name": {
    "bff": "yes",
@@ -3697,21 +3711,21 @@
    "note": "Key/value editor on the Create sandbox form only; the SDK refuses it beside a workload template.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:342"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:597"
   },
   "openshell.v1.SandboxSpec.log_level": {
    "bff": "yes",
    "note": "Select of trace/debug/info/warn/error or gateway default; Create sandbox form only.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:393"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:768"
   },
   "openshell.v1.SandboxSpec.policy": {
    "bff": "yes",
-   "note": "Required by the BFF (sandboxes_handler.go:69): a preset select fills a YAML/JSON editor with file upload, and the result is posted as protojson in `policy` and parsed by ParseSDKPolicy into spec.policy; there is no structured rule editor at create.",
+   "note": "Required by the BFF (sandboxes_handler.go:69). Create sandbox starts from a locked-down policy and edits its endpoints and paths in forms, or the whole policy as a YAML or JSON file beside them; the result is posted as protojson in `policy`.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:145"
+   "where": "frontend/src/components/policy/SandboxPolicyFields.tsx:177"
   },
   "openshell.v1.SandboxSpec.provider_attachment_epoch": {
    "bff": "no",
@@ -3722,17 +3736,17 @@
   },
   "openshell.v1.SandboxSpec.providers": {
    "bff": "yes",
-   "note": "A checkbox per provider of the workspace, on both create forms.",
+   "note": "A select of the workspace's providers in Create sandbox; a checkbox per provider in the form a template row opens.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:212"
+   "where": "frontend/src/components/policy/SandboxPolicyFields.tsx:104"
   },
   "openshell.v1.SandboxSpec.resource_requirements": {
    "bff": "yes",
    "note": "Only gpu.count, through the BFF's gpuCount; Create sandbox form only.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:286"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:670"
   },
   "openshell.v1.SandboxSpec.restart_policy": {
    "bff": "fixed",
@@ -3746,7 +3760,7 @@
    "note": "Built by the BFF from image, runtimeClassName, driverConfig, cpu and memory (sdk_converters.go:210) and always sent, even when all are empty.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:184"
+   "where": "frontend/src/hooks/useCreateSandboxForm.ts:280"
   },
   "openshell.v1.SandboxSpec.tty": {
    "bff": "yes",
@@ -3788,7 +3802,7 @@
    "note": "A JSON object typed into a text area.",
    "sdk": "yes",
    "ui": "document",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:424"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:816"
   },
   "openshell.v1.SandboxTemplate.environment": {
    "bff": "no",
@@ -3802,7 +3816,7 @@
    "note": "A bare name is rewritten to the community registry reference before it is sent (useCreateSandboxForm.ts:14).",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:184"
+   "where": "frontend/src/components/sandbox/StartFromField.tsx:157"
   },
   "openshell.v1.SandboxTemplate.labels": {
    "bff": "no",
@@ -3816,14 +3830,14 @@
    "note": "Only limits.cpu and limits.memory (sdk_converters.go:221); requests.cpu and requests.memory, which the gateway also reads, can be shown but not set.",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:296"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:646"
   },
   "openshell.v1.SandboxTemplate.runtime_class_name": {
    "bff": "yes",
    "note": "",
    "sdk": "yes",
    "ui": "form",
-   "where": "frontend/src/components/CreateSandboxModal.tsx:406"
+   "where": "frontend/src/pages/CreateSandboxPage.tsx:793"
   },
   "openshell.v1.SandboxTemplate.user_namespaces": {
    "bff": "no",
@@ -4191,64 +4205,64 @@
   },
   "openshell.v1.UpdateSandboxRequest.annotations": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.command": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.environment": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.expected_resource_version": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.image": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.labels": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.name": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.request_id": {
    "bff": "no",
-   "note": "Idempotency key. Never sent: no SDK wrapper sets it, so the gateway cannot recognise a retried request.",
-   "sdk": "n/a",
+   "note": "Idempotency key. The SDK takes one; there is no BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:218"
   },
   "openshell.v1.UpdateSandboxRequest.workspace_scope": {
    "bff": "no",
-   "note": "No BFF route for UpdateSandbox and no SDK wrapper.",
-   "sdk": "n/a",
+   "note": "No BFF route for UpdateSandbox.",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:218"
   },
@@ -4380,7 +4394,7 @@
   },
   "openshell.v1.ConfigureProviderRefreshRequest.material_secrets": {
    "bff": "no",
-   "note": "Refresh material taken from a workspace secret by name. SDK 0.1.12's Refresh().Configure does not carry it and the dashboard has no secrets (issue #143), so material is always typed into the form.",
+   "note": "Refresh material taken from a workspace secret by name. SDK 0.1.13's Refresh().Configure does not carry it and the dashboard has no secrets (issue #143), so material is always typed into the form.",
    "sdk": "no",
    "ui": "none",
    "where": "frontend/src/components/provider/ConfigureRefreshModal.tsx:182"
@@ -4388,83 +4402,83 @@
   "openshell.v1.CreateSecretRequest.description": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.CreateSecretRequest.labels": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.CreateSecretRequest.name": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.CreateSecretRequest.refresh_use": {
    "bff": "no",
    "note": "Absent: a reveal-only secret.",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.CreateSecretRequest.request_id": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.CreateSecretRequest.value": {
    "bff": "no",
    "note": "Secret; write-only.",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.CreateSecretRequest.workspace_scope": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.DeleteSecretRequest.allow_missing": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.DeleteSecretRequest.name": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.DeleteSecretRequest.request_id": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.DeleteSecretRequest.workspace_scope": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.ExposeServiceRequest.backend_http_version": {
    "bff": "fixed",
-   "note": "Always omitted, which the gateway reads as HTTP/1.1: SDK 0.1.12's Services().Expose has no option for it, so an HTTP/2 (gRPC) backend cannot be exposed from the dashboard, and re-exposing one the CLI set resets it.",
+   "note": "Always omitted, which the gateway reads as HTTP/1.1: SDK 0.1.13's Services().Expose has no option for it, so an HTTP/2 (gRPC) backend cannot be exposed from the dashboard, and re-exposing one the CLI set resets it.",
    "sdk": "no",
    "ui": "fixed",
    "where": "backend/pkg/handlers/services_handler.go:60"
@@ -4472,28 +4486,28 @@
   "openshell.v1.GetSecretRequest.name": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.GetSecretRequest.workspace_scope": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.InlineProviderRefreshSecretsRequest.credential_key": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.InlineProviderRefreshSecretsRequest.provider": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
@@ -4507,55 +4521,55 @@
   "openshell.v1.InlineProviderRefreshSecretsRequest.workspace_scope": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.ListSecretsRequest.label_selector": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.ListSecretsRequest.page_size": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.ListSecretsRequest.page_token": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.ListSecretsRequest.workspace_scope": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.SecretLabels.labels": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.SecretRefreshUse.allowed_endpoints": {
    "bff": "no",
    "note": "Token endpoints the value may be sent to during refresh.",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.TcpForwardInit.direct_ssh_sandbox_id": {
    "bff": "no",
-   "note": "SSH as the authenticated caller, without a session token, where GetSandbox advertises x-openshell-direct-ssh: 1. SDK 0.1.12's SSH().Tunnel does not use it; the dashboard has no forwarding at all.",
+   "note": "SSH as the authenticated caller, without a session token, where GetSandbox advertises x-openshell-direct-ssh: 1. SDK 0.1.13's SSH().Tunnel does not use it; the dashboard has no forwarding at all.",
    "sdk": "no",
    "ui": "none",
    "where": "frontend/src/components/ConnectCard.tsx:152"
@@ -4563,49 +4577,49 @@
   "openshell.v1.UpdateSecretRequest.description": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.UpdateSecretRequest.expected_resource_version": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.UpdateSecretRequest.labels": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.UpdateSecretRequest.name": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.UpdateSecretRequest.request_id": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.UpdateSecretRequest.value": {
    "bff": "no",
    "note": "Secret; write-only.",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "none",
    "where": "backend/pkg/server/app.go:263"
   },
   "openshell.v1.UpdateSecretRequest.workspace_scope": {
    "bff": "no",
    "note": "",
-   "sdk": "no",
+   "sdk": "yes",
    "ui": "plumbing",
    "where": "backend/pkg/server/app.go:263"
   }
