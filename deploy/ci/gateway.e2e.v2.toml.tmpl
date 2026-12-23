@@ -27,8 +27,14 @@ signing_key_path = "/var/lib/openshell/jwt/signing.pem"
 public_key_path  = "/var/lib/openshell/jwt/public.pem"
 kid_path         = "/var/lib/openshell/jwt/kid"
 
+#
+# sandbox_runtime_image is the one a driver of the gateway's release would
+# pick by itself: the release's sandbox image, by tag. It is named because the
+# driver may be another release's (gateway-docker-driver.Dockerfile), and its
+# own default would be that release's runtime.
 [openshell.drivers.docker]
-default_image     = "${COMPAT_SANDBOX_IMAGE}"
-supervisor_image  = "${OPENSHELL_SUPERVISOR_IMAGE}"
-image_pull_policy = "if_not_present"
-grpc_endpoint     = "${OPENSHELL_GRPC_ENDPOINT}"
+default_image         = "${COMPAT_SANDBOX_IMAGE}"
+supervisor_image      = "${OPENSHELL_SUPERVISOR_IMAGE}"
+sandbox_runtime_image = "${OPENSHELL_SANDBOX_RUNTIME_IMAGE}"
+image_pull_policy     = "if_not_present"
+grpc_endpoint         = "${OPENSHELL_GRPC_ENDPOINT}"

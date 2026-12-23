@@ -37,10 +37,10 @@
     "file, so CI requires the exact form it writes: after a hand edit, run",
     "`python3 deploy/ci/upstream/follow.py format-pins`."
   ],
-  "release": "0.1.12",
-  "sdk": "v0.1.12",
-  "gateway_image": "quay.io/ai-openshell/gateway:0.1.12@sha256:c171c95261db6e0d9e245057f21b70896ac9c435d2bc383415914ee72fab3a8c",
-  "supervisor_image": "quay.io/ai-openshell/supervisor:0.1.12@sha256:3750e2cb0dfda4b7985cec1e3975520174483b42561517a6971d838c1f47916f",
+  "release": "0.1.13",
+  "sdk": "v0.1.13",
+  "gateway_image": "quay.io/ai-openshell/gateway:0.1.13@sha256:63233dfd1b4b4bda687cadf8bc9948f90406eb5eda0efa901169faad518a006b",
+  "supervisor_image": "quay.io/ai-openshell/supervisor:0.1.13@sha256:ada21677d2a9c8eb5b7ae10bc626f354cd83e1c96cef7d314c407b4975353433",
   "sandbox_image": "ghcr.io/nvidia/openshell-community/sandboxes/base:latest@sha256:aeef1c63f00e2913ea002ccb3aaf925f338b5c5d70e63576f0d95c16a138044e",
   "config_schema": "v2"
 }

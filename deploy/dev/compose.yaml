@@ -20,7 +20,15 @@
 # without a token.
 
 x-gateway: &gateway
-  image: ${OPENSHELL_GATEWAY_IMAGE:?start the stack with scripts/dev-env.sh}
+  # The pinned gateway image, with the Docker driver beside it: from 0.1.13
+  # the image ships none (deploy/ci/gateway-docker-driver.Dockerfile).
+  build:
+    context: ../ci
+    dockerfile: gateway-docker-driver.Dockerfile
+    args:
+      GATEWAY_IMAGE: ${OPENSHELL_GATEWAY_IMAGE:?start the stack with scripts/dev-env.sh}
+  image: openshell-dev-gateway:local
+  pull_policy: build
   command: []
   user: "0"
   volumes:
