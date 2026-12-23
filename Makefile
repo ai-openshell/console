@@ -122,8 +122,7 @@ compat-down: ## Remove the compat suite's gateway, if make compat-up or a stoppe
 	@scripts/dev-env.sh compat-clean
 
 # The agent starters, each run end to end against a stand-in model
-# (docs/agent-starters.md). CI runs the same check on the compat stack
-# (.github/workflows/starters.yml).
+# (docs/agent-starters.md).
 .PHONY: starters
 starters: ## Check the agent starters against the gateway make gateway started (one: make starters STARTER=opencode)
 	scripts/starters/local.sh $(STARTER)

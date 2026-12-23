@@ -70,7 +70,7 @@ A unit test with a stand-in for the SDK cannot see a gateway that reads a reques
 
 ## The agent starter check
 
-`make starters` runs each agent starter end to end against the gateway `make gateway` started: its profile, provider and template, a sandbox, and one prompt against a stand-in model. CI runs the same check on the pinned gateway when a starter, the check, the pins or the SDK change ([Agent starters](agent-starters.md#how-a-starter-is-checked)).
+`make starters` runs each agent starter end to end against the gateway `make gateway` started: its profile, provider and template, a sandbox, and one prompt against a stand-in model. Run it when you change a starter ([Agent starters](agent-starters.md#how-a-starter-is-checked)).
 
 ## Building the image
 
