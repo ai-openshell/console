@@ -259,6 +259,9 @@ describe('New agent', () => {
     cy.wait('@teamTemplates');
     cy.get('[data-testid="agent-choice"]').should('have.value', '');
     navigateToAgentWorkspace('default');
+    cy.get('[data-testid="agent-choice"] option[value="team-opencode"]').should(
+      'exist',
+    );
     cy.get('[data-testid="agent-choice"]').select('opencode');
     cy.get('[data-testid="agent-provider"]').select('new');
     cy.get('[data-testid="agent-key"]').type('secret-for-test');
