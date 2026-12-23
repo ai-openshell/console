@@ -18,10 +18,19 @@ jest.mock('../../api/draftSummary', () => ({
 jest.mock('../../api/auth', () => ({
   useFeatureFlags: () => ({ draftPolicy: true }),
 }));
+jest.mock('../../api/providers', () => ({
+  PLATFORM_PROFILE_SCOPE: '@platform',
+  useProviderProfiles: jest.fn(),
+}));
+jest.mock('../../api/workspaces', () => ({
+  useWorkspaces: jest.fn(),
+}));
 
 import { useAllProviders, useAllSandboxes } from '../../api/allWorkspaces';
 import { useAllWorkspacesDraftSummary } from '../../api/draftSummary';
 import { useGatewayCompatibility, useGatewayInfo } from '../../api/gateway';
+import { useProviderProfiles } from '../../api/providers';
+import { useWorkspaces } from '../../api/workspaces';
 import {
   GATEWAY_PAGE_POLL_MS,
   GATEWAY_PAGE_PROVIDERS_POLL_MS,
@@ -32,6 +41,8 @@ const mockUseGatewayCompatibility = useGatewayCompatibility as jest.Mock;
 const mockUseAllSandboxes = useAllSandboxes as jest.Mock;
 const mockUseAllProviders = useAllProviders as jest.Mock;
 const mockUseDraftSummary = useAllWorkspacesDraftSummary as jest.Mock;
+const mockUseProviderProfiles = useProviderProfiles as jest.Mock;
+const mockUseWorkspaces = useWorkspaces as jest.Mock;
 
 const answered = (data: unknown) => ({
   isLoading: false,
@@ -100,6 +111,10 @@ const answerEverythingElse = () => {
   mockUseAllSandboxes.mockReturnValue(answered([sandbox('worker', 'READY')]));
   mockUseAllProviders.mockReturnValue(answered([{}]));
   mockUseDraftSummary.mockReturnValue(proposalsAnswered());
+  mockUseProviderProfiles.mockReturnValue(answered([{ id: 'openai' }]));
+  mockUseWorkspaces.mockReturnValue(
+    answered([{ metadata: { name: 'default' } }]),
+  );
 };
 
 // A new element each time, so that a rerender renders the page again rather
@@ -230,48 +245,112 @@ describe('GatewayOverviewPage', () => {
     );
   });
 
+  // The step a ProgressStep link sits in.
+  const stepOf = (started: ReturnType<typeof within>, testId: string) =>
+    started.getByTestId(testId).closest('.pf-v6-c-progress-stepper__step');
+
   // A gateway starts with a `default` workspace, so having workspaces is not
-  // having been used, and the first step is already done.
-  it('walks through getting started on an empty gateway', () => {
+  // having been used, and the first step is already done. Gateway 0.1.x
+  // compiles in no provider profiles, so on a new gateway importing one is
+  // the step everything else waits on.
+  it('walks through getting started on a new gateway, from importing a profile', () => {
     healthy();
     mockUseAllSandboxes.mockReturnValue(answered([]));
     mockUseAllProviders.mockReturnValue(answered([]));
+    mockUseProviderProfiles.mockReturnValue(answered([]));
     renderPage();
 
     const started = within(screen.getByTestId('gateway-get-started'));
     expect(
       started.getByRole('heading', { name: 'Get started' }),
     ).toBeInTheDocument();
+    // The platform's profiles are the ones every workspace sees.
+    expect(mockUseProviderProfiles).toHaveBeenCalledWith('@platform');
     expect(started.getByTestId('get-started-workspace-link')).toHaveAttribute(
       'href',
       '/workspaces',
     );
     expect(
-      started.getByText(/starts with a workspace called default/),
+      started.getByText(/starts with one called default/),
     ).toBeInTheDocument();
+    expect(started.getByTestId('get-started-profile-link')).toHaveAttribute(
+      'href',
+      '/provider-profiles',
+    );
     expect(started.getByTestId('get-started-provider-link')).toHaveAttribute(
       'href',
-      '/workspaces/default',
+      '/workspaces/default/providers',
     );
     expect(started.getByTestId('get-started-sandbox-link')).toHaveAttribute(
       'href',
-      '/workspaces/default',
+      '/workspaces/default/create-sandbox',
     );
-    // The workspace step is done; adding a provider is the current one.
-    expect(
-      started
-        .getByTestId('get-started-workspace-link')
-        .closest('.pf-v6-c-progress-stepper__step'),
-    ).toHaveClass('pf-m-success');
-    expect(
-      started
-        .getByTestId('get-started-provider-link')
-        .closest('.pf-v6-c-progress-stepper__step'),
-    ).toHaveClass('pf-m-current');
+    expect(stepOf(started, 'get-started-workspace-link')).toHaveClass(
+      'pf-m-success',
+    );
+    expect(stepOf(started, 'get-started-profile-link')).toHaveClass(
+      'pf-m-current',
+    );
+    expect(stepOf(started, 'get-started-provider-link')).not.toHaveClass(
+      'pf-m-current',
+    );
     // Nothing about an agent: there is none.
     expect(screen.getByTestId('gateway-get-started')).not.toHaveTextContent(
       /agent/i,
     );
+  });
+
+  it('moves on to adding a provider once a profile is imported', () => {
+    healthy();
+    mockUseAllSandboxes.mockReturnValue(answered([]));
+    mockUseAllProviders.mockReturnValue(answered([]));
+    renderPage();
+
+    const started = within(screen.getByTestId('gateway-get-started'));
+    expect(stepOf(started, 'get-started-profile-link')).toHaveClass(
+      'pf-m-success',
+    );
+    expect(stepOf(started, 'get-started-provider-link')).toHaveClass(
+      'pf-m-current',
+    );
+  });
+
+  // Getting started leads to a sandbox, so it stays until there is one: a
+  // gateway with a provider and no sandbox is one step short.
+  it('stays, at creating a sandbox, once there is a provider and no sandbox', () => {
+    healthy();
+    mockUseAllSandboxes.mockReturnValue(answered([]));
+    renderPage();
+
+    const started = within(screen.getByTestId('gateway-get-started'));
+    expect(stepOf(started, 'get-started-provider-link')).toHaveClass(
+      'pf-m-success',
+    );
+    expect(stepOf(started, 'get-started-sandbox-link')).toHaveClass(
+      'pf-m-current',
+    );
+  });
+
+  it('leads into the workspace there is when default is gone', () => {
+    healthy();
+    mockUseAllSandboxes.mockReturnValue(answered([]));
+    mockUseWorkspaces.mockReturnValue(
+      answered([{ metadata: { name: 'team-a' } }]),
+    );
+    renderPage();
+
+    expect(screen.getByTestId('get-started-sandbox-link')).toHaveAttribute(
+      'href',
+      '/workspaces/team-a/create-sandbox',
+    );
+  });
+
+  it('is gone once a sandbox exists, and Needs attention stays', () => {
+    healthy();
+    renderPage();
+
+    expect(screen.queryByTestId('gateway-get-started')).not.toBeInTheDocument();
+    expect(screen.getByTestId('gateway-all-clear')).toBeInTheDocument();
   });
 
   // Counts that are not known are not zeros.

@@ -14,8 +14,8 @@ export const interceptGateway = () => {
   }).as('gateway');
 
   // The shell asks for the verdict on every page. This stub answers
-  // "unknown", which shows no notice, and a healthy gateway, which the
-  // masthead's status reads from the same answer.
+  // "unknown", which shows no notice, and a healthy gateway, which raises
+  // none either: the shell reads the gateway's health from the same answer.
   cy.intercept('GET', '/api/v1/gateway/compatibility', {
     statusCode: 200,
     body: {
@@ -363,6 +363,13 @@ export const interceptMisc = () => {
     statusCode: 404,
     body: { code: 'not_found', message: 'no inference route' },
   }).as('inferenceRoute');
+
+  // The platform's provider profiles, which the Gateway page's Get started
+  // reads.
+  cy.intercept('GET', '/api/v1/provider-profiles', {
+    statusCode: 200,
+    body: [],
+  }).as('listPlatformProviderProfiles');
 
   cy.intercept('GET', '/api/v1/global-policy', {
     statusCode: 200,

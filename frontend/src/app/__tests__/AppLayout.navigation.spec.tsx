@@ -294,7 +294,7 @@ describe('AppLayout entitlement chrome', () => {
     mockUser = { subject: 'user-1', roles: [] };
   });
 
-  it('hides side nav, nav toggle, and gateway health when unentitled', () => {
+  it('hides side nav and nav toggle when unentitled', () => {
     renderShell('/workspaces');
 
     expect(
@@ -305,9 +305,6 @@ describe('AppLayout entitlement chrome', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Global navigation' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('gateway-status-region'),
     ).not.toBeInTheDocument();
 
     expect(screen.getByTestId('theme-toggle')).toBeInTheDocument();

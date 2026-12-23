@@ -87,17 +87,20 @@ export default {
   getStarted: {
     title: 'Get started',
     intro:
-      'Nothing has been created on this gateway yet. Three steps make a sandbox to work in.',
+      'No sandbox runs on this gateway yet. These steps lead to the first one.',
     ariaLabel: 'Getting started',
     workspace: 'Create a workspace',
     workspaceDetail:
-      "A workspace holds a team's sandboxes, providers and members. The gateway starts with a workspace called default.",
+      "A workspace holds a team's sandboxes, providers and members. The gateway starts with one called default.",
+    profile: 'Import a provider profile',
+    profileDetail:
+      "A provider is created from a provider profile, and a new gateway has none. A profile names a provider type's credentials, endpoints and binaries. Import one of the examples OpenShell publishes.",
     provider: 'Add a provider',
     providerDetail:
       'A provider holds the credentials a sandbox uses to reach a model or a service. Its type comes from a provider profile.',
     sandbox: 'Create a sandbox',
     sandboxDetail:
-      'A sandbox is a secure execution environment, governed by the security policy it is created with. Attach the providers it may use.',
+      "A sandbox is a secure execution environment, governed by the policy it's created with. Attach the providers it can use.",
   },
   drivers: {
     title: 'Compute drivers',

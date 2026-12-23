@@ -19,14 +19,7 @@ jest.mock('../../api/rbac', () => ({
     isUnentitled: false,
   }),
 }));
-// The shell counts the rules waiting for a decision for its Proposals badge.
-jest.mock('../../api/draftSummary', () => ({
-  useAllWorkspacesDraftSummary: () => ({ totalPending: 0 }),
-}));
-// The shell counts sandboxes and workspaces for their nav badges. None here.
-jest.mock('../../api/allWorkspaces', () => ({
-  useAllSandboxes: () => ({ data: [] }),
-}));
+// The shell reads the workspaces for its switcher. None here.
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: () => ({ data: [] }),
 }));
@@ -51,7 +44,7 @@ const mockUseGatewayInfo = useGatewayInfo as jest.Mock;
 const mockUseGatewayCompatibility = useGatewayCompatibility as jest.Mock;
 
 // What a gateway with roles answers a user who is not a platform admin when
-// the shell asks it for gateway info: a refusal. The health in the masthead
+// the shell asks it for gateway info: a refusal. Whether the gateway is well
 // must not depend on it.
 const refuseGatewayInfo = () =>
   mockUseGatewayInfo.mockReturnValue({
@@ -75,6 +68,22 @@ const answerHealth = (healthy: boolean) =>
     },
   });
 
+const answerUnreachable = () =>
+  mockUseGatewayCompatibility.mockReturnValue({
+    isLoading: false,
+    isError: true,
+    error: Object.assign(new Error('OpenShell gateway is unreachable'), {
+      status: 502,
+      code: 'gateway_unavailable',
+    }),
+    // The answer from before the gateway went away.
+    data: {
+      gatewayVersion: '0.1.2',
+      healthy: true,
+      compatibility: { status: 'supported' },
+    },
+  });
+
 const renderShell = (page: React.ReactNode = <h1>Workspaces</h1>) =>
   render(
     <MemoryRouter
@@ -87,9 +96,9 @@ const renderShell = (page: React.ReactNode = <h1>Workspaces</h1>) =>
 
 const masthead = () => within(screen.getByRole('banner'));
 
-// The TUI shows the gateway's health to every user. The dashboard showed it
-// on the Gateway page only, which a user who is not a platform admin cannot
-// open.
+// The masthead no longer says how the gateway is. A gateway that is down or
+// not healthy is raised above every page instead, to every signed-in user:
+// the Gateway page, which states its status, is for platform admins only.
 describe('AppLayout gateway health', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -97,59 +106,46 @@ describe('AppLayout gateway health', () => {
     refuseGatewayInfo();
   });
 
-  it('shows the health in the masthead to a user who is not a platform admin', () => {
+  it('says nothing about a healthy gateway, in the masthead or above the page', () => {
     answerHealth(true);
     renderShell();
 
-    // Gateway info is the Gateway page's, and a gateway with roles refuses
-    // it to this user: the shell does not ask for it at all...
+    // Gateway info is the Gateway page's, and the shell does not ask for it.
     expect(mockUseGatewayInfo).not.toHaveBeenCalled();
-    // ...and the health is there all the same.
+    expect(masthead().queryByText(/Gateway status/)).not.toBeInTheDocument();
     expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Healthy');
+      screen.queryByTestId('gateway-health-alert'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tells a user who is not a platform admin that the gateway is unreachable', () => {
+    answerUnreachable();
+    renderShell();
+
+    const alert = screen.getByTestId('gateway-health-alert');
+    expect(alert).toHaveTextContent("Can't reach the OpenShell gateway");
+    // Above the page, not in the masthead.
+    expect(masthead().queryByTestId('gateway-health-alert')).toBeNull();
     // The Gateway page is still not offered to this user.
     expect(
       screen.queryByRole('link', { name: 'Gateway' }),
     ).not.toBeInTheDocument();
   });
 
-  it('shows it to a platform admin as well', () => {
+  it('tells a platform admin that the gateway is not healthy', () => {
     mockIsPlatformAdmin = true;
     answerHealth(false);
     renderShell();
 
-    expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Not healthy');
+    expect(screen.getByTestId('gateway-health-alert')).toHaveTextContent(
+      "The OpenShell gateway isn't healthy",
+    );
   });
 
-  it('says the gateway is unreachable when the health request fails for that reason', () => {
-    mockUseGatewayCompatibility.mockReturnValue({
-      isLoading: false,
-      isError: true,
-      error: Object.assign(new Error('OpenShell gateway is unreachable'), {
-        status: 502,
-        code: 'gateway_unavailable',
-      }),
-      // The answer from before the gateway went away.
-      data: {
-        gatewayVersion: '0.1.2',
-        healthy: true,
-        compatibility: { status: 'supported' },
-      },
-    });
-    renderShell();
-
-    expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Unreachable');
-  });
-
-  // The shell stays mounted while the routes change under it, so the status
-  // is announced when it changes and not again on every page.
-  it('keeps the same status region across navigation', () => {
-    answerHealth(true);
+  // The shell stays mounted while the routes change under it, so the alert
+  // is announced when it appears and not again on every page.
+  it('keeps the same live region across navigation', () => {
+    answerUnreachable();
     renderShell(
       <Routes>
         <Route
@@ -166,11 +162,11 @@ describe('AppLayout gateway health', () => {
         />
       </Routes>,
     );
-    const region = screen.getByTestId('gateway-status-region');
+    const region = screen.getByTestId('gateway-health-region');
 
     fireEvent.click(screen.getByTestId('open-workspace'));
 
     expect(screen.getByTestId('workspace-page')).toBeInTheDocument();
-    expect(screen.getByTestId('gateway-status-region')).toBe(region);
+    expect(screen.getByTestId('gateway-health-region')).toBe(region);
   });
 });
