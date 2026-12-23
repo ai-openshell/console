@@ -23,6 +23,7 @@ jest.mock('../../api/auth', () => ({
 jest.mock('../../api/policy', () => ({
   useDraftPolicy: jest.fn(() => ({ data: undefined })),
   useSandboxPolicy: jest.fn(() => ({ data: undefined })),
+  useEffectiveSandboxPolicy: jest.fn(() => ({ data: undefined })),
 }));
 jest.mock('../../api/providers', () => ({
   useProviderExpiry: jest.fn(() => ({})),
@@ -96,6 +97,9 @@ let answer: { status: number; message?: string } = { status: 200 };
 const realFetch = global.fetch;
 
 beforeEach(() => {
+  // The page opens a sandbox on the tab used last on it, which it keeps in
+  // the browser: each test starts from a sandbox never opened before.
+  window.localStorage.clear();
   answer = { status: 200 };
   mockTerminal.opened = [];
   mockTerminal.closed = 0;

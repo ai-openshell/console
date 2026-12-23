@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   AlertVariant,
+  Badge,
   Bullseye,
   Button,
   Card,
@@ -28,7 +29,11 @@ import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeatureFlags } from '../api/auth';
 import type { ApiError } from '../api/client';
-import { useDraftPolicy, useSandboxPolicy } from '../api/policy';
+import {
+  useDraftPolicy,
+  useEffectiveSandboxPolicy,
+  useSandboxPolicy,
+} from '../api/policy';
 import { useProviderExpiry } from '../api/providers';
 import {
   useDeleteSandbox,
@@ -57,9 +62,15 @@ import SandboxServicesTab from '../components/sandbox/SandboxServicesTab';
 import SandboxSettingsTab from '../components/sandbox/SandboxSettingsTab';
 import SandboxSpecDetails from '../components/sandbox/SandboxSpecDetails';
 import SandboxStatusCards from '../components/sandbox/SandboxStatusCards';
+import SandboxSummary from '../components/sandbox/SandboxSummary';
 import { deletionOutcome, describeDeletion } from '../utils/deletion';
 import { formatAge, formatTimestamp } from '../utils/formatters';
 import { useI18n } from '../i18n';
+import {
+  initialSandboxTab,
+  recallSandboxTab,
+  rememberSandboxTab,
+} from '../utils/sandboxTabMemory';
 import {
   canResumeSandbox,
   canStartSandbox,
@@ -95,9 +106,47 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
   const draftsQuery = useDraftPolicy(workspace, sandboxName);
   const providerExpiry = useProviderExpiry(workspace);
   const [searchParams, setSearchParams] = useSearchParams();
-  const resolvedTab = props.activeTab ?? (searchParams.get('tab') || 'details');
+  const effectivePolicy = useEffectiveSandboxPolicy(workspace, sandboxName);
+  const sandboxKey = `${workspace}/${sandboxName}`;
+  // The tabs this page has, which the feature flags decide.
+  const availableTabs = [
+    'details',
+    'logs',
+    ...(features.terminal ? ['terminal'] : []),
+    'providers',
+    'policy',
+    ...(features.draftPolicy ? ['proposals'] : []),
+    ...(features.services ? ['services'] : []),
+    ...(features.settings ? ['settings'] : []),
+    ...(features.fileTransfer ? ['files'] : []),
+  ];
+  const tabFromAddress = props.activeTab ?? (searchParams.get('tab') || '');
+  // With no tab in the address, the page opens on the tab used last on this
+  // sandbox, or on Logs the first time when the sandbox is running. It is
+  // chosen once per sandbox, when the sandbox has been read, so that a
+  // sandbox that becomes ready while the page is open does not move it.
+  const [opening, setOpening] = useState<{ of: string; tab: string } | null>(
+    null,
+  );
+  if (!tabFromAddress && sandbox.data && opening?.of !== sandboxKey) {
+    setOpening({
+      of: sandboxKey,
+      tab: initialSandboxTab(
+        recallSandboxTab(workspace, sandboxName),
+        availableTabs,
+        sandbox.data.status.phase,
+      ),
+    });
+  }
+  const isTabSettled = Boolean(tabFromAddress) || opening?.of === sandboxKey;
+  const resolvedTab =
+    tabFromAddress || (opening?.of === sandboxKey ? opening.tab : 'details');
+  useEffect(() => {
+    if (isTabSettled) rememberSandboxTab(workspace, sandboxName, resolvedTab);
+  }, [isTabSettled, workspace, sandboxName, resolvedTab]);
   const setActiveTab = (key: string | number) => {
     const tab = String(key);
+    setOpening({ of: sandboxKey, tab });
     if (props.onTabChange) {
       props.onTabChange(tab);
     } else {
@@ -349,19 +398,24 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
           setDeleteOpen(false);
         }}
       />
+      <PageSection className="pf-v6-u-pt-0 pf-v6-u-pb-md">
+        <SandboxSummary
+          sandboxName={sandboxName}
+          providers={data.spec.providers ?? []}
+          policyVersion={data.status.currentPolicyVersion}
+          policySource={effectivePolicy.data?.policySource}
+          globalPolicyVersion={effectivePolicy.data?.globalPolicyVersion}
+          draftSummary={draftSummary}
+          showProposals={features.draftPolicy}
+          onOpenTab={setActiveTab}
+        />
+      </PageSection>
+      {/* No proposals in the banner: the summary above it and the count on
+          the Proposals tab already say what is waiting, one click away. */}
       <SandboxAttention
         sandbox={data}
-        draftSummary={draftSummary}
         policyView={policyQuery.data}
         providerExpiry={providerExpiry}
-        // The banner sits above the tabs, so on the Proposals tab the link
-        // leads to the page the reader is already on. No link then: the
-        // count is what the banner is for, and the proposals are below it.
-        onReviewDrafts={
-          resolvedTab === 'proposals'
-            ? undefined
-            : () => setActiveTab('proposals')
-        }
         // The same on the Logs tab: the link would lead where the reader is.
         onViewLogs={
           resolvedTab === 'logs' ? undefined : () => setActiveTab('logs')
@@ -576,7 +630,21 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
           {features.draftPolicy && (
             <Tab
               eventKey="proposals"
-              title={<TabTitleText>Proposals</TabTitleText>}
+              title={
+                <>
+                  <TabTitleText>Proposals</TabTitleText>
+                  {/* What is waiting, readable from any tab. */}
+                  {draftSummary && (
+                    <Badge
+                      className="pf-v6-u-ml-sm"
+                      screenReaderText={t('tabs.pendingAria')}
+                      data-testid="tab-proposals-count"
+                    >
+                      {draftSummary.pendingCount}
+                    </Badge>
+                  )}
+                </>
+              }
               data-testid="tab-proposals"
             >
               <div className="pf-v6-u-pt-lg">

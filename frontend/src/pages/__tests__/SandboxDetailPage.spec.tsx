@@ -36,6 +36,7 @@ jest.mock('../../api/sandboxes', () => ({
 jest.mock('../../api/policy', () => ({
   useDraftPolicy: jest.fn(() => ({ data: undefined })),
   useSandboxPolicy: jest.fn(() => ({ data: undefined })),
+  useEffectiveSandboxPolicy: jest.fn(() => ({ data: undefined })),
 }));
 
 jest.mock('../../api/providers', () => ({
@@ -193,16 +194,14 @@ describe('SandboxDetailPage', () => {
     );
   });
 
-  // The banner sits above the tabs, so it is on screen on every one of them.
-  // On the Proposals tab its Review link leads where the reader already is.
-  it('offers no Review of the proposals from the Proposals tab', () => {
-    renderPage('proposals');
-    expect(lastAttention()?.onReviewDrafts).toBeUndefined();
-  });
-
-  it('offers it from every other tab', () => {
+  // The summary above the tabs and the count on the Proposals tab say what
+  // is waiting, so the banner does not say it a third time.
+  it('leaves the proposals out of the banner', () => {
     renderPage('details');
-    expect(lastAttention()?.onReviewDrafts).toBeDefined();
+    expect(lastAttention()?.onReviewDrafts).toBeUndefined();
+    expect(
+      (lastAttention() as { draftSummary?: unknown }).draftSummary,
+    ).toBeUndefined();
   });
 
   it('has no Settings tab where the settings feature is off', () => {

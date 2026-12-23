@@ -133,5 +133,120 @@ export default {
       labels: 'Labels',
       securityNotes: 'Security notes',
     },
+    // One proposal, said as what happened: {{program}} is the binary's file
+    // name (curl), {{target}} the host and port (pypi.org:443).
+    headline: {
+      blocked: '{{program}} was blocked from {{target}}',
+      asks: '{{program}} asks to reach {{target}}',
+      allowed: '{{program}} can reach {{target}}',
+      rejected: '{{program}} stays blocked from {{target}}',
+      // Said in place of {{program}} when the proposal names none.
+      anyProgram: 'A binary',
+      // After the target when the rule names more endpoints than the first.
+      more_one: ' and {{count}} more',
+      more_other: ' and {{count}} more',
+      times_one: '{{count}} time',
+      times_other: '{{count}} times',
+    },
+    // What allowing lets through, before it is allowed.
+    scope: {
+      // {{programs}} are full paths, {{where}} the endpoints.
+      allows:
+        'Allows {{programs}} to reach {{where}}. Other binaries stay blocked.',
+      noPrograms:
+        'It names no binaries, so allowing it lets nothing connect. Change it to add one.',
+    },
+    changes: {
+      title: 'What allowing changes',
+      titleApproved: 'What allowing changed',
+      adds: 'Adds',
+      changes: 'Changes',
+      removes: 'Removes',
+      // {{programs}} are full paths.
+      from: 'from {{programs}}',
+      fromNone: 'from no binaries, so nothing can connect',
+    },
+    columns: {
+      proposal: 'Proposal',
+      status: 'Status',
+      lastSeen: 'Last seen',
+    },
+    actions: {
+      allow: 'Allow',
+      change: 'Change…',
+      editJson: 'Edit as JSON',
+      ruleJson: 'Rule as JSON',
+    },
+    details: {
+      rule: 'Rule',
+      why: 'Why',
+      confidence: 'Confidence',
+    },
+    askAdmin: {
+      title: 'A workspace admin decides these',
+      // {{workspace}} is the workspace's name.
+      body: 'Only a workspace admin of {{workspace}} can allow what this sandbox was blocked from. Ask one to review this tab.',
+    },
+    // The host form of the create-sandbox wizard, on a proposed rule.
+    change: {
+      title: 'Change proposed rule',
+      body: 'Saving replaces the proposed rule. The gateway checks it again, and then you can allow it.',
+      save: 'Save',
+      failed: "Couldn't save the rule",
+    },
+    // What happened to an approval after the gateway took it: {{what}} is
+    // "curl → pypi.org:443", {{version}} the policy revision it wrote.
+    allow: {
+      pendingTitle: 'Allowing {{what}}',
+      pendingBody:
+        'Allowed as policy revision {{version}}. Waiting for the sandbox to load it, usually a few seconds.',
+      loadedTitle: 'Allowed: {{what}}',
+      loadedBody:
+        'The sandbox loaded policy revision {{version}}. Run the command again now; no restart needed.',
+      failedTitle: "The sandbox couldn't load revision {{version}}",
+      // {{reason}} is the gateway's load error; {{active}} the revision still
+      // in force.
+      failedBody:
+        '{{reason}} It is still enforcing revision {{active}}, so {{what}} is still blocked.',
+      noReason: 'It gave no reason.',
+      slowTitle: "Revision {{version}} isn't loaded yet",
+      slowBody:
+        "The approval is saved, but the sandbox hasn't loaded it after a minute. A stopped sandbox loads it when it starts. The Policy tab shows each revision's status.",
+      loading: 'Waiting for the sandbox to load the revision',
+    },
+  },
+  // The line above a sandbox's tabs: what it can use, where its policy
+  // comes from, and what is waiting for a decision.
+  summary: {
+    ariaLabel: 'Sandbox summary',
+    providers: 'Providers',
+    noProviders: 'None attached',
+    policy: 'Policy',
+    // {{version}} is the revision in force.
+    policySandbox: 'Its own, revision {{version}}',
+    policySandboxNone: 'Its own, none loaded yet',
+    policyGlobal: 'Gateway-global, revision {{version}}',
+    policyGlobalNoVersion: 'Gateway-global',
+    proposals: 'Proposals',
+    pending_one: '{{count}} pending',
+    pending_other: '{{count}} pending',
+    pendingFlagged_one: '{{count}} pending, with findings',
+    pendingFlagged_other: '{{count}} pending, with findings',
+    noneWaiting: 'None waiting',
+    unavailable: "Couldn't read them",
+  },
+  tabs: {
+    // Read after the count on the Proposals tab: "Proposals 2 waiting for a
+    // decision".
+    pendingAria: 'waiting for a decision',
+  },
+  // The shortcuts on each row of the sandbox list.
+  list: {
+    terminal: 'Terminal',
+    logs: 'Logs',
+    // {{name}} is the sandbox's name.
+    terminalAria: 'Open a terminal in {{name}}',
+    logsAria: 'Logs of {{name}}',
+    open: 'Open',
   },
 };

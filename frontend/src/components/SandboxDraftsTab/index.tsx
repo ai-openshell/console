@@ -31,7 +31,9 @@ import { useWorkspaceRole } from '../../api/rbac';
 import { useI18n } from '../../i18n';
 import { formatTimestamp } from '../../utils/formatters';
 import RefreshErrorAlert, { isRefreshError } from '../RefreshErrorAlert';
-import DraftChunkRow from './DraftChunkRow';
+import AllowTracker, { type AllowedChange } from './AllowTracker';
+import ChangeProposalModal from './ChangeProposalModal';
+import DraftChunkRow, { allowedWhat, draftColumns } from './DraftChunkRow';
 import DraftHistorySection from './DraftHistorySection';
 import EditDraftModal from './EditDraftModal';
 import { useDraftActions } from './useDraftActions';
@@ -68,6 +70,9 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
   const [rejectReason, setRejectReason] = useState('');
   const [includeFlagged, setIncludeFlagged] = useState(false);
   const [editingChunk, setEditingChunk] = useState<PolicyChunk | null>(null);
+  const [changingChunk, setChangingChunk] = useState<PolicyChunk | null>(null);
+  // The last approval made here, followed until the sandbox loads it.
+  const [allowed, setAllowed] = useState<AllowedChange | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [bulkResult, setBulkResult] = useState<ApproveAllResult | null>(null);
 
@@ -129,7 +134,6 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
 
   const chunks = drafts.data?.chunks ?? [];
   const approvals = pendingApprovals(inbox.data?.chunks ?? []);
-  const columns = isWorkspaceAdmin ? 7 : 6;
   // What the toggle says while it is shut, which is the one of the four the
   // gateway is being asked for.
   const statusLabel = t(
@@ -185,6 +189,31 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
         <StackItem>
           <Alert variant="danger" isInline title="Draft action failed">
             {(actions.mutationError as Error).message}
+          </Alert>
+        </StackItem>
+      )}
+      {allowed && (
+        <StackItem>
+          <AllowTracker
+            key={allowed.version}
+            workspace={workspace}
+            sandboxName={sandboxName}
+            change={allowed}
+            onClose={() => setAllowed(null)}
+          />
+        </StackItem>
+      )}
+      {/* A reader is offered no decision, so the proposals waiting would
+          otherwise sit there with nothing to say who can act on them. */}
+      {!isWorkspaceAdmin && approvals.length > 0 && (
+        <StackItem>
+          <Alert
+            variant="info"
+            isInline
+            title={t('drafts.askAdmin.title')}
+            data-testid="drafts-ask-admin"
+          >
+            {t('drafts.askAdmin.body', { workspace })}
           </Alert>
         </StackItem>
       )}
@@ -369,12 +398,12 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
             <Thead>
               <Tr>
                 <Th screenReaderText="Expand" />
-                <Th>Rule</Th>
-                <Th>Status</Th>
-                <Th>Confidence</Th>
-                <Th>Denied</Th>
-                <Th>Proposed</Th>
-                {columns === 7 && <Th screenReaderText="Actions" />}
+                <Th>{t('drafts.columns.proposal')}</Th>
+                <Th>{t('drafts.columns.status')}</Th>
+                <Th>{t('drafts.columns.lastSeen')}</Th>
+                {draftColumns(isWorkspaceAdmin) === 5 && (
+                  <Th screenReaderText="Actions" />
+                )}
               </Tr>
             </Thead>
             {chunks.map((chunk, rowIndex) => (
@@ -387,6 +416,14 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
                 isGlobalPolicy={isGlobalPolicy}
                 onToggle={() => toggleExpand(chunk.id)}
                 onEdit={setEditingChunk}
+                onChange={setChangingChunk}
+                onAllowed={(allowedChunk, result) =>
+                  setAllowed({
+                    version: result.version,
+                    what: allowedWhat(allowedChunk),
+                    sinceMs: Date.now(),
+                  })
+                }
                 actions={actions}
                 rejecting={rejecting}
                 rejectReason={rejectReason}
@@ -401,6 +438,27 @@ const SandboxDraftsTab: React.FC<SandboxDraftsTabProps> = ({
       <StackItem>
         <DraftHistorySection workspace={workspace} sandboxName={sandboxName} />
       </StackItem>
+
+      {changingChunk && (
+        <ChangeProposalModal
+          chunk={changingChunk}
+          onClose={() => {
+            actions.edit.reset();
+            setChangingChunk(null);
+          }}
+          onSave={(chunkId, proposedRule) =>
+            actions.edit.mutate(
+              { chunkId, proposedRule },
+              { onSuccess: () => setChangingChunk(null) },
+            )
+          }
+          error={
+            actions.edit.isError
+              ? (actions.edit.error as Error).message
+              : undefined
+          }
+        />
+      )}
 
       <EditDraftModal
         chunk={editingChunk}

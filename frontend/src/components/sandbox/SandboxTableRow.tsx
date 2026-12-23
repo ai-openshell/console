@@ -13,7 +13,12 @@ import {
   Tooltip,
   Truncate,
 } from '@patternfly/react-core';
-import { ExclamationCircleIcon, SecurityIcon } from '@patternfly/react-icons';
+import {
+  ExclamationCircleIcon,
+  ListIcon,
+  SecurityIcon,
+  TerminalIcon,
+} from '@patternfly/react-icons';
 import { ActionsColumn, Td, Tr } from '@patternfly/react-table';
 
 import LabelsList from '../LabelsList';
@@ -274,6 +279,43 @@ const SandboxTableRow: React.FC<SandboxTableRowProps> = ({
         ) : (
           '-'
         )}
+      </Td>
+      {/* The two things most visits to a sandbox are for, one click from
+          the list rather than two through the menu. A terminal needs a
+          running sandbox; the logs are there in any phase. */}
+      <Td dataLabel={t('list.open')} modifier="nowrap">
+        <Flex
+          gap={{ default: 'gapMd' }}
+          flexWrap={{ default: 'nowrap' }}
+          alignItems={{ default: 'alignItemsCenter' }}
+        >
+          {onOpenTerminal && (
+            <FlexItem>
+              <Button
+                variant="link"
+                isInline
+                icon={<TerminalIcon />}
+                onClick={onOpenTerminal}
+                aria-label={t('list.terminalAria', { name })}
+                data-testid={`sandbox-terminal-${name}`}
+              >
+                {t('list.terminal')}
+              </Button>
+            </FlexItem>
+          )}
+          <FlexItem>
+            <Button
+              variant="link"
+              isInline
+              icon={<ListIcon />}
+              onClick={onViewLogs}
+              aria-label={t('list.logsAria', { name })}
+              data-testid={`sandbox-logs-${name}`}
+            >
+              {t('list.logs')}
+            </Button>
+          </FlexItem>
+        </Flex>
       </Td>
       <Td isActionCell>
         <ActionsColumn items={actionItems} />
