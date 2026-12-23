@@ -183,8 +183,12 @@ describe('New agent', () => {
     cy.get('[data-testid="agent-provider"]').select('new');
     cy.get('[data-testid="agent-key"]')
       .should('be.visible')
-      .and('have.attr', 'required')
-      .and('have.attr', 'aria-describedby', 'agent-key-help');
+      .and('have.attr', 'required');
+    cy.get('[data-testid="agent-key"]').should(
+      'have.attr',
+      'aria-describedby',
+      'agent-key-help',
+    );
     cy.get('#agent-key-help').should(
       'contain',
       'Required to create an agent or save its provider for Advanced settings.',
