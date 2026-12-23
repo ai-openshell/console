@@ -400,6 +400,7 @@ describe('SandboxListPage list', () => {
       const { container } = renderPage();
       const newAgent = screen.getByTestId('new-agent-populated');
       expect(newAgent).toBeInTheDocument();
+      expect(newAgent).toHaveClass('pf-m-primary');
       expect(
         container.querySelector('[aria-label="Sandbox actions"]'),
       ).not.toContainElement(newAgent);

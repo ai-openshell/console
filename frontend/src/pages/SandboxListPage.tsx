@@ -322,7 +322,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
     <>
       <div className="pf-v6-u-mb-sm">
         <Button
-          variant="link"
+          variant="primary"
           onClick={() =>
             navigate(`/workspaces/${encodeURIComponent(workspace)}/new-agent`)
           }
