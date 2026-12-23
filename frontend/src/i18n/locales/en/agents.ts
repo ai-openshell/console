@@ -49,6 +49,9 @@ export default {
   newProviderFor: 'Add a new {{provider}} API key',
   newProvider: 'Add an OpenAI API key',
   apiKey: 'OpenAI API key',
+  apiKeyHelp:
+    'Required to create an agent or save its provider for Advanced settings.',
+  startFromAgent: 'Start from {{agent}}',
   create: 'Create agent',
   advanced: 'Advanced settings',
   cancel: 'Cancel',

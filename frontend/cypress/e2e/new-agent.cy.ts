@@ -183,7 +183,16 @@ describe('New agent', () => {
     cy.get('[data-testid="agent-provider"]').select('new');
     cy.get('[data-testid="agent-key"]')
       .should('be.visible')
-      .type('secret-for-test');
+      .and('have.attr', 'required')
+      .and('have.attr', 'aria-describedby', 'agent-key-help');
+    cy.get('#agent-key-help').should(
+      'contain',
+      'Required to create an agent or save its provider for Advanced settings.',
+    );
+    cy.get('[data-testid="agent-save-provider"]').should('not.exist');
+    cy.get('[data-testid="create-agent"]').should('be.disabled');
+    cy.get('[data-testid="agent-key"]').type('secret-for-test');
+    cy.get('[data-testid="agent-save-provider"]').should('be.enabled');
     cy.get('[data-testid="create-agent"]').should('be.enabled');
     cy.get('[data-testid="agent-choice"]').select('team-opencode');
     cy.get('[data-testid="agent-provider"] option:first').should('be.selected');
@@ -268,12 +277,31 @@ describe('New agent', () => {
       },
     ]);
     cy.visit('/workspaces/default/new-agent');
-    cy.get('[data-testid="agent-choice"]').select('opencode');
-    cy.get('[data-testid="agent-provider"]').select('existing:team-openai');
+    cy.get('[data-testid="agent-choice"] option[value="opencode"]').should(
+      'not.exist',
+    );
     cy.contains('Ask a workspace admin to finish setup').should('be.visible');
     cy.get('[data-testid="agent-provider"] option[value="new"]').should(
       'not.exist',
     );
+    cy.get('[data-testid="create-agent"]').should('be.disabled');
+  });
+
+  it('hides workspace starter and template choices without a compatible provider', () => {
+    cy.intercept('GET', '/api/v1/auth/whoami', {
+      subject: 'test-user-id',
+      roles: ['user'],
+    });
+    cy.intercept('GET', '/api/v1/workspaces/default/members', [
+      { principalSubject: 'test-user-id', role: 'USER' },
+    ]);
+    cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', [
+      { ...binding.profile, scope: 'workspace', resourceVersion: 1 },
+    ]);
+    cy.intercept('GET', '/api/v1/workspaces/default/providers', []);
+    cy.visit('/workspaces/default/new-agent');
+    cy.get('[data-testid="agent-choice"] option').should('have.length', 1);
+    cy.contains('Ask a workspace admin to finish setup').should('be.visible');
     cy.get('[data-testid="create-agent"]').should('be.disabled');
   });
 
@@ -699,6 +727,15 @@ describe('New agent', () => {
       expect(starts[0].command).to.deep.equal(['opencode']);
       const config = JSON.parse(starts[0].environment.OPENCODE_CONFIG_CONTENT);
       expect(config.model).to.equal('openshell/gpt-4o-mini');
+      expect(config.provider.openshell.options.baseURL).to.equal(
+        binding.baseUrl,
+      );
+      expect(config.provider.openshell.options.apiKey).to.equal(
+        '{env:OPENAI_API_KEY}',
+      );
+      expect(
+        config.provider.openshell.models['gpt-4o-mini'].limit.output,
+      ).to.equal(binding.models[0].outputLimit);
       expect(JSON.stringify(starts[0])).not.to.include('secret-for-test');
     });
   });

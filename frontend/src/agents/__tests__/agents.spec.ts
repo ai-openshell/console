@@ -15,8 +15,9 @@ import {
   starterEnvironment,
   starterTemplate,
 } from '../agents';
-import { BINDINGS, resolveChoice } from '../catalog';
+import { BINDINGS, offeredBindings, resolveChoice } from '../catalog';
 import { STARTERS } from '../starters';
+import launchContract from './launch-contract.json';
 
 const starter = STARTERS[0];
 const binding = BINDINGS[0];
@@ -42,6 +43,28 @@ const provider: Provider = {
 };
 
 describe('verified agent resources', () => {
+  it('launches every offered pairing with the verifier contract', () => {
+    const offered = STARTERS.filter((item) => !item.hidden).flatMap((item) =>
+      offeredBindings(item).flatMap((providerBinding) =>
+        providerBinding.models.map((model) => ({
+          id: `${item.id}/${providerBinding.id}/${model.id}`,
+          choice: { starter: item, binding: providerBinding, model },
+        })),
+      ),
+    );
+    expect(offered.map(({ id }) => id).sort()).toEqual(
+      Object.keys(launchContract).sort(),
+    );
+    for (const { id, choice: offeredChoice } of offered) {
+      const { OPENCODE_CONFIG_CONTENT, ...environment } =
+        starterEnvironment(offeredChoice);
+      expect({
+        ...environment,
+        OPENCODE_CONFIG_CONTENT: JSON.parse(OPENCODE_CONFIG_CONTENT),
+      }).toEqual(launchContract[id as keyof typeof launchContract]);
+    }
+  });
+
   it('accepts cosmetic template changes but not workload or command changes', () => {
     const request = starterTemplate(starter, 'team-agent', 'Team agent');
     const template: SandboxTemplate = {

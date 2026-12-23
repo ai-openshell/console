@@ -29,6 +29,76 @@ import {
 
 const starters = readStarters();
 const bindings = readBindings();
+const launchContract = JSON.parse(
+  readFileSync(
+    new URL(
+      "../../frontend/src/agents/__tests__/launch-contract.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+
+test("the verifier uses the same launch contract for every offered pairing", () => {
+  const offered = starters
+    .filter((starter) => !starter.hidden)
+    .flatMap((starter) =>
+      bindings
+        .filter((binding) => binding.agentId === starter.id && !binding.hidden)
+        .flatMap((binding) =>
+          binding.models.map((model) => ({
+            id: `${starter.id}/${binding.id}/${model.id}`,
+            starter,
+            binding,
+            model,
+          })),
+        ),
+    );
+  assert.deepEqual(
+    offered.map(({ id }) => id).sort(),
+    Object.keys(launchContract).sort(),
+  );
+  for (const { id, starter, binding, model } of offered) {
+    const { OPENCODE_CONFIG_CONTENT, ...environment } = launchEnvironment(
+      starter,
+      binding,
+      model,
+    );
+    assert.deepEqual(
+      {
+        ...environment,
+        OPENCODE_CONFIG_CONTENT: JSON.parse(OPENCODE_CONFIG_CONTENT),
+      },
+      launchContract[id],
+    );
+    const standIn = launchEnvironment(
+      starter,
+      binding,
+      model,
+      "http://model.test:9000",
+    );
+    const standInConfig = JSON.parse(standIn.OPENCODE_CONFIG_CONTENT);
+    assert.deepEqual(
+      {
+        ...standIn,
+        OPENCODE_CONFIG_CONTENT: {
+          ...standInConfig,
+          provider: {
+            ...standInConfig.provider,
+            openshell: {
+              ...standInConfig.provider.openshell,
+              options: {
+                ...standInConfig.provider.openshell.options,
+                baseURL: binding.baseUrl,
+              },
+            },
+          },
+        },
+      },
+      launchContract[id],
+    );
+  }
+});
 
 test("every starter in the repository can be checked", () => {
   assert.ok(starters.length > 0);

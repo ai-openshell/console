@@ -181,6 +181,103 @@ describe('SandboxTerminalTab', () => {
     expect(screen.getByTestId('terminal-error')).toHaveTextContent('agent');
   });
 
+  it('sends a queued launch once after a poll interrupts socket setup', () => {
+    const launch = { type: 'start' as const, command: ['opencode'] };
+    queueAgentLaunch('team a', 'agent-1', launch);
+    const choice = resolveChoice(
+      STARTERS[0].id,
+      BINDINGS[0].id,
+      BINDINGS[0].defaultModelId,
+    );
+    const props = {
+      workspace: 'team a',
+      sandboxName: 'agent-1',
+      phase: 'READY' as const,
+    };
+    const { rerender } = render(
+      <SandboxTerminalTab {...props} agentChoice={choice} />,
+    );
+    const interrupted = lastSocket();
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    act(() => interrupted.open());
+    expect(interrupted.closed).toBe(true);
+    expect(interrupted.sent).toEqual([]);
+
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+    const retried = lastSocket();
+    act(() => retried.open());
+    expect(retried.sent).toEqual([JSON.stringify(launch)]);
+    act(() => interrupted.open());
+    expect(interrupted.sent).toEqual([]);
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+  });
+
+  it('discards an interrupted launch when verification rejects the provider', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const choice = resolveChoice(
+      STARTERS[0].id,
+      BINDINGS[0].id,
+      BINDINGS[0].defaultModelId,
+    );
+    const props = {
+      workspace: 'team a',
+      sandboxName: 'agent-1',
+      phase: 'READY' as const,
+    };
+    const { rerender } = render(
+      <SandboxTerminalTab {...props} agentChoice={choice} />,
+    );
+    const interrupted = lastSocket();
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    act(() => interrupted.open());
+    rerender(<SandboxTerminalTab {...props} agentUnavailable />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+  });
+
+  it('does not retry a queued launch after a socket error before sending', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const { rerender } = renderAgentTab();
+    act(() => lastSocket().onerror?.());
+    expect(screen.getByTestId('terminal-error')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentPending
+      />,
+    );
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentChoice={resolveChoice(
+          STARTERS[0].id,
+          BINDINGS[0].id,
+          BINDINGS[0].defaultModelId,
+        )}
+      />,
+    );
+    expect(FakeSocket.sockets).toHaveLength(2);
+  });
+
   it('does not replace an open shell when attached-provider verification restarts', () => {
     const choice = resolveChoice(
       STARTERS[0].id,

@@ -226,7 +226,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
                   <FormSelectOption
                     key={item.id}
                     value={item.id}
-                    label={`Start from ${item.displayName}`}
+                    label={t('startFromAgent', { agent: item.displayName })}
                   />
                 ))}
               </FormSelect>

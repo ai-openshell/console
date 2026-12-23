@@ -121,13 +121,17 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
   const [isCut, setCut] = useState(false);
   // Closes the socket and disposes the terminal of the session that is open.
   const sessionCleanupRef = useRef<(() => void) | null>(null);
+  // A one-click launch is consumed from the page handoff once, but stays here
+  // until its start frame is sent. A provider poll may interrupt socket setup.
+  const pendingLaunchRef = useRef<TerminalStartMessage | null>(null);
   // The socket can open after a provider/profile poll has invalidated the
   // choice captured when connect() created it.
-  const agentAllowedRef = useRef(false);
+  const agentStatusRef = useRef({ allowed: false, pending: false });
   useLayoutEffect(() => {
-    agentAllowedRef.current = Boolean(
-      agentChoice && !agentPending && !agentUnavailable,
-    );
+    agentStatusRef.current = {
+      allowed: Boolean(agentChoice && !agentPending && !agentUnavailable),
+      pending: Boolean(agentPending),
+    };
   }, [agentChoice, agentPending, agentUnavailable]);
 
   // The options form. They apply to the next session; the one that is open
@@ -197,12 +201,20 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
       if (!current) {
         return;
       }
-      if (kind === 'agent' && !agentAllowedRef.current) {
-        ws.close();
-        setError(t('agentUnavailable'));
+      if (kind === 'agent' && !agentStatusRef.current.allowed) {
+        const retryWhenVerified =
+          agentStatusRef.current.pending && pendingLaunchRef.current === start;
+        disconnect();
+        if (!retryWhenVerified) {
+          pendingLaunchRef.current = null;
+          setError(t('agentUnavailable'));
+        }
         return;
       }
       ws.send(JSON.stringify(start));
+      if (kind === 'agent' && pendingLaunchRef.current === start) {
+        pendingLaunchRef.current = null;
+      }
       setConnected(true);
     };
 
@@ -215,6 +227,9 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     ws.onclose = (event) => {
       if (!current) {
         return;
+      }
+      if (kind === 'agent' && pendingLaunchRef.current === start) {
+        pendingLaunchRef.current = null;
       }
       setConnected(false);
       if (!event.reason) {
@@ -235,6 +250,9 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     ws.onerror = () => {
       if (!current) {
         return;
+      }
+      if (kind === 'agent' && pendingLaunchRef.current === start) {
+        pendingLaunchRef.current = null;
       }
       setError('Terminal connection failed');
       setConnected(false);
@@ -276,7 +294,10 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
       setExitCode(null);
       setCut(false);
     }
-    return disconnect;
+    return () => {
+      disconnect();
+      pendingLaunchRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace, sandboxName, isReady]);
 
@@ -286,14 +307,24 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     if (agentPending || !isReady || sessionCleanupRef.current) return;
     // A queued launch is not authority: a changed provider/profile must not
     // start an agent merely because the creation page queued a terminal frame.
-    const launch = takeAgentLaunch(workspace, sandboxName);
-    const verifiedLaunch = agentChoice ? launch : undefined;
+    const launch =
+      pendingLaunchRef.current ?? takeAgentLaunch(workspace, sandboxName);
+    const verifiedLaunch =
+      agentChoice && !agentUnavailable ? launch : undefined;
+    pendingLaunchRef.current = verifiedLaunch ?? null;
     startRef.current = verifiedLaunch ?? {
       type: 'start',
     };
     connect(verifiedLaunch ? 'agent' : 'shell');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspace, sandboxName, isReady, agentPending]);
+  }, [
+    workspace,
+    sandboxName,
+    isReady,
+    agentPending,
+    agentChoice,
+    agentUnavailable,
+  ]);
 
   // Toggling the theme recolours the session that is open. Reconnecting for
   // it would throw away whatever is on the screen and whatever is running.
@@ -311,12 +342,14 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
       return;
     }
     setOptionsError(null);
+    pendingLaunchRef.current = null;
     startRef.current = message;
     connect(Object.keys(message).length > 1 ? 'custom' : 'shell');
   };
 
   const startAgent = () => {
-    if (!isReady || !agentAllowedRef.current || !agentChoice) return;
+    if (!isReady || !agentStatusRef.current.allowed || !agentChoice) return;
+    pendingLaunchRef.current = null;
     startRef.current = {
       type: 'start',
       command: agentChoice.starter.command,
@@ -498,7 +531,10 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
             actionLinks={
               <Button
                 variant="link"
-                onClick={() => connect()}
+                onClick={() => {
+                  pendingLaunchRef.current = null;
+                  connect();
+                }}
                 isDisabled={!isReady}
               >
                 Reconnect

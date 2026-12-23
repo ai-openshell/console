@@ -122,10 +122,30 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({ workspace }) => {
       ),
     ),
   );
-  const templateOptions = (templatesQuery.data ?? []).flatMap((item) =>
+  const matchingTemplateOptions = (templatesQuery.data ?? []).flatMap((item) =>
     availableStarters
       .filter((starter) => isStarterTemplate(item, starter))
       .map((starter) => ({ starter, template: item })),
+  );
+  // Workspace users cannot create the missing profile/provider/template. Only
+  // offer a starter if they already have everything needed to launch it.
+  const selectableStarters = availableStarters.filter(
+    (item) =>
+      isWorkspaceAdmin ||
+      (matchingTemplateOptions.some(({ starter }) => starter.id === item.id) &&
+        offeredBindings(item).some((binding) =>
+          (providersQuery.data ?? []).some((provider) =>
+            isStarterProvider(
+              provider,
+              profilesQuery.data ?? [],
+              binding,
+              workspace,
+            ),
+          ),
+        )),
+  );
+  const templateOptions = matchingTemplateOptions.filter(
+    ({ starter }) => isWorkspaceAdmin || selectableStarters.includes(starter),
   );
   const templatesBlockChoices = availableStarters.some((item) =>
     (templatesQuery.data ?? []).some(
@@ -139,7 +159,7 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({ workspace }) => {
   );
   const starter =
     selectedOption?.starter ??
-    availableStarters.find((item) => item.id === choice);
+    selectableStarters.find((item) => item.id === choice);
   const template = selectedOption?.template;
   const advancedTemplate = template;
   const bindings = starter
@@ -436,6 +456,7 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({ workspace }) => {
           {!isWorkspaceAdmin &&
             (profileConflict ||
               templatesBlockChoices ||
+              selectableStarters.length < availableStarters.length ||
               (selectedChoice &&
                 (!template || !compatibleProviders.length))) && (
               <Alert variant="info" isInline title={t('adminSetupTitle')}>
@@ -456,7 +477,7 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({ workspace }) => {
               }}
             >
               <FormSelectOption value="" label={t('chooseAgent')} />
-              {availableStarters
+              {selectableStarters
                 .filter(
                   (item) =>
                     !(templatesQuery.data ?? []).some(
@@ -612,16 +633,26 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({ workspace }) => {
             <FormGroup
               label={selectedBinding?.credentialLabel ?? t('apiKey')}
               fieldId="agent-key"
+              isRequired
             >
               <TextInput
                 id="agent-key"
                 data-testid="agent-key"
                 type="password"
                 autoComplete="off"
+                isRequired
+                aria-describedby="agent-key-help"
                 value={apiKey}
                 isDisabled={busy || !!sandboxName}
                 onChange={(_event, value) => setApiKey(value)}
               />
+              <FormHelperText>
+                <HelperText>
+                  <HelperTextItem id="agent-key-help">
+                    {t('apiKeyHelp')}
+                  </HelperTextItem>
+                </HelperText>
+              </FormHelperText>
             </FormGroup>
           )}
           {progress && (

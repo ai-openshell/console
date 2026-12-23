@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AlertVariant,
@@ -104,6 +104,21 @@ const VerifiedAgentTerminal: React.FC<{
   ]);
   const providers = useAgentAttachedProviders(workspace, providerNames);
   const profiles = useProviderProfiles(workspace);
+  // Cached query results are not fresh verification for this terminal view.
+  // A successful initial refetch or a later successful poll must be newer
+  // than the values present when this attachment set was first observed.
+  const baseline = useRef({
+    providerSet: '',
+    providerUpdates: [] as number[],
+    profileUpdate: 0,
+  });
+  if (baseline.current.providerSet !== providerSet) {
+    baseline.current = {
+      providerSet,
+      providerUpdates: providers.map((provider) => provider.dataUpdatedAt),
+      profileUpdate: profiles.dataUpdatedAt,
+    };
+  }
   const [verification, setVerification] = useState({
     providerSet: '',
     providerNames: [] as string[],
@@ -141,7 +156,8 @@ const VerifiedAgentTerminal: React.FC<{
   const recorded = recordedChoice(sandbox);
   const verifiedProviders = providers.flatMap((provider, index) =>
     initialCheckComplete &&
-    verification.providerNames.includes(providerNames[index]) &&
+    (verification.providerNames.includes(providerNames[index]) ||
+      provider.dataUpdatedAt > baseline.current.providerUpdates[index]) &&
     !provider.isError &&
     !provider.isFetching &&
     provider.data
@@ -150,7 +166,8 @@ const VerifiedAgentTerminal: React.FC<{
   );
   const choice =
     initialCheckComplete &&
-    verification.profilesVerified &&
+    (verification.profilesVerified ||
+      profiles.dataUpdatedAt > baseline.current.profileUpdate) &&
     !profiles.isError &&
     !profiles.isFetching &&
     recorded &&

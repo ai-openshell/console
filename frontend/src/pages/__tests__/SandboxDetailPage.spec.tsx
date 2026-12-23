@@ -360,77 +360,111 @@ describe('SandboxDetailPage', () => {
     );
   });
 
-  it('does not trust cached model provider data after a failed fresh read', async () => {
-    mockFlags = { ...mockFlags, terminal: true };
-    const starter = STARTERS[0];
-    const binding = BINDINGS[0];
-    const choice = resolveChoice(
-      starter.id,
-      binding.id,
-      binding.defaultModelId,
-    )!;
-    const attached = {
-      metadata: {
-        id: 'p',
-        name: 'model-provider',
-        workspace: 'team-a',
-        resourceVersion: 1,
-        createdAtMs: 0,
-      },
-      type: binding.profile.id,
-      profileWorkspace: 'team-a',
-      credentialNames: [binding.credentialEnv],
-    };
-    mockUseSandbox.mockReturnValue({
-      isLoading: false,
-      isError: false,
-      data: {
-        ...sandbox,
+  it.each(['provider', 'profile'] as const)(
+    'does not trust cached %s data after a failed fresh read, but accepts a later poll',
+    async (failed) => {
+      mockFlags = { ...mockFlags, terminal: true };
+      const starter = STARTERS[0];
+      const binding = BINDINGS[0];
+      const choice = resolveChoice(
+        starter.id,
+        binding.id,
+        binding.defaultModelId,
+      )!;
+      const attached = {
         metadata: {
-          ...sandbox.metadata,
-          annotations: {
-            ...choiceAnnotations(choice),
-            [AGENT_ANNOTATIONS.command]: JSON.stringify(starter.command),
+          id: 'p',
+          name: 'model-provider',
+          workspace: 'team-a',
+          resourceVersion: 1,
+          createdAtMs: 0,
+        },
+        type: binding.profile.id,
+        profileWorkspace: 'team-a',
+        credentialNames: [binding.credentialEnv],
+      };
+      mockUseSandbox.mockReturnValue({
+        isLoading: false,
+        isError: false,
+        data: {
+          ...sandbox,
+          metadata: {
+            ...sandbox.metadata,
+            annotations: {
+              ...choiceAnnotations(choice),
+              [AGENT_ANNOTATIONS.command]: JSON.stringify(starter.command),
+            },
+          },
+          spec: {
+            ...sandbox.spec,
+            image: starter.image,
+            providers: ['model-provider'],
           },
         },
-        spec: {
-          ...sandbox.spec,
-          image: starter.image,
-          providers: ['model-provider'],
+      });
+      const refetch = jest.fn().mockResolvedValue({
+        isError: failed === 'provider',
+        data: attached,
+      });
+      mockUseAgentAttachedProviders.mockReturnValue([
+        {
+          data: attached,
+          dataUpdatedAt: 1,
+          isError: false,
+          isFetching: false,
+          refetch,
         },
-      },
-    });
-    const refetch = jest
-      .fn()
-      .mockResolvedValue({ isError: true, data: attached });
-    mockUseAgentAttachedProviders.mockReturnValue([
-      { data: attached, isError: false, isFetching: false, refetch },
-    ]);
-    mockUseProviderProfiles.mockReturnValue({
-      data: [{ ...binding.profile, scope: 'workspace', resourceVersion: 1 }],
-      isError: false,
-      isFetching: false,
-      refetch: jest.fn().mockResolvedValue({
+      ]);
+      mockUseProviderProfiles.mockReturnValue({
+        data: [{ ...binding.profile, scope: 'workspace', resourceVersion: 1 }],
+        dataUpdatedAt: 1,
         isError: false,
-        data: [{ ...binding.profile, scope: 'workspace' }],
-      }),
-    });
-    render(
-      <MemoryRouter>
-        <SandboxDetailPage
-          workspace="team-a"
-          sandboxName="agent-1"
-          activeTab="terminal"
-        />
-      </MemoryRouter>,
-    );
-    expect(screen.getByTestId('agent-terminal')).toBeInTheDocument();
-    await waitFor(() => expect(refetch).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(lastTerminalProps()?.agentUnavailable).toBe(true),
-    );
-    expect(lastTerminalProps()?.agentPending).not.toBe(true);
-    expect(lastTerminalProps()?.agentChoice).toBeUndefined();
-    expect(lastTerminalProps()?.agentUnavailable).toBe(true);
-  });
+        isFetching: false,
+        refetch: jest.fn().mockResolvedValue({
+          isError: failed === 'profile',
+          data: [{ ...binding.profile, scope: 'workspace' }],
+        }),
+      });
+      const page = () => (
+        <MemoryRouter>
+          <SandboxDetailPage
+            workspace="team-a"
+            sandboxName="agent-1"
+            activeTab="terminal"
+          />
+        </MemoryRouter>
+      );
+      const view = render(page());
+      expect(screen.getByTestId('agent-terminal')).toBeInTheDocument();
+      await waitFor(() => expect(refetch).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(lastTerminalProps()?.agentUnavailable).toBe(true),
+      );
+      expect(lastTerminalProps()?.agentPending).not.toBe(true);
+      expect(lastTerminalProps()?.agentChoice).toBeUndefined();
+      expect(lastTerminalProps()?.agentUnavailable).toBe(true);
+
+      // Re-rendering cached data alone is not a successful network verification.
+      view.rerender(page());
+      expect(lastTerminalProps()?.agentChoice).toBeUndefined();
+      mockUseAgentAttachedProviders.mockReturnValue([
+        {
+          data: attached,
+          dataUpdatedAt: failed === 'provider' ? 2 : 1,
+          isError: false,
+          isFetching: false,
+          refetch,
+        },
+      ]);
+      mockUseProviderProfiles.mockReturnValue({
+        data: [{ ...binding.profile, scope: 'workspace', resourceVersion: 1 }],
+        dataUpdatedAt: failed === 'profile' ? 2 : 1,
+        isError: false,
+        isFetching: false,
+        refetch: jest.fn(),
+      });
+      view.rerender(page());
+      expect(lastTerminalProps()?.agentChoice).toEqual(choice);
+    },
+  );
 });
