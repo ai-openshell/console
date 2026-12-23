@@ -184,11 +184,14 @@ export type CreatedSandbox = {
 // create is in flight. A failed write does not fail the mutation, since the
 // sandbox exists; it is in the result.
 //
-// `onCreated` runs whether or not the page is still open, so a page that has
-// been left can still have its outcome told elsewhere.
+// `onCreated` and `onCreateError` run whether or not the page is still open,
+// so a page that has been left can still have its outcome told elsewhere.
 export const useCreateSandboxWithApprovalMode = (
   workspace: string,
-  options: { onCreated?: (created: CreatedSandbox) => void } = {},
+  options: {
+    onCreated?: (created: CreatedSandbox) => void;
+    onCreateError?: (error: Error) => void;
+  } = {},
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -215,5 +218,6 @@ export const useCreateSandboxWithApprovalMode = (
         }),
       ]);
     },
+    onError: (error) => options.onCreateError?.(error),
   });
 };

@@ -367,9 +367,17 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
     };
   }, []);
   // The approval mode is written by the mutation itself, so it is written
-  // whether or not the page is still open. What follows is said here while
+  // whether or not the page is still open. The outcome is shown inline while
   // the page is open, and by a toast once it has been left.
   const create = useCreateSandboxWithApprovalMode(workspace, {
+    onCreateError: (error) => {
+      if (!isOpen.current) {
+        addAlert(
+          t('create.away.failed', { message: error.message }),
+          AlertVariant.danger,
+        );
+      }
+    },
     onCreated: ({ sandbox, approvalModeFailure }) => {
       if (isOpen.current) return;
       const name = sandbox.metadata.name;

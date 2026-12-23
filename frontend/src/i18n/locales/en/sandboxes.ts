@@ -50,9 +50,11 @@ export default {
   },
   create: {
     // Said by a toast when the Create sandbox page was left while the create
-    // was in flight, and it has finished since. {{name}} is the sandbox's.
+    // was in flight, and it has finished since. {{name}} is the sandbox's;
+    // {{message}} is the gateway's create error.
     away: {
       created: 'Sandbox "{{name}}" created',
+      failed: "Couldn't create the sandbox: {{message}}",
       // {{key}} is the setting's name, {{mode}} the mode that was asked for.
       approvalModeFailed:
         'Sandbox "{{name}}" was created, but its approval mode was not set. Set {{key}} to {{mode}} on its Settings tab.',
