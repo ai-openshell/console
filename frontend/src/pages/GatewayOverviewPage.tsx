@@ -859,7 +859,7 @@ const GatewayOverviewPage: React.FC = () => {
                         {t('getStarted.workspace')}
                       </Link>
                     </ProgressStep>
-                    {/* Providers are a tab of the workspace's own page. */}
+                    {/* Providers have their own workspace section. */}
                     <ProgressStep
                       id="get-started-provider"
                       titleId="get-started-provider-title"
@@ -868,7 +868,7 @@ const GatewayOverviewPage: React.FC = () => {
                       description={t('getStarted.providerDetail')}
                     >
                       <Link
-                        to="/workspaces/default"
+                        to="/workspaces/default/providers"
                         data-testid="get-started-provider-link"
                       >
                         {t('getStarted.provider')}

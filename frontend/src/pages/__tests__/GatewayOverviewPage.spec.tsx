@@ -251,7 +251,7 @@ describe('GatewayOverviewPage', () => {
     ).toBeInTheDocument();
     expect(started.getByTestId('get-started-provider-link')).toHaveAttribute(
       'href',
-      '/workspaces/default',
+      '/workspaces/default/providers',
     );
     expect(started.getByTestId('get-started-sandbox-link')).toHaveAttribute(
       'href',
