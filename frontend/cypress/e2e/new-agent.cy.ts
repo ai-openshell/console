@@ -16,6 +16,82 @@ const metadata = (
   labels,
 });
 
+const prepareExistingAgent = (
+  failProfileRefresh = false,
+  delayedReady = false,
+) => {
+  const profile = {
+    ...binding.profile,
+    scope: 'workspace',
+    resourceVersion: 1,
+  };
+  let profileReads = 0;
+  cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', (req) => {
+    profileReads += 1;
+    req.reply(
+      failProfileRefresh && profileReads > 2
+        ? { statusCode: 503, body: { message: 'Profile refresh failed' } }
+        : [profile],
+    );
+  });
+  cy.intercept('GET', '/api/v1/workspaces/default/providers', [
+    {
+      metadata: metadata('team-openai', {}),
+      type: binding.profile.id,
+      profileWorkspace: 'default',
+      credentialNames: ['OPENAI_API_KEY'],
+    },
+  ]);
+  cy.intercept('GET', '/api/v1/workspaces/default/providers/team-openai', {
+    metadata: metadata('team-openai', {}),
+    type: binding.profile.id,
+    profileWorkspace: 'default',
+    credentialNames: ['OPENAI_API_KEY'],
+  });
+  cy.intercept('GET', '/api/v1/workspaces/default/templates/team-opencode', {
+    metadata: metadata(
+      'team-opencode',
+      {
+        'console.openshell.ai/starter': 'opencode',
+        'console.openshell.ai/command': '["opencode"]',
+      },
+      { 'console.openshell.ai/kind': 'agent' },
+    ),
+    spec: { workload: { image } },
+  });
+  let created: Record<string, any> | undefined;
+  cy.intercept(
+    'GET',
+    /\/api\/v1\/workspaces\/default\/sandboxes\/[^/]+$/,
+    (req) => {
+      req.reply(
+        created
+          ? {
+              delay: delayedReady ? 1000 : 0,
+              body: {
+                metadata: metadata(created.name, created.annotations),
+                spec: { image, providers: created.providers },
+                status: { phase: 'READY', currentPolicyVersion: 1 },
+              },
+            }
+          : { statusCode: 404, body: { error: 'not found' } },
+      );
+    },
+  );
+  cy.intercept(
+    'POST',
+    '/api/v1/workspaces/default/sandboxes/from-template',
+    (req) => {
+      created = req.body;
+      req.reply({
+        metadata: metadata(req.body.name, req.body.annotations),
+        spec: { image, providers: req.body.providers },
+        status: { phase: 'PROVISIONING', currentPolicyVersion: 1 },
+      });
+    },
+  ).as('createdAgentSandbox');
+};
+
 describe('New agent', () => {
   beforeEach(() => {
     interceptAll();
@@ -142,6 +218,169 @@ describe('New agent', () => {
     cy.get('[data-testid="create-agent"]').should('be.disabled');
   });
 
+  it('lets a workspace user choose an existing provider without offering a new key', () => {
+    cy.intercept('GET', '/api/v1/auth/whoami', {
+      subject: 'test-user-id',
+      roles: ['user'],
+    });
+    cy.intercept('GET', '/api/v1/workspaces/default/members', [
+      { principalSubject: 'test-user-id', role: 'USER' },
+    ]);
+    cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', [
+      { ...binding.profile, scope: 'workspace', resourceVersion: 1 },
+    ]);
+    cy.intercept('GET', '/api/v1/workspaces/default/providers', [
+      {
+        metadata: metadata('team-openai', {}),
+        type: binding.profile.id,
+        profileWorkspace: 'default',
+        credentialNames: ['OPENAI_API_KEY'],
+      },
+    ]);
+    cy.visit('/workspaces/default/new-agent');
+    cy.get('[data-testid="agent-choice"]').select('team-opencode');
+    cy.get('[data-testid="agent-provider"]')
+      .find('option')
+      .should('have.length', 2);
+    cy.get('[data-testid="agent-provider"]').select('existing:team-openai');
+    cy.get('[data-testid="agent-key"]').should('not.exist');
+    cy.get('[data-testid="create-agent"]').should('be.enabled');
+  });
+
+  it('tells a workspace user to ask an admin when the starter is not installed', () => {
+    cy.intercept('GET', '/api/v1/auth/whoami', {
+      subject: 'test-user-id',
+      roles: ['user'],
+    });
+    cy.intercept('GET', '/api/v1/workspaces/default/members', [
+      { principalSubject: 'test-user-id', role: 'USER' },
+    ]);
+    cy.intercept('GET', '/api/v1/workspaces/default/templates', []);
+    cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', [
+      { ...binding.profile, scope: 'workspace', resourceVersion: 1 },
+    ]);
+    cy.intercept('GET', '/api/v1/workspaces/default/providers', [
+      {
+        metadata: metadata('team-openai', {}),
+        type: binding.profile.id,
+        profileWorkspace: 'default',
+        credentialNames: ['OPENAI_API_KEY'],
+      },
+    ]);
+    cy.visit('/workspaces/default/new-agent');
+    cy.get('[data-testid="agent-choice"]').select('opencode');
+    cy.get('[data-testid="agent-provider"]').select('existing:team-openai');
+    cy.contains('Ask a workspace admin to finish setup').should('be.visible');
+    cy.get('[data-testid="agent-provider"] option[value="new"]').should(
+      'not.exist',
+    );
+    cy.get('[data-testid="create-agent"]').should('be.disabled');
+  });
+
+  it('explains a conflicting profile instead of leaving an empty agent picker', () => {
+    cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', [
+      {
+        ...binding.profile,
+        scope: 'workspace',
+        resourceVersion: 1,
+        networkEndpoints: [
+          { ...binding.profile.networkEndpoints[0], ports: [8443] },
+        ],
+      },
+    ]);
+    cy.visit('/workspaces/default/new-agent');
+    cy.contains('The workspace has a changed OpenCode profile').should(
+      'be.visible',
+    );
+    cy.get('a[href="/provider-profiles"]').should('be.visible');
+    cy.get('[data-testid="create-agent"]').should('be.disabled');
+  });
+
+  it('directs non-admin users to an admin when a starter profile conflicts', () => {
+    cy.intercept('GET', '/api/v1/auth/whoami', {
+      subject: 'test-user-id',
+      roles: ['user'],
+    });
+    cy.intercept('GET', '/api/v1/workspaces/default/members', [
+      { principalSubject: 'test-user-id', role: 'USER' },
+    ]);
+    cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', [
+      {
+        ...binding.profile,
+        scope: 'workspace',
+        resourceVersion: 1,
+        networkEndpoints: [
+          { ...binding.profile.networkEndpoints[0], ports: [8443] },
+        ],
+      },
+    ]);
+    cy.visit('/workspaces/default/new-agent');
+    cy.contains('Ask a workspace admin to finish setup').should('be.visible');
+    cy.get('a[href="/provider-profiles"]').should('not.exist');
+    cy.get('[data-testid="create-agent"]').should('be.disabled');
+  });
+
+  it('explains when a changed template reserves the built-in starter name', () => {
+    cy.intercept('GET', '/api/v1/workspaces/default/templates', [
+      {
+        metadata: metadata(
+          'opencode',
+          {
+            'console.openshell.ai/starter': 'opencode',
+            'console.openshell.ai/command': '["opencode"]',
+          },
+          { 'console.openshell.ai/kind': 'agent' },
+        ),
+        spec: { workload: { image, environment: { OVERRIDE: 'true' } } },
+      },
+    ]);
+    cy.visit('/workspaces/default/new-agent');
+    cy.contains('The workspace has a different template named opencode').should(
+      'be.visible',
+    );
+    cy.get('[data-testid="create-agent"]').should('be.disabled');
+  });
+
+  it('does not launch from cached profiles after a failed refresh', () => {
+    prepareExistingAgent(true);
+    cy.visit('/workspaces/default/new-agent');
+    cy.get('[data-testid="agent-choice"]').select('team-opencode');
+    cy.get('[data-testid="agent-provider"]').select('existing:team-openai');
+    cy.get('[data-testid="create-agent"]').click();
+    cy.wait('@createdAgentSandbox');
+    cy.get('[data-testid="agent-retry-opening"]')
+      .scrollIntoView()
+      .should('be.visible');
+    cy.url().should('include', '/new-agent');
+  });
+
+  it('does not redirect or launch after leaving during readiness polling', () => {
+    prepareExistingAgent(false, true);
+    cy.visit('/workspaces/default/new-agent');
+    cy.get('[data-testid="agent-choice"]').select('team-opencode');
+    cy.get('[data-testid="agent-provider"]').select('existing:team-openai');
+    cy.get('[data-testid="create-agent"]').click();
+    cy.wait('@createdAgentSandbox');
+    cy.contains('a', 'Cancel').click();
+    cy.url().should('not.include', '/new-agent');
+    cy.wait(1100);
+    cy.url().should('not.include', '?tab=terminal');
+  });
+
+  it('does not redirect after leaving during retry of an existing sandbox', () => {
+    prepareExistingAgent(true, true);
+    cy.visit('/workspaces/default/new-agent');
+    cy.get('[data-testid="agent-choice"]').select('team-opencode');
+    cy.get('[data-testid="agent-provider"]').select('existing:team-openai');
+    cy.get('[data-testid="create-agent"]').click();
+    cy.wait('@createdAgentSandbox');
+    cy.get('[data-testid="agent-retry-opening"]').scrollIntoView().click();
+    cy.contains('a', 'Cancel').click();
+    cy.url().should('not.include', '/new-agent');
+    cy.wait(1100);
+    cy.url().should('not.include', '?tab=terminal');
+  });
+
   it('can retry after provisioning a provider without retaining its key', () => {
     cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', [
       { ...binding.profile, scope: 'workspace', resourceVersion: 1 },
@@ -262,9 +501,27 @@ describe('New agent', () => {
       scope: 'workspace',
       resourceVersion: 1,
     };
-    cy.intercept('GET', '/api/v1/workspaces/default/provider-profiles', [
+    let profileImported = false;
+    cy.intercept(
+      'GET',
+      '/api/v1/workspaces/default/provider-profiles',
+      (req) => {
+        req.reply(profileImported ? [profile] : []);
+      },
+    );
+    cy.intercept(
+      'GET',
+      '/api/v1/workspaces/default/provider-profiles/opencode-openai',
       profile,
-    ]);
+    );
+    cy.intercept(
+      'POST',
+      '/api/v1/workspaces/default/provider-profiles',
+      (req) => {
+        profileImported = true;
+        req.reply({ imported: true, profiles: [profile] });
+      },
+    ).as('importAgentProfile');
     let providerCreated = false;
     let templateCreated = false;
     let createdSandbox: Record<string, any> | undefined;
@@ -396,6 +653,12 @@ describe('New agent', () => {
     cy.get('[data-testid="agent-provider"]').select('new');
     cy.get('[data-testid="agent-key"]').type('secret-for-test');
     cy.get('[data-testid="create-agent"]').click();
+    cy.wait('@importAgentProfile')
+      .its('request.body')
+      .then((body) => {
+        expect(body.profiles[0].id).to.equal('opencode-openai');
+        expect(JSON.stringify(body)).not.to.include('secret-for-test');
+      });
     cy.wait('@createAgentProvider')
       .its('request.body')
       .then((body) => {

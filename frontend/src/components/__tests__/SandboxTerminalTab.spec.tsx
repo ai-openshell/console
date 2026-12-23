@@ -160,6 +160,80 @@ describe('SandboxTerminalTab', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('does not send an agent start if verification is lost before the socket opens', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const { rerender } = renderAgentTab();
+    const pending = lastSocket();
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentUnavailable
+      />,
+    );
+    act(() => pending.open());
+    expect(pending.sent).toEqual([]);
+    expect(pending.closed).toBe(true);
+    expect(screen.getByTestId('terminal-error')).toHaveTextContent('agent');
+  });
+
+  it('does not replace an open shell when attached-provider verification restarts', () => {
+    const choice = resolveChoice(
+      STARTERS[0].id,
+      BINDINGS[0].id,
+      BINDINGS[0].defaultModelId,
+    );
+    const props = {
+      workspace: 'team a',
+      sandboxName: 'agent-1',
+      phase: 'READY' as const,
+    };
+    const { rerender } = render(
+      <SandboxTerminalTab {...props} agentChoice={choice} />,
+    );
+    const shell = lastSocket();
+    act(() => shell.open());
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    expect(shell.closed).toBe(false);
+    expect(FakeSocket.sockets).toHaveLength(1);
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(shell.closed).toBe(false);
+    expect(FakeSocket.sockets).toHaveLength(1);
+  });
+
+  it('does not replace an open agent when its provider becomes unavailable', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const { rerender } = renderAgentTab();
+    const agent = lastSocket();
+    act(() => agent.open());
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentPending
+      />,
+    );
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentUnavailable
+      />,
+    );
+    expect(agent.closed).toBe(false);
+    expect(FakeSocket.sockets).toHaveLength(1);
+    expect(screen.getByTestId('agent-unavailable')).toBeInTheDocument();
+  });
+
   it('starts an agent once and leaves reconnect as a shell unless explicitly requested', () => {
     const environment = { OPENCODE_CONFIG_CONTENT: '{"model":"test"}' };
     queueAgentLaunch('team a', 'agent-1', {
@@ -177,19 +251,28 @@ describe('SandboxTerminalTab', () => {
     act(() => lastSocket().open());
     expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
     fireEvent.click(screen.getByTestId('terminal-start-agent'));
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
     act(() => lastSocket().open());
     expect(JSON.parse(lastSocket().sent[0] as string).command).toEqual([
       'opencode',
     ]);
   });
 
-  it('confirms before replacing an active OpenCode session, but cancellation leaves it alone', () => {
+  it('confirms before replacing an active shell or OpenCode session, but cancellation leaves it alone', () => {
     renderAgentTab();
     const first = lastSocket();
     act(() => first.open());
     const button = screen.getByRole('button', { name: 'Start OpenCode' });
     expect(screen.getByTestId('terminal-options')).toHaveClass('pf-v6-u-mt-xs');
     fireEvent.click(button);
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Unsaved work in the current session may be lost',
+    );
+    expect(first.closed).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(first.closed).toBe(false);
+    fireEvent.click(button);
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
     const pending = lastSocket();
     expect(first.closed).toBe(true);
     expect(
@@ -310,6 +393,7 @@ describe('SandboxTerminalTab', () => {
     renderAgentTab();
     act(() => lastSocket().open());
     fireEvent.click(screen.getByRole('button', { name: 'Start OpenCode' }));
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
     act(() => lastSocket().onclose?.({ reason: '' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     act(() => lastSocket().open());

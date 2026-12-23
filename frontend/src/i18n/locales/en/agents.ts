@@ -8,8 +8,33 @@ export default {
   conflict: 'Existing resource conflict',
   profileConflict:
     'The workspace has a changed OpenCode profile. Resolve it in Provider profiles before creating an agent.',
+  providerProfilesLink: 'Provider profiles',
   templateConflict:
     'The workspace has a different template named opencode. Rename or remove it in Templates before using the built-in starter.',
+  adminSetupTitle: 'Ask a workspace admin to finish setup',
+  adminSetupRequired:
+    'An admin must add the verified starter template and a compatible model provider before you can create this agent.',
+  existingProviderHelp:
+    'Choose a compatible model provider already in this workspace.',
+  selectVerified: 'Select a verified agent and provider.',
+  choiceChanged: 'Agent choice changed; start a new attempt.',
+  profileDiffers:
+    'Profile {{name}} differs from the checked starter; it will not be replaced.',
+  profileImportFailed: 'Profile {{name}} could not be imported.',
+  importedProfileMismatch:
+    'Imported profile {{name}} does not match the starter.',
+  providerIncompatibleProfile:
+    'Provider {{name}} is not compatible with the checked {{profile}} profile.',
+  providerExists: 'Provider {{name}} already exists; choose another name.',
+  providerIncompatibleStarter:
+    'Provider {{name}} is not compatible with the checked starter.',
+  keyRequired: 'Enter the {{label}} to resume provider creation.',
+  requiredCredentialMissing:
+    'The {{profile}} profile has no required credential.',
+  templateDiffers:
+    'Template {{name}} differs from the checked starter; it will not be replaced.',
+  templateRemoved: 'Template {{name}} was removed. Select another template.',
+  sandboxExists: 'Sandbox {{name}} already exists; it will not be replaced.',
   agent: 'Agent',
   chooseAgent: 'Choose an agent',
   provider: 'Model provider',
@@ -27,8 +52,6 @@ export default {
   create: 'Create agent',
   advanced: 'Advanced settings',
   cancel: 'Cancel',
-  enterKeyFirst:
-    'Enter an OpenAI API key before saving a provider for Advanced settings.',
   saveProviderFirst:
     'Save the provider explicitly before opening Advanced settings.',
   saveProvider: 'Save provider for Advanced settings',
@@ -58,11 +81,8 @@ export default {
     'This closes the current terminal session and starts a new OpenCode session. Unsaved work in the current session may be lost.',
   confirmNewSession: 'Start new session',
   cancelReplace: 'Cancel',
-  startAgentHelp:
-    'Automatic launch instructions do not survive a page refresh. Start a new OpenCode session explicitly.',
   templateSource: 'Template source',
   blankTemplate: 'Blank template',
-  starterTemplate: 'Start from OpenCode',
   displayName: 'Display name',
   templateDescription: 'Description',
   verifiedTemplateHelp:

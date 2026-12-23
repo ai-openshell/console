@@ -395,6 +395,17 @@ describe('SandboxListPage list', () => {
       expect(selectorInput()).toHaveValue('team=nobody');
     });
 
+    it('keeps New agent available outside the populated sandbox toolbar', () => {
+      mockUseSandboxes.mockReturnValue(listOf(makeSandbox('agent-1')));
+      const { container } = renderPage();
+      const newAgent = screen.getByTestId('new-agent-populated');
+      expect(newAgent).toBeInTheDocument();
+      expect(
+        container.querySelector('[aria-label="Sandbox actions"]'),
+      ).not.toContainElement(newAgent);
+      expect(screen.queryByTestId('new-agent-empty')).not.toBeInTheDocument();
+    });
+
     it('says the same in the card view', () => {
       mockUseSandboxes.mockImplementation((_workspace, selector) =>
         selector ? listOf() : listOf(makeSandbox('agent-1')),

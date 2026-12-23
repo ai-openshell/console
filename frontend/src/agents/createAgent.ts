@@ -1,4 +1,5 @@
 import { getSandbox } from '../api/sandboxes';
+import englishAgents from '../i18n/locales/en/agents';
 import {
   createProvider,
   getProvider,
@@ -70,6 +71,23 @@ export type CreateAgentOptions = {
   key?: string;
   attempt: AgentAttempt;
   onProgress?: (step: Progress) => void;
+  t?: (key: string, values?: Record<string, string>) => string;
+};
+
+const message = (
+  options: Pick<CreateAgentOptions, 't'>,
+  key: string,
+  values?: Record<string, string>,
+): string => {
+  if (options.t) return options.t(key, values);
+  // Non-React callers (the resource tests) have no translation hook. The
+  // page supplies its useI18n translator for user-facing errors.
+  const template = englishAgents[key as keyof typeof englishAgents];
+  if (typeof template !== 'string') return key;
+  return template.replace(
+    /{{(\w+)}}/g,
+    (_match, variable: string) => values?.[variable] ?? '',
+  );
 };
 
 export const saveAgentProvider = async ({
@@ -79,31 +97,32 @@ export const saveAgentProvider = async ({
   key,
   attempt,
   onProgress,
+  ...options
 }: CreateAgentOptions): Promise<string> => {
   const { binding } = choice;
   const profileId = binding.profile.id;
   if (
     attempt.choiceId !== `${choice.starter.id}/${binding.id}/${choice.model.id}`
   )
-    throw new Error('Agent choice changed; start a new attempt.');
+    throw new Error(message(options, 'choiceChanged'));
   onProgress?.('profile');
   let profiles = await listProviderProfiles(workspace);
   let profile = profiles.find(
     (item) => item.id === profileId && item.scope === 'workspace',
   );
   if (profile && !isStarterProfile(profile, binding)) {
-    throw new Error(
-      `Profile ${profileId} differs from the checked starter; it will not be replaced.`,
-    );
+    throw new Error(message(options, 'profileDiffers', { name: profileId }));
   }
   if (!profile) {
     const imported = await importProviderProfiles(workspace, [binding.profile]);
     if (!imported.imported)
-      throw new Error(`Profile ${profileId} could not be imported.`);
+      throw new Error(
+        message(options, 'profileImportFailed', { name: profileId }),
+      );
     profile = await getProviderProfile(workspace, profileId);
     if (!isStarterProfile(profile, binding))
       throw new Error(
-        `Imported profile ${profileId} does not match the starter.`,
+        message(options, 'importedProfileMismatch', { name: profileId }),
       );
     profiles = await listProviderProfiles(workspace);
   }
@@ -114,7 +133,10 @@ export const saveAgentProvider = async ({
     const provider = await getProvider(workspace, selectedProvider);
     if (!isStarterProvider(provider, profiles, binding, workspace)) {
       throw new Error(
-        `Provider ${selectedProvider} is not compatible with the checked ${binding.displayName} profile.`,
+        message(options, 'providerIncompatibleProfile', {
+          name: selectedProvider,
+          profile: binding.displayName,
+        }),
       );
     }
   } else {
@@ -123,7 +145,7 @@ export const saveAgentProvider = async ({
     );
     if (existing && !attempt.providerAttempted) {
       throw new Error(
-        `Provider ${selectedProvider} already exists; choose another name.`,
+        message(options, 'providerExists', { name: selectedProvider }),
       );
     }
     if (
@@ -131,20 +153,24 @@ export const saveAgentProvider = async ({
       !isStarterProvider(existing, profiles, binding, workspace)
     ) {
       throw new Error(
-        `Provider ${selectedProvider} is not compatible with the checked starter.`,
+        message(options, 'providerIncompatibleStarter', {
+          name: selectedProvider,
+        }),
       );
     }
     if (!existing) {
       if (!key)
         throw new Error(
-          `Enter the ${binding.credentialLabel} to resume provider creation.`,
+          message(options, 'keyRequired', { label: binding.credentialLabel }),
         );
       const credential = profile.credentials.find((item) =>
         item.envVars?.includes(binding.credentialEnv),
       );
       if (!credential)
         throw new Error(
-          `The ${binding.displayName} profile has no required credential.`,
+          message(options, 'requiredCredentialMissing', {
+            profile: binding.displayName,
+          }),
         );
       attempt.providerAttempted = true;
       await createProvider(workspace, {
@@ -173,12 +199,12 @@ export const createAgent = async (
   if (existingTemplate) {
     if (!isStarterTemplate(existingTemplate, starter)) {
       throw new Error(
-        `Template ${templateName} differs from the checked starter; it will not be replaced.`,
+        message(options, 'templateDiffers', { name: templateName }),
       );
     }
   } else if (template) {
     throw new Error(
-      `Template ${templateName} was removed. Select another template.`,
+      message(options, 'templateRemoved', { name: templateName }),
     );
   } else {
     await createTemplate(workspace, starterTemplate(starter));
@@ -200,7 +226,7 @@ export const createAgent = async (
       existingSandbox.spec.providers[0] !== selectedProvider
     ) {
       throw new Error(
-        `Sandbox ${attempt.sandboxName} already exists; it will not be replaced.`,
+        message(options, 'sandboxExists', { name: attempt.sandboxName }),
       );
     }
     attempt.sandbox = existingSandbox;

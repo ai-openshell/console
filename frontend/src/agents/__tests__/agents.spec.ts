@@ -86,6 +86,22 @@ describe('verified agent resources', () => {
     expect(isStarterProfile({ ...profile, scope: 'platform' }, binding)).toBe(
       false,
     );
+    for (const change of [
+      { ports: [8443] },
+      { tls: 'NETWORK_TLS_PASSTHROUGH' },
+      { credentialSigning: 'sigv4' },
+      { mcp: {} },
+    ]) {
+      expect(
+        isStarterProfile(
+          {
+            ...profile,
+            networkEndpoints: [{ ...profile.networkEndpoints![0], ...change }],
+          },
+          binding,
+        ),
+      ).toBe(false);
+    }
   });
 
   it('renders the selected model and limits without a secret', () => {
@@ -131,13 +147,52 @@ describe('verified agent resources', () => {
     };
     expect(recordedChoice(sandbox)).toEqual(choice);
     expect(
-      matchesAgentSandbox(sandbox, choice, provider, [profile], 'team-a'),
+      matchesAgentSandbox(sandbox, choice, [provider], [profile], 'team-a'),
     ).toBe(true);
     expect(
       matchesAgentSandbox(
         sandbox,
         choice,
-        { ...provider, credentialNames: [] },
+        [{ ...provider, credentialNames: [] }],
+        [profile],
+        'team-a',
+      ),
+    ).toBe(false);
+    const otherProvider = {
+      ...provider,
+      metadata: { ...provider.metadata, name: 'git-token' },
+      credentialNames: [],
+    };
+    const withOtherProvider = {
+      ...sandbox,
+      spec: {
+        ...sandbox.spec,
+        providers: ['git-token', provider.metadata.name],
+      },
+    };
+    expect(
+      matchesAgentSandbox(
+        withOtherProvider,
+        choice,
+        [otherProvider, provider],
+        [profile],
+        'team-a',
+      ),
+    ).toBe(true);
+    expect(
+      matchesAgentSandbox(
+        withOtherProvider,
+        choice,
+        [otherProvider],
+        [profile],
+        'team-a',
+      ),
+    ).toBe(false);
+    expect(
+      matchesAgentSandbox(
+        { ...sandbox, spec: { ...sandbox.spec, providers: ['git-token'] } },
+        choice,
+        [provider],
         [profile],
         'team-a',
       ),

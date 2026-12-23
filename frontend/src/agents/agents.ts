@@ -87,20 +87,18 @@ export const isStarterProfile = (
     profile.networkEndpoints?.length === expected.networkEndpoints?.length &&
     profile.networkEndpoints?.every((endpoint, index) => {
       const rule = expected.networkEndpoints?.[index];
-      return (
-        endpoint.host === rule?.host &&
-        endpoint.port === rule?.port &&
-        endpoint.protocol === rule?.protocol &&
-        endpoint.access === rule?.access &&
-        endpoint.enforcement === rule?.enforcement &&
-        !endpoint.rules?.length &&
-        !endpoint.denyRules?.length &&
-        !endpoint.allowedIps?.length &&
-        !endpoint.allowUninspectedCredentials &&
-        !endpoint.requestBodyCredentialRewrite &&
-        !endpoint.websocketCredentialRewrite &&
-        !endpoint.path
-      );
+      if (!rule) return false;
+      // Protojson omits unset fields. Compare the complete endpoint rather
+      // than an allowlist of fields that can silently miss a new gateway knob.
+      const canonical = (value: typeof endpoint) =>
+        JSON.stringify(
+          Object.fromEntries(
+            Object.entries(value)
+              .filter(([, field]) => field !== undefined)
+              .sort(([left], [right]) => left.localeCompare(right)),
+          ),
+        );
+      return canonical(endpoint) === canonical(rule);
     }) === true
   );
 };
@@ -144,17 +142,18 @@ export const recordedChoice = (sandbox: Sandbox): AgentChoice | undefined => {
 export const matchesAgentSandbox = (
   sandbox: Sandbox,
   choice: AgentChoice,
-  provider: Provider | undefined,
+  providers: Provider[],
   profiles: ProviderProfile[],
   workspace: string,
 ): boolean =>
   sandbox.spec.image === choice.starter.image &&
   sandbox.metadata.annotations?.[AGENT_ANNOTATIONS.command] ===
     JSON.stringify(choice.starter.command) &&
-  sandbox.spec.providers?.length === 1 &&
-  !!provider &&
-  sandbox.spec.providers[0] === provider.metadata.name &&
-  isStarterProvider(provider, profiles, choice.binding, workspace);
+  providers.some(
+    (provider) =>
+      sandbox.spec.providers?.includes(provider.metadata.name) &&
+      isStarterProvider(provider, profiles, choice.binding, workspace),
+  );
 
 export const starterEnvironment = ({
   starter,

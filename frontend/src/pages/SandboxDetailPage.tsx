@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   AlertVariant,
@@ -31,7 +31,7 @@ import type { ApiError } from '../api/client';
 import { useDraftPolicy, useSandboxPolicy } from '../api/policy';
 import {
   useProviderExpiry,
-  useProvider,
+  useAgentAttachedProviders,
   useProviderProfiles,
 } from '../api/providers';
 import {
@@ -94,19 +94,71 @@ const VerifiedAgentTerminal: React.FC<{
   sandboxName: string;
   phase: SandboxPhase;
 }> = ({ sandbox, workspace, sandboxName, phase }) => {
-  // Fetch the attached provider by name. The list New agent loaded before
-  // creating it can still be cached when the sandbox detail page opens.
-  const provider = useProvider(workspace, sandbox.spec.providers?.[0] ?? '');
+  // Read every attached provider. Other credentials may be attached after the
+  // agent was created, and the model provider need not stay first.
+  const providerNames = sandbox.spec.providers ?? [];
+  const providerSet = JSON.stringify([
+    workspace,
+    sandboxName,
+    ...providerNames,
+  ]);
+  const providers = useAgentAttachedProviders(workspace, providerNames);
   const profiles = useProviderProfiles(workspace);
+  const [verification, setVerification] = useState({
+    providerSet: '',
+    providerNames: [] as string[],
+    profilesVerified: false,
+  });
+  useEffect(() => {
+    let active = true;
+    // Cached resources are not sufficient to start an agent. Verify the
+    // current attachment set and profile for this detail view first.
+    void Promise.allSettled([
+      ...providers.map((provider) => provider.refetch()),
+      profiles.refetch(),
+    ]).then((results) => {
+      if (!active) return;
+      const succeeded = (result: (typeof results)[number]) =>
+        result.status === 'fulfilled' &&
+        !result.value.isError &&
+        result.value.data != null;
+      setVerification({
+        providerSet,
+        providerNames: providerNames.filter((_name, index) =>
+          succeeded(results[index]),
+        ),
+        profilesVerified: succeeded(results[providerNames.length]),
+      });
+    });
+    return () => {
+      active = false;
+    };
+    // The verification belongs to this attachment set; poll results must not
+    // restart the terminal session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providerSet]);
+  const initialCheckComplete = verification.providerSet === providerSet;
   const recorded = recordedChoice(sandbox);
+  const verifiedProviders = providers.flatMap((provider, index) =>
+    initialCheckComplete &&
+    verification.providerNames.includes(providerNames[index]) &&
+    !provider.isError &&
+    !provider.isFetching &&
+    provider.data
+      ? [provider.data]
+      : [],
+  );
   const choice =
+    initialCheckComplete &&
+    verification.profilesVerified &&
+    !profiles.isError &&
+    !profiles.isFetching &&
     recorded &&
-    provider.data &&
     profiles.data &&
     matchesAgentSandbox(
       sandbox,
       recorded,
-      provider.data,
+      verifiedProviders,
       profiles.data,
       workspace,
     )
@@ -118,8 +170,18 @@ const VerifiedAgentTerminal: React.FC<{
       sandboxName={sandboxName}
       phase={phase}
       agentChoice={choice}
-      agentPending={provider.isLoading || profiles.isLoading}
-      agentUnavailable={!choice && !provider.isLoading && !profiles.isLoading}
+      agentPending={
+        !initialCheckComplete ||
+        profiles.isLoading ||
+        profiles.isFetching ||
+        providers.some((provider) => provider.isFetching)
+      }
+      agentUnavailable={
+        initialCheckComplete &&
+        !choice &&
+        !providers.some((provider) => provider.isFetching) &&
+        !profiles.isFetching
+      }
     />
   );
 };

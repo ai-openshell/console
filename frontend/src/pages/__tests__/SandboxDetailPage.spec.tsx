@@ -1,8 +1,11 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import SandboxDetailPage from '../SandboxDetailPage';
 import type { Sandbox } from '../../types';
+import { choiceAnnotations, AGENT_ANNOTATIONS } from '../../agents/agents';
+import { BINDINGS, resolveChoice } from '../../agents/catalog';
+import { STARTERS } from '../../agents/starters';
 
 let mockFlags = {
   terminal: false,
@@ -40,6 +43,26 @@ jest.mock('../../api/policy', () => ({
 
 jest.mock('../../api/providers', () => ({
   useProviderExpiry: jest.fn(() => ({ expiring: [], expired: [] })),
+  useAgentAttachedProviders: jest.fn(),
+  useProviderProfiles: jest.fn(),
+}));
+
+const mockTerminalProps: Array<{
+  agentChoice?: unknown;
+  agentPending?: boolean;
+  agentUnavailable?: boolean;
+}> = [];
+const lastTerminalProps = () => mockTerminalProps[mockTerminalProps.length - 1];
+jest.mock('../../components/sandbox/SandboxTerminalTab', () => ({
+  __esModule: true,
+  default: (props: {
+    agentChoice?: unknown;
+    agentPending?: boolean;
+    agentUnavailable?: boolean;
+  }) => {
+    mockTerminalProps.push(props);
+    return <div data-testid="agent-terminal" />;
+  },
 }));
 
 jest.mock('../../app/AlertContext', () => ({
@@ -92,7 +115,13 @@ jest.mock('../../components/sandbox/SandboxSettingsTab', () => ({
 }));
 
 import { useSandbox } from '../../api/sandboxes';
+import {
+  useAgentAttachedProviders,
+  useProviderProfiles,
+} from '../../api/providers';
 const mockUseSandbox = useSandbox as jest.Mock;
+const mockUseAgentAttachedProviders = useAgentAttachedProviders as jest.Mock;
+const mockUseProviderProfiles = useProviderProfiles as jest.Mock;
 
 const sandbox: Sandbox = {
   metadata: {
@@ -151,6 +180,7 @@ describe('SandboxDetailPage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockAttentionProps.length = 0;
+    mockTerminalProps.length = 0;
     mockFlags = { ...mockFlags, settings: true };
   });
 
@@ -214,5 +244,193 @@ describe('SandboxDetailPage', () => {
     expect(
       screen.queryByTestId('settings-tab-content'),
     ).not.toBeInTheDocument();
+  });
+
+  it('verifies a model provider even when another attached provider comes first', async () => {
+    mockFlags = { ...mockFlags, terminal: true };
+    const starter = STARTERS[0];
+    const binding = BINDINGS[0];
+    const choice = resolveChoice(
+      starter.id,
+      binding.id,
+      binding.defaultModelId,
+    )!;
+    const modelProvider = {
+      metadata: {
+        id: 'model',
+        name: 'model-provider',
+        workspace: 'team-a',
+        resourceVersion: 1,
+        createdAtMs: 0,
+      },
+      type: binding.profile.id,
+      profileWorkspace: 'team-a',
+      credentialNames: [binding.credentialEnv],
+    };
+    const agentSandbox: Sandbox = {
+      ...sandbox,
+      metadata: {
+        ...sandbox.metadata,
+        annotations: {
+          ...choiceAnnotations(choice),
+          [AGENT_ANNOTATIONS.command]: JSON.stringify(starter.command),
+        },
+      },
+      spec: {
+        ...sandbox.spec,
+        image: starter.image,
+        providers: ['git-token', modelProvider.metadata.name],
+      },
+    };
+    const otherResult = {
+      data: {
+        ...modelProvider,
+        metadata: { ...modelProvider.metadata, name: 'git-token' },
+        credentialNames: [],
+      },
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn().mockResolvedValue({
+        isError: false,
+        data: { metadata: { name: 'git-token' } },
+      }),
+    };
+    const modelResult = {
+      data: modelProvider,
+      isError: false,
+      isFetching: false,
+      refetch: jest
+        .fn()
+        .mockResolvedValue({ isError: false, data: modelProvider }),
+    };
+    const profileResult = {
+      data: [{ ...binding.profile, scope: 'workspace', resourceVersion: 1 }],
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn().mockResolvedValue({
+        isError: false,
+        data: [{ ...binding.profile, scope: 'workspace' }],
+      }),
+    };
+    mockUseAgentAttachedProviders.mockReturnValue([otherResult, modelResult]);
+    mockUseProviderProfiles.mockReturnValue(profileResult);
+    mockUseSandbox.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: agentSandbox,
+    });
+    const page = () => (
+      <MemoryRouter>
+        <SandboxDetailPage
+          workspace="team-a"
+          sandboxName="agent-1"
+          activeTab="terminal"
+        />
+      </MemoryRouter>
+    );
+    const view = render(page());
+    expect(lastTerminalProps()?.agentChoice).toBeUndefined();
+    await waitFor(() =>
+      expect(lastTerminalProps()?.agentChoice).toEqual(choice),
+    );
+    expect(otherResult.refetch).toHaveBeenCalled();
+    expect(modelResult.refetch).toHaveBeenCalled();
+    expect(profileResult.refetch).toHaveBeenCalled();
+
+    mockUseAgentAttachedProviders.mockReturnValue([
+      otherResult,
+      { ...modelResult, isFetching: true },
+    ]);
+    view.rerender(page());
+    expect(lastTerminalProps()?.agentPending).toBe(true);
+    expect(lastTerminalProps()?.agentChoice).toBeUndefined();
+
+    mockUseAgentAttachedProviders.mockReturnValue([otherResult]);
+    mockUseSandbox.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        ...agentSandbox,
+        spec: { ...agentSandbox.spec, providers: ['git-token'] },
+      },
+    });
+    view.rerender(page());
+    await waitFor(() =>
+      expect(lastTerminalProps()?.agentChoice).toBeUndefined(),
+    );
+  });
+
+  it('does not trust cached model provider data after a failed fresh read', async () => {
+    mockFlags = { ...mockFlags, terminal: true };
+    const starter = STARTERS[0];
+    const binding = BINDINGS[0];
+    const choice = resolveChoice(
+      starter.id,
+      binding.id,
+      binding.defaultModelId,
+    )!;
+    const attached = {
+      metadata: {
+        id: 'p',
+        name: 'model-provider',
+        workspace: 'team-a',
+        resourceVersion: 1,
+        createdAtMs: 0,
+      },
+      type: binding.profile.id,
+      profileWorkspace: 'team-a',
+      credentialNames: [binding.credentialEnv],
+    };
+    mockUseSandbox.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        ...sandbox,
+        metadata: {
+          ...sandbox.metadata,
+          annotations: {
+            ...choiceAnnotations(choice),
+            [AGENT_ANNOTATIONS.command]: JSON.stringify(starter.command),
+          },
+        },
+        spec: {
+          ...sandbox.spec,
+          image: starter.image,
+          providers: ['model-provider'],
+        },
+      },
+    });
+    const refetch = jest
+      .fn()
+      .mockResolvedValue({ isError: true, data: attached });
+    mockUseAgentAttachedProviders.mockReturnValue([
+      { data: attached, isError: false, isFetching: false, refetch },
+    ]);
+    mockUseProviderProfiles.mockReturnValue({
+      data: [{ ...binding.profile, scope: 'workspace', resourceVersion: 1 }],
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn().mockResolvedValue({
+        isError: false,
+        data: [{ ...binding.profile, scope: 'workspace' }],
+      }),
+    });
+    render(
+      <MemoryRouter>
+        <SandboxDetailPage
+          workspace="team-a"
+          sandboxName="agent-1"
+          activeTab="terminal"
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('agent-terminal')).toBeInTheDocument();
+    await waitFor(() => expect(refetch).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(lastTerminalProps()?.agentUnavailable).toBe(true),
+    );
+    expect(lastTerminalProps()?.agentPending).not.toBe(true);
+    expect(lastTerminalProps()?.agentChoice).toBeUndefined();
+    expect(lastTerminalProps()?.agentUnavailable).toBe(true);
   });
 });

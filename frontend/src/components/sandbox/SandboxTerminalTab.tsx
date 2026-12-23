@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActionGroup,
   Alert,
@@ -121,6 +121,14 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
   const [isCut, setCut] = useState(false);
   // Closes the socket and disposes the terminal of the session that is open.
   const sessionCleanupRef = useRef<(() => void) | null>(null);
+  // The socket can open after a provider/profile poll has invalidated the
+  // choice captured when connect() created it.
+  const agentAllowedRef = useRef(false);
+  useLayoutEffect(() => {
+    agentAllowedRef.current = Boolean(
+      agentChoice && !agentPending && !agentUnavailable,
+    );
+  }, [agentChoice, agentPending, agentUnavailable]);
 
   // The options form. They apply to the next session; the one that is open
   // keeps what it started with (startRef).
@@ -189,6 +197,11 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
       if (!current) {
         return;
       }
+      if (kind === 'agent' && !agentAllowedRef.current) {
+        ws.close();
+        setError(t('agentUnavailable'));
+        return;
+      }
       ws.send(JSON.stringify(start));
       setConnected(true);
     };
@@ -254,17 +267,23 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
   };
 
   useEffect(() => {
-    // Do not consume the one-time launch or open a shell while the profile
-    // and attached provider are still being verified.
-    if (agentPending) return;
+    // Only sandbox identity and readiness own the socket's lifetime. A
+    // provider attachment change must not close a running shell or agent.
     if (!isReady) {
       setConnected(false);
       setConfirmReplace(false);
       setError(null);
       setExitCode(null);
       setCut(false);
-      return;
     }
+    return disconnect;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace, sandboxName, isReady]);
+
+  useEffect(() => {
+    // Do not consume the one-time launch or open a shell while the profile
+    // and attached provider are still being verified.
+    if (agentPending || !isReady || sessionCleanupRef.current) return;
     // A queued launch is not authority: a changed provider/profile must not
     // start an agent merely because the creation page queued a terminal frame.
     const launch = takeAgentLaunch(workspace, sandboxName);
@@ -273,7 +292,6 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
       type: 'start',
     };
     connect(verifiedLaunch ? 'agent' : 'shell');
-    return disconnect;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace, sandboxName, isReady, agentPending]);
 
@@ -298,7 +316,7 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
   };
 
   const startAgent = () => {
-    if (!isReady || !agentChoice) return;
+    if (!isReady || !agentAllowedRef.current || !agentChoice) return;
     startRef.current = {
       type: 'start',
       command: agentChoice.starter.command,
@@ -315,7 +333,7 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     !error &&
     !isCut &&
     exitCode === null;
-  const replacingSession = connected && sessionKind !== 'shell';
+  const replacingSession = connected;
   const agentName = agentChoice?.starter.displayName ?? '';
   const agentButton = agentChoice && (
     <Button
