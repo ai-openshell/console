@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 type MockRole = {
@@ -84,6 +84,29 @@ jest.mock('../../pages/ProviderDetailPage', () => mockPage('provider'));
 jest.mock('../../pages/GlobalPolicyPage', () => mockPage('global-policy'));
 jest.mock('../../pages/SettingsPage', () => mockPage('settings'));
 jest.mock('../../pages/CreateSandboxPage', () => mockPage('create-sandbox'));
+jest.mock('../../pages/NewAgentPage', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const { Link } =
+    jest.requireActual<typeof import('react-router-dom')>('react-router-dom');
+  const MockNewAgentPage = ({ workspace }: { workspace: string }) => {
+    const [key, setKey] = React.useState('');
+    return (
+      <>
+        <input
+          aria-label="Agent key"
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+        />
+        <Link
+          to={`/workspaces/${workspace === 'team-a' ? 'team-b' : 'team-a'}/new-agent`}
+        >
+          Switch workspace
+        </Link>
+      </>
+    );
+  };
+  return { __esModule: true, default: MockNewAgentPage };
+});
 
 import AuthenticatedRoutes from '../AuthenticatedRoutes';
 
@@ -140,6 +163,15 @@ describe('AuthenticatedRoutes', () => {
 
     expect(screen.queryByTestId('create-sandbox')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Loading workspace')).toBeInTheDocument();
+  });
+
+  it('remounts the New agent form when the workspace changes', () => {
+    renderAt('/workspaces/team-a/new-agent');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Agent key' }), {
+      target: { value: 'secret-for-team-a' },
+    });
+    fireEvent.click(screen.getByRole('link', { name: 'Switch workspace' }));
+    expect(screen.getByRole('textbox', { name: 'Agent key' })).toHaveValue('');
   });
 
   // A platform page is for platform admins. The route does not decide that

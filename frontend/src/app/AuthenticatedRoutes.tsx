@@ -204,7 +204,7 @@ const NewAgentRoute: React.FC = () => {
         leaf="New agent"
       />
       <WorkspaceGate workspace={workspace}>
-        <NewAgentPage workspace={workspace} />
+        <NewAgentPage key={workspace} workspace={workspace} />
       </WorkspaceGate>
     </>
   );

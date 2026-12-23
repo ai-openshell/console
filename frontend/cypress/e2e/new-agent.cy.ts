@@ -2,6 +2,27 @@ import { interceptAll } from '../support/intercepts';
 import binding from '../../src/agents/bindings/opencode-openai.json';
 
 const image = 'ghcr.io/nvidia/openshell-community/sandboxes/base:latest';
+const navigateToAgentWorkspace = (workspace: string) => {
+  cy.window().then((win) => {
+    // Change the route without reloading the app, so the same route component
+    // receives a new workspace parameter.
+    win.history.pushState(
+      win.history.state,
+      '',
+      `/workspaces/${workspace}/new-agent`,
+    );
+    win.dispatchEvent(new win.PopStateEvent('popstate'));
+  });
+};
+
+const prepareOtherWorkspace = () => {
+  cy.intercept('GET', '/api/v1/workspaces/dev-team/templates', []).as(
+    'teamTemplates',
+  );
+  cy.intercept('GET', '/api/v1/workspaces/dev-team/providers', []);
+  cy.intercept('GET', '/api/v1/workspaces/dev-team/provider-profiles', []);
+};
+
 const metadata = (
   name: string,
   annotations: Record<string, string>,
@@ -231,6 +252,29 @@ describe('New agent', () => {
     cy.get('[data-testid="create-agent"]').should('be.disabled');
   });
 
+  it('clears the key and selection when switching between cached workspaces', () => {
+    prepareOtherWorkspace();
+    cy.visit('/workspaces/default/new-agent');
+    navigateToAgentWorkspace('dev-team');
+    cy.wait('@teamTemplates');
+    cy.get('[data-testid="agent-choice"]').should('have.value', '');
+    navigateToAgentWorkspace('default');
+    cy.get('[data-testid="agent-choice"]').select('opencode');
+    cy.get('[data-testid="agent-provider"]').select('new');
+    cy.get('[data-testid="agent-key"]').type('secret-for-test');
+    cy.get('[data-testid="create-agent"]').should('be.enabled');
+
+    navigateToAgentWorkspace('dev-team');
+    cy.url().should('include', '/workspaces/dev-team/new-agent');
+    cy.get('[data-testid="agent-choice"]').should('have.value', '');
+    cy.get('[data-testid="agent-provider"]').should('have.value', '');
+    cy.get('[data-testid="agent-key"]').should('not.exist');
+    cy.get('[data-testid="create-agent"]').should('be.disabled');
+    navigateToAgentWorkspace('default');
+    cy.get('[data-testid="agent-choice"]').should('have.value', '');
+    cy.get('[data-testid="agent-key"]').should('not.exist');
+  });
+
   it('lets a workspace user choose an existing provider without offering a new key', () => {
     cy.intercept('GET', '/api/v1/auth/whoami', {
       subject: 'test-user-id',
@@ -384,6 +428,28 @@ describe('New agent', () => {
       .scrollIntoView()
       .should('be.visible');
     cy.url().should('include', '/new-agent');
+  });
+
+  it('discards a failed opening attempt when switching workspaces', () => {
+    prepareOtherWorkspace();
+    prepareExistingAgent(true);
+    cy.visit('/workspaces/dev-team/new-agent');
+    cy.wait('@teamTemplates');
+    navigateToAgentWorkspace('default');
+    cy.get('[data-testid="agent-choice"]').select('team-opencode');
+    cy.get('[data-testid="agent-provider"]').select('existing:team-openai');
+    cy.get('[data-testid="create-agent"]').click();
+    cy.wait('@createdAgentSandbox');
+    cy.get('[data-testid="agent-retry-opening"]')
+      .scrollIntoView()
+      .should('be.visible');
+
+    navigateToAgentWorkspace('dev-team');
+    cy.get('[data-testid="agent-choice"]').should('have.value', '');
+    cy.get('[data-testid="agent-retry-opening"]').should('not.exist');
+    navigateToAgentWorkspace('default');
+    cy.get('[data-testid="agent-choice"]').should('have.value', '');
+    cy.get('[data-testid="agent-retry-opening"]').should('not.exist');
   });
 
   it('does not redirect or launch after leaving during readiness polling', () => {
