@@ -212,11 +212,12 @@ test("a denial is retained even after more than 5,000 later lines", async () => 
       response.write(logEvent("NET:OPEN DENIED before the tail"));
       for (let i = 0; i < 5001; i += 1)
         response.write(logEvent(`allowed ${i}`));
+      response.end();
     },
     async (base) => {
       const watch = watchDeniedLogs(base, "/logs/stream");
-      await watch.ready();
-      await new Promise((done) => setTimeout(done, 50));
+      await watch.ready().catch(() => {});
+      await watch.finished;
       const result = await watch.stop();
       assert.equal(result.denied.length, 1);
       assert.match(logDecisionFailures(result).join(" "), /replay limit/);
@@ -252,13 +253,14 @@ test("log warnings, stream errors and saturated backfills fail closed", async ()
     logEvent("allowed") + logEvent("allowed again"),
   ]) {
     await withLogStream(
-      (response) => response.write(event),
+      (response) => response.end(event),
       async (base) => {
         const watch = watchDeniedLogs(base, "/logs/stream", {
           backfillLimit: 2,
         });
-        await watch.ready();
-        await new Promise((done) => setTimeout(done, 20));
+        // A warning can arrive in the same chunk as the connection marker.
+        await watch.ready().catch(() => {});
+        await watch.finished;
         const result = await watch.stop();
         assert.ok(logDecisionFailures(result).length > 0, event);
       },

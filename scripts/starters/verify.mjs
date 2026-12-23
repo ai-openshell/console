@@ -364,6 +364,7 @@ export const watchDeniedLogs = (
       await ready;
       if (failures.length) throw new Error(failures.join("; "));
     },
+    finished: worker,
     stop,
   };
 };
