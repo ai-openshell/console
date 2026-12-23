@@ -67,20 +67,10 @@ What it does not cover: the real model endpoint the profile names, compute
 drivers other than Docker, and anything the agent does after its first
 answer.
 
-### When it runs
+### Running it
 
-[`.github/workflows/starters.yml`](../.github/workflows/starters.yml) runs
-the check on the gateway `deploy/ci/gateway-pins.json` pins:
-
-- on a pull request that changes a starter, the check, the compat stack,
-  the pins or the SDK, and on every bump pull request;
-- once a week, because a starter's image is not pinned and the agent in it
-  can change;
-- by hand (Run workflow).
-
-On any other pull request its job is skipped, which counts as passing.
-
-To run it on your machine, against the gateway `make gateway` started:
+Run it when you change a starter, the check or the agent policy, against
+the gateway `make gateway` started:
 
 ```sh
 make starters                    # every starter
@@ -93,7 +83,7 @@ workspace and the sandbox of each starter, to look at them afterwards.
 
 ### When a starter fails
 
-The job's summary names the starter and why. Either fix the starter in the
+The output names the starter and why. Either fix the starter in the
 same pull request, or set `hidden` to the reason, which takes it out of New
 agent until it passes again. On a bump pull request that is the choice
 between following the new release and keeping the starter offered.
