@@ -1,0 +1,156 @@
+name: Agent starters
+
+# Runs every agent starter end to end on the gateway release this branch
+# pins (deploy/ci/gateway-pins.json), the way New agent sets one up: its
+# provider profile, a provider and its template, a sandbox that has to reach
+# Ready, and one non-interactive prompt against a stand-in model endpoint, so
+# no model key is needed. A starter fails when the agent errors, when the
+# stand-in got no request with the provider's key, or when the sandbox's
+# policy blocked any request it made (scripts/starters/verify.mjs,
+# docs/agent-starters.md).
+#
+# New agent offers a starter only when it is not hidden, and every starter
+# that is not hidden is checked here. So a starter that fails cannot be
+# offered: the change is fixed, or the starter is hidden with the reason.
+#
+# When it runs:
+#   - a pull request that changes a starter, the check itself, the compat
+#     stack or the pins, or the SDK (backend/go.mod), and every bump pull
+#     request (bump/openshell-X.Y.Z, opened by the Follow upstream workflow);
+#   - once a week, because a starter's image is not pinned and its agent can
+#     change under it;
+#   - by hand.
+# On any other pull request the job is skipped, which reports as passing, so
+# the check can be required without holding up unrelated changes.
+on:
+  pull_request:
+    branches: [main, "release/**"]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: starters-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The merge commit of a pull request and its first parent, the base.
+          fetch-depth: 2
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          case "$HEAD_REF" in
+            bump/*) echo "a bump pull request"; echo "run=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          changed="$(git diff --name-only HEAD^1 HEAD)"
+          if printf '%s\n' "$changed" | grep -E -q \
+            '^(frontend/src/agents/(starters|bindings)/|frontend/src/agents/starters\.ts$|frontend/src/agents/agentSandboxPolicy\.json$|scripts/starters/|deploy/ci/|backend/go\.(mod|sum)$|\.github/workflows/starters\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nothing the starters depend on changed"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # One fixed name, so that a branch protection rule can require it.
+  starters:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Validate and read the pins
+        id: pins
+        run: |
+          set -euo pipefail
+          python3 deploy/ci/upstream/follow.py validate-pins deploy/ci/gateway-pins.json --go-mod backend/go.mod
+          for key in release gateway_image supervisor_image config_schema sandbox_image; do
+            echo "$key=$(jq -er --arg key "$key" '.[$key]' deploy/ci/gateway-pins.json)" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Pull images
+        env:
+          OPENSHELL_GATEWAY_IMAGE: ${{ steps.pins.outputs.gateway_image }}
+          OPENSHELL_SUPERVISOR_IMAGE: ${{ steps.pins.outputs.supervisor_image }}
+          PINNED_RELEASE: ${{ steps.pins.outputs.release }}
+        run: |
+          set -euo pipefail
+          echo "gateway under test: OpenShell $PINNED_RELEASE"
+          docker pull "$OPENSHELL_GATEWAY_IMAGE"
+          docker pull "$OPENSHELL_SUPERVISOR_IMAGE"
+          docker pull node:22-alpine
+          # The images the starters name, as New agent would run them.
+          for image in $(jq -r 'select(.hidden == null) | .image' frontend/src/agents/starters/*.json | sort -u); do
+            docker pull "$image"
+            echo "$image: $(docker image inspect "$image" --format '{{index .RepoDigests 0}}' 2>/dev/null || echo unknown)"
+          done
+
+      - name: Start gateway stack
+        env:
+          OPENSHELL_GATEWAY_IMAGE: ${{ steps.pins.outputs.gateway_image }}
+          OPENSHELL_SUPERVISOR_IMAGE: ${{ steps.pins.outputs.supervisor_image }}
+          OPENSHELL_CONFIG_SCHEMA: ${{ steps.pins.outputs.config_schema }}
+          COMPAT_SANDBOX_IMAGE: ${{ steps.pins.outputs.sandbox_image }}
+        run: |
+          set -euo pipefail
+          # As in ci.yml's compat job: sandboxes reach the gateway, and the
+          # stand-in model, at the Docker bridge's address. The Docker driver
+          # maps host.openshell.internal in a sandbox to it.
+          BRIDGE=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          echo "docker bridge gateway: $BRIDGE"
+          export OPENSHELL_GRPC_ENDPOINT="http://${BRIDGE}:8080"
+          deploy/ci/e2e-stack.sh up
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Build and start BFF
+        run: |
+          set -euo pipefail
+          cd backend && go build -o ../bin/server ./cmd/server && cd ..
+          AUTH_DISABLED=true LISTEN_ADDRESS=127.0.0.1 OPENSHELL_GATEWAY_URL=localhost:8080 PORT=9080 ./bin/server &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:9080/api/v1/readyz >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:9080/api/v1/readyz >/dev/null
+          echo "BFF is ready"
+
+      - name: Unit-test the check
+        run: node --test scripts/starters/verify.test.mjs
+
+      - name: Check every starter
+        env:
+          BFF_URL: http://127.0.0.1:9080
+        run: node scripts/starters/verify.mjs
+
+      - name: Gateway logs on failure
+        if: failure()
+        run: docker compose -f deploy/ci/docker-compose.e2e.yml logs --tail=200
+
+      - name: Clean up
+        if: always()
+        run: deploy/ci/e2e-stack.sh down
