@@ -60,7 +60,7 @@ jobs:
           esac
           changed="$(git diff --name-only HEAD^1 HEAD)"
           if printf '%s\n' "$changed" | grep -E -q \
-            '^(frontend/src/agents/starters/|frontend/src/agents/agentSandboxPolicy\.json$|scripts/starters/|deploy/ci/|backend/go\.(mod|sum)$|\.github/workflows/starters\.yml$)'; then
+            '^(frontend/src/agents/starters/|frontend/src/agents/starters\.ts$|frontend/src/agents/agentSandboxPolicy\.json$|scripts/starters/|deploy/ci/|backend/go\.(mod|sum)$|\.github/workflows/starters\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "nothing the starters depend on changed"
@@ -131,12 +131,12 @@ jobs:
         run: |
           set -euo pipefail
           cd backend && go build -o ../bin/server ./cmd/server && cd ..
-          AUTH_DISABLED=true OPENSHELL_GATEWAY_URL=localhost:8080 PORT=9080 ./bin/server &
+          AUTH_DISABLED=true LISTEN_ADDRESS=127.0.0.1 OPENSHELL_GATEWAY_URL=localhost:8080 PORT=9080 ./bin/server &
           for i in $(seq 1 60); do
-            curl -sf http://localhost:9080/api/v1/readyz >/dev/null && break
+            curl -sf http://127.0.0.1:9080/api/v1/readyz >/dev/null && break
             sleep 1
           done
-          curl -sf http://localhost:9080/api/v1/readyz >/dev/null
+          curl -sf http://127.0.0.1:9080/api/v1/readyz >/dev/null
           echo "BFF is ready"
 
       - name: Unit-test the check
@@ -144,7 +144,7 @@ jobs:
 
       - name: Check every starter
         env:
-          BFF_URL: http://localhost:9080
+          BFF_URL: http://127.0.0.1:9080
         run: node scripts/starters/verify.mjs
 
       - name: Gateway logs on failure
