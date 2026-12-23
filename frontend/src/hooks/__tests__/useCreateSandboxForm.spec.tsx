@@ -78,6 +78,38 @@ describe('useCreateSandboxForm — the policy file', () => {
 });
 
 describe('useCreateSandboxForm — resources', () => {
+  it('prefills the wizard from an agent without putting its provider key in the request', () => {
+    const initial = {
+      image: 'ghcr.io/example/agent:latest',
+      providers: ['team-openai'],
+      labels: { 'console.openshell.ai/agent': 'opencode' },
+      annotations: { 'console.openshell.ai/command': '["opencode"]' },
+    };
+    const { result } = renderHook(() => useCreateSandboxForm({ initial }));
+    expect(result.current.startFrom).toEqual({ kind: 'image' });
+    expect(result.current.buildPayload()).toMatchObject(initial);
+    act(() => result.current.setImage('other'));
+    act(() => result.current.reset());
+    expect(result.current.buildPayload()).toMatchObject(initial);
+  });
+
+  it('prefills an existing agent template without sending a separate image', () => {
+    const { result } = renderHook(() =>
+      useCreateSandboxForm({
+        initial: { templateName: 'team-opencode', providers: ['team-openai'] },
+      }),
+    );
+    expect(result.current.startFrom).toEqual({
+      kind: 'template',
+      name: 'team-opencode',
+    });
+    expect(result.current.buildPayload()).toBeNull();
+    expect(result.current.buildTemplatePayload()).toMatchObject({
+      templateName: 'team-opencode',
+      providers: ['team-openai'],
+    });
+  });
+
   it('refuses a GPU count that is not a whole number', () => {
     const { result } = renderHook(() => useCreateSandboxForm());
     act(() => result.current.setGpuCount('one'));

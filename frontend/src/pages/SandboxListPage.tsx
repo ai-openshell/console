@@ -292,6 +292,12 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
       </EmptyStateBody>
       <EmptyStateFooter>
         <EmptyStateActions>
+          <Button
+            onClick={() => navigate(`/workspaces/${workspace}/new-agent`)}
+            data-testid="new-agent-empty"
+          >
+            New agent
+          </Button>
           <Button onClick={openCreate} data-testid="create-sandbox-empty">
             Create sandbox
           </Button>

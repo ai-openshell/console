@@ -14,6 +14,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -32,7 +33,9 @@ import ProviderProfilesPage from '../pages/ProviderProfilesPage';
 import GlobalPolicyPage from '../pages/GlobalPolicyPage';
 import CreateSandboxPage from '../pages/CreateSandboxPage';
 import SettingsPage from '../pages/SettingsPage';
+import NewAgentPage from '../pages/NewAgentPage';
 import WorkspaceGate from '../components/WorkspaceGate';
+import type { InitialSandboxFields } from '../hooks/useCreateSandboxForm';
 import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
 import { useI18n } from '../i18n';
@@ -161,6 +164,9 @@ const SandboxDetailRoute: React.FC = () => {
 const CreateSandboxRoute: React.FC = () => {
   const { workspace } = useParams<{ workspace: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const initial = (location.state as { initial?: InitialSandboxFields } | null)
+    ?.initial;
   if (!workspace) {
     return <Navigate to="/workspaces" replace />;
   }
@@ -176,11 +182,29 @@ const CreateSandboxRoute: React.FC = () => {
       <WorkspaceGate workspace={workspace}>
         <CreateSandboxPage
           workspace={workspace}
+          initial={initial}
           onCreated={(name) =>
             navigate(`/workspaces/${workspace}/sandboxes/${name}`)
           }
           onCancel={() => navigate(sectionPath(workspace, 'sandboxes'))}
         />
+      </WorkspaceGate>
+    </>
+  );
+};
+
+const NewAgentRoute: React.FC = () => {
+  const { workspace } = useParams<{ workspace: string }>();
+  if (!workspace) return <Navigate to="/workspaces" replace />;
+  return (
+    <>
+      <SectionCrumbs
+        workspace={workspace}
+        section="sandboxes"
+        leaf="New agent"
+      />
+      <WorkspaceGate workspace={workspace}>
+        <NewAgentPage workspace={workspace} />
       </WorkspaceGate>
     </>
   );
@@ -327,6 +351,10 @@ const AuthenticatedRoutes: React.FC<{ sessionAlert?: React.ReactNode }> = ({
           element={<WorkspaceHomeRedirect />}
         />
       ))}
+      <Route
+        path="/workspaces/:workspace/new-agent"
+        element={<NewAgentRoute />}
+      />
       <Route
         path="/workspaces/:workspace/sandboxes/:sandbox"
         element={<SandboxDetailRoute />}

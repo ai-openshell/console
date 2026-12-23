@@ -29,7 +29,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeatureFlags } from '../api/auth';
 import type { ApiError } from '../api/client';
 import { useDraftPolicy, useSandboxPolicy } from '../api/policy';
-import { useProviderExpiry } from '../api/providers';
+import {
+  useProviderExpiry,
+  useProvider,
+  useProviderProfiles,
+} from '../api/providers';
 import {
   useDeleteSandbox,
   useSandbox,
@@ -61,6 +65,12 @@ import { deletionOutcome, describeDeletion } from '../utils/deletion';
 import { formatAge, formatTimestamp } from '../utils/formatters';
 import { useI18n } from '../i18n';
 import {
+  AGENT_ANNOTATIONS,
+  matchesAgentSandbox,
+  recordedChoice,
+} from '../agents/agents';
+import type { Sandbox, SandboxPhase } from '../types';
+import {
   canResumeSandbox,
   canStartSandbox,
   canStopSandbox,
@@ -76,6 +86,42 @@ type SandboxDetailPageProps = {
   // Called once the sandbox has been deleted from this page. Without it the
   // page goes back to the workspace, whose first tab is its sandbox list.
   onDeleted?: () => void;
+};
+
+const VerifiedAgentTerminal: React.FC<{
+  sandbox: Sandbox;
+  workspace: string;
+  sandboxName: string;
+  phase: SandboxPhase;
+}> = ({ sandbox, workspace, sandboxName, phase }) => {
+  // Fetch the attached provider by name. The list New agent loaded before
+  // creating it can still be cached when the sandbox detail page opens.
+  const provider = useProvider(workspace, sandbox.spec.providers?.[0] ?? '');
+  const profiles = useProviderProfiles(workspace);
+  const recorded = recordedChoice(sandbox);
+  const choice =
+    recorded &&
+    provider.data &&
+    profiles.data &&
+    matchesAgentSandbox(
+      sandbox,
+      recorded,
+      provider.data,
+      profiles.data,
+      workspace,
+    )
+      ? recorded
+      : undefined;
+  return (
+    <SandboxTerminalTab
+      workspace={workspace}
+      sandboxName={sandboxName}
+      phase={phase}
+      agentChoice={choice}
+      agentPending={provider.isLoading || profiles.isLoading}
+      agentUnavailable={!choice && !provider.isLoading && !profiles.isLoading}
+    />
+  );
 };
 
 const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
@@ -178,6 +224,9 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
   if (!data) {
     return null;
   }
+
+  const hasAgentChoice =
+    !!data.metadata.annotations?.[AGENT_ANNOTATIONS.agentId];
 
   return (
     <>
@@ -540,12 +589,21 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
               data-testid="tab-terminal"
             >
               <div className="pf-v6-u-pt-lg">
-                {isTerminalMounted && (
-                  <SandboxTerminalTab
-                    workspace={workspace}
-                    sandboxName={sandboxName}
-                  />
-                )}
+                {isTerminalMounted &&
+                  (hasAgentChoice ? (
+                    <VerifiedAgentTerminal
+                      sandbox={data}
+                      workspace={workspace}
+                      sandboxName={sandboxName}
+                      phase={data.status.phase}
+                    />
+                  ) : (
+                    <SandboxTerminalTab
+                      workspace={workspace}
+                      sandboxName={sandboxName}
+                      phase={data.status.phase}
+                    />
+                  ))}
               </div>
             </Tab>
           )}

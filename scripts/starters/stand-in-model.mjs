@@ -54,7 +54,14 @@ export const createStandIn = (key) => {
     }
     if (req.method !== 'POST') return json(res, 404, { error: 'not found' });
     const body = await readBody(req);
-    seen.push({ method: 'POST', path, authorized, model: body.model });
+    // Keep only the requested output limit, never prompts or credentials.
+    seen.push({
+      method: 'POST',
+      path,
+      authorized,
+      model: body.model,
+      maxTokens: body.max_tokens ?? body.max_completion_tokens,
+    });
     if (!path.endsWith('/chat/completions')) {
       return json(res, 404, { error: { message: 'not found' } });
     }
