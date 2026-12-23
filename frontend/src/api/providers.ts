@@ -1,5 +1,10 @@
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { RESOURCE_POLL_MS, STALE_5_MIN } from '../constants';
 import { apiFetch, del, get, post, put } from './client';
@@ -131,6 +136,15 @@ export const useProvider = (workspace: string, name: string) =>
     queryKey: providerKeys.detail(workspace, name),
     queryFn: () => getProvider(workspace, name),
     refetchInterval: PROVIDER_POLL_MS,
+  });
+
+export const useAgentAttachedProviders = (workspace: string, names: string[]) =>
+  useQueries({
+    queries: names.map((name) => ({
+      queryKey: providerKeys.detail(workspace, name),
+      queryFn: () => getProvider(workspace, name),
+      refetchInterval: PROVIDER_POLL_MS,
+    })),
   });
 
 export const useProviderProfiles = (workspace: string) =>

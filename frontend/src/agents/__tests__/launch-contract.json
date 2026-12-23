@@ -1,0 +1,29 @@
+{
+  "opencode/opencode-openai/gpt-4o-mini": {
+    "OPENCODE_DISABLE_MODELS_FETCH": "true",
+    "OPENCODE_DISABLE_AUTOUPDATE": "true",
+    "OPENCODE_CONFIG_CONTENT": {
+      "$schema": "https://opencode.ai/config.json",
+      "autoupdate": false,
+      "share": "disabled",
+      "provider": {
+        "openshell": {
+          "npm": "@ai-sdk/openai-compatible",
+          "name": "OpenShell provider",
+          "options": {
+            "baseURL": "https://api.openai.com/v1",
+            "apiKey": "{env:OPENAI_API_KEY}"
+          },
+          "models": {
+            "gpt-4o-mini": {
+              "name": "gpt-4o-mini",
+              "limit": { "context": 128000, "output": 16384 }
+            }
+          }
+        }
+      },
+      "model": "openshell/gpt-4o-mini",
+      "small_model": "openshell/gpt-4o-mini"
+    }
+  }
+}

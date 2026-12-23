@@ -48,6 +48,31 @@ describe('CreateTemplateModal', () => {
     jest.clearAllMocks();
   });
 
+  it('creates a starter-derived template with only cosmetic edits', () => {
+    renderModal();
+    type('template-source', 'opencode');
+    type('template-name-input', 'team-opencode');
+    type('agent-template-display', 'Team OpenCode');
+    expect(
+      screen.queryByTestId('template-image-input'),
+    ).not.toBeInTheDocument();
+    submit();
+    expect(sentRequest()).toMatchObject({
+      name: 'team-opencode',
+      labels: { 'console.openshell.ai/kind': 'agent' },
+      annotations: {
+        'console.openshell.ai/starter': 'opencode',
+        'console.openshell.ai/display-name': 'Team OpenCode',
+        'console.openshell.ai/command': '["opencode"]',
+      },
+      spec: {
+        workload: {
+          image: 'ghcr.io/nvidia/openshell-community/sandboxes/base:latest',
+        },
+      },
+    });
+  });
+
   it('sends no annotations, service level or driver config when they are left alone', () => {
     renderModal();
     fillRequired();

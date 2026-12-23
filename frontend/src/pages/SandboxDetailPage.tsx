@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AlertVariant,
@@ -29,7 +29,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useFeatureFlags } from '../api/auth';
 import type { ApiError } from '../api/client';
 import { useDraftPolicy, useSandboxPolicy } from '../api/policy';
-import { useProviderExpiry } from '../api/providers';
+import {
+  useProviderExpiry,
+  useAgentAttachedProviders,
+  useProviderProfiles,
+} from '../api/providers';
 import {
   useDeleteSandbox,
   useSandbox,
@@ -61,6 +65,12 @@ import { deletionOutcome, describeDeletion } from '../utils/deletion';
 import { formatAge, formatTimestamp } from '../utils/formatters';
 import { useI18n } from '../i18n';
 import {
+  AGENT_ANNOTATIONS,
+  matchesAgentSandbox,
+  recordedChoice,
+} from '../agents/agents';
+import type { Sandbox, SandboxPhase } from '../types';
+import {
   canResumeSandbox,
   canStartSandbox,
   canStopSandbox,
@@ -76,6 +86,121 @@ type SandboxDetailPageProps = {
   // Called once the sandbox has been deleted from this page. Without it the
   // page goes back to the workspace, whose first tab is its sandbox list.
   onDeleted?: () => void;
+};
+
+const VerifiedAgentTerminal: React.FC<{
+  sandbox: Sandbox;
+  workspace: string;
+  sandboxName: string;
+  phase: SandboxPhase;
+}> = ({ sandbox, workspace, sandboxName, phase }) => {
+  // Read every attached provider. Other credentials may be attached after the
+  // agent was created, and the model provider need not stay first.
+  const providerNames = sandbox.spec.providers ?? [];
+  const providerSet = JSON.stringify([
+    workspace,
+    sandboxName,
+    ...providerNames,
+  ]);
+  const providers = useAgentAttachedProviders(workspace, providerNames);
+  const profiles = useProviderProfiles(workspace);
+  // Cached query results are not fresh verification for this terminal view.
+  // A successful initial refetch or a later successful poll must be newer
+  // than the values present when this attachment set was first observed.
+  const baseline = useRef({
+    providerSet: '',
+    providerUpdates: [] as number[],
+    profileUpdate: 0,
+  });
+  if (baseline.current.providerSet !== providerSet) {
+    baseline.current = {
+      providerSet,
+      providerUpdates: providers.map((provider) => provider.dataUpdatedAt),
+      profileUpdate: profiles.dataUpdatedAt,
+    };
+  }
+  const [verification, setVerification] = useState({
+    providerSet: '',
+    providerNames: [] as string[],
+    profilesVerified: false,
+  });
+  useEffect(() => {
+    let active = true;
+    // Cached resources are not sufficient to start an agent. Verify the
+    // current attachment set and profile for this detail view first.
+    void Promise.allSettled([
+      ...providers.map((provider) => provider.refetch()),
+      profiles.refetch(),
+    ]).then((results) => {
+      if (!active) return;
+      const succeeded = (result: (typeof results)[number]) =>
+        result.status === 'fulfilled' &&
+        !result.value.isError &&
+        result.value.data != null;
+      setVerification({
+        providerSet,
+        providerNames: providerNames.filter((_name, index) =>
+          succeeded(results[index]),
+        ),
+        profilesVerified: succeeded(results[providerNames.length]),
+      });
+    });
+    return () => {
+      active = false;
+    };
+    // The verification belongs to this attachment set; poll results must not
+    // restart the terminal session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providerSet]);
+  const initialCheckComplete = verification.providerSet === providerSet;
+  const recorded = recordedChoice(sandbox);
+  const verifiedProviders = providers.flatMap((provider, index) =>
+    initialCheckComplete &&
+    (verification.providerNames.includes(providerNames[index]) ||
+      provider.dataUpdatedAt > baseline.current.providerUpdates[index]) &&
+    !provider.isError &&
+    !provider.isFetching &&
+    provider.data
+      ? [provider.data]
+      : [],
+  );
+  const choice =
+    initialCheckComplete &&
+    (verification.profilesVerified ||
+      profiles.dataUpdatedAt > baseline.current.profileUpdate) &&
+    !profiles.isError &&
+    !profiles.isFetching &&
+    recorded &&
+    profiles.data &&
+    matchesAgentSandbox(
+      sandbox,
+      recorded,
+      verifiedProviders,
+      profiles.data,
+      workspace,
+    )
+      ? recorded
+      : undefined;
+  return (
+    <SandboxTerminalTab
+      workspace={workspace}
+      sandboxName={sandboxName}
+      phase={phase}
+      agentChoice={choice}
+      agentPending={
+        !initialCheckComplete ||
+        profiles.isLoading ||
+        profiles.isFetching ||
+        providers.some((provider) => provider.isFetching)
+      }
+      agentUnavailable={
+        initialCheckComplete &&
+        !choice &&
+        !providers.some((provider) => provider.isFetching) &&
+        !profiles.isFetching
+      }
+    />
+  );
 };
 
 const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
@@ -178,6 +303,9 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
   if (!data) {
     return null;
   }
+
+  const hasAgentChoice =
+    !!data.metadata.annotations?.[AGENT_ANNOTATIONS.agentId];
 
   return (
     <>
@@ -540,12 +668,21 @@ const SandboxDetailPage: React.FC<SandboxDetailPageProps> = (props) => {
               data-testid="tab-terminal"
             >
               <div className="pf-v6-u-pt-lg">
-                {isTerminalMounted && (
-                  <SandboxTerminalTab
-                    workspace={workspace}
-                    sandboxName={sandboxName}
-                  />
-                )}
+                {isTerminalMounted &&
+                  (hasAgentChoice ? (
+                    <VerifiedAgentTerminal
+                      sandbox={data}
+                      workspace={workspace}
+                      sandboxName={sandboxName}
+                      phase={data.status.phase}
+                    />
+                  ) : (
+                    <SandboxTerminalTab
+                      workspace={workspace}
+                      sandboxName={sandboxName}
+                      phase={data.status.phase}
+                    />
+                  ))}
               </div>
             </Tab>
           )}

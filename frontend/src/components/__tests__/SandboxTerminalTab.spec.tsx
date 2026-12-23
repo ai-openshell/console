@@ -1,5 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import SandboxTerminalTab from '../sandbox/SandboxTerminalTab';
+import { queueAgentLaunch } from '../../agents/launchIntent';
+import { STARTERS } from '../../agents/starters';
+import { BINDINGS, resolveChoice } from '../../agents/catalog';
 
 const disposed: number[] = [];
 let terminals = 0;
@@ -77,9 +80,422 @@ beforeEach(() => {
 });
 
 const renderTab = () =>
-  render(<SandboxTerminalTab workspace="team a" sandboxName="agent-1" />);
+  render(
+    <SandboxTerminalTab
+      workspace="team a"
+      sandboxName="agent-1"
+      phase="READY"
+    />,
+  );
+
+const renderAgentTab = (phase: 'READY' | 'STOPPED' | 'STARTING' = 'READY') =>
+  render(
+    <SandboxTerminalTab
+      workspace="team a"
+      sandboxName="agent-1"
+      phase={phase}
+      agentChoice={resolveChoice(
+        STARTERS[0].id,
+        BINDINGS[0].id,
+        BINDINGS[0].defaultModelId,
+      )}
+    />,
+  );
 
 describe('SandboxTerminalTab', () => {
+  it('waits for provider verification before consuming the one-click launch', () => {
+    const environment = { OPENCODE_CONFIG_CONTENT: '{"model":"test"}' };
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+      environment,
+    });
+    const { rerender } = render(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentPending
+      />,
+    );
+    expect(FakeSocket.sockets).toHaveLength(0);
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentChoice={resolveChoice(
+          STARTERS[0].id,
+          BINDINGS[0].id,
+          BINDINGS[0].defaultModelId,
+        )}
+      />,
+    );
+    expect(FakeSocket.sockets).toHaveLength(1);
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([
+      JSON.stringify({ type: 'start', command: ['opencode'], environment }),
+    ]);
+  });
+
+  it('discards queued agent launches when the attached provider is unverified', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+      environment: { OPENCODE_CONFIG_CONTENT: '{"model":"test"}' },
+    });
+    render(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentUnavailable
+      />,
+    );
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+    expect(screen.getByTestId('agent-unavailable')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('terminal-start-agent'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not send an agent start if verification is lost before the socket opens', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const { rerender } = renderAgentTab();
+    const pending = lastSocket();
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentUnavailable
+      />,
+    );
+    act(() => pending.open());
+    expect(pending.sent).toEqual([]);
+    expect(pending.closed).toBe(true);
+    expect(screen.getByTestId('terminal-error')).toHaveTextContent('agent');
+  });
+
+  it('sends a queued launch once after a poll interrupts socket setup', () => {
+    const launch = { type: 'start' as const, command: ['opencode'] };
+    queueAgentLaunch('team a', 'agent-1', launch);
+    const choice = resolveChoice(
+      STARTERS[0].id,
+      BINDINGS[0].id,
+      BINDINGS[0].defaultModelId,
+    );
+    const props = {
+      workspace: 'team a',
+      sandboxName: 'agent-1',
+      phase: 'READY' as const,
+    };
+    const { rerender } = render(
+      <SandboxTerminalTab {...props} agentChoice={choice} />,
+    );
+    const interrupted = lastSocket();
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    act(() => interrupted.open());
+    expect(interrupted.closed).toBe(true);
+    expect(interrupted.sent).toEqual([]);
+
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+    const retried = lastSocket();
+    act(() => retried.open());
+    expect(retried.sent).toEqual([JSON.stringify(launch)]);
+    act(() => interrupted.open());
+    expect(interrupted.sent).toEqual([]);
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+  });
+
+  it('discards an interrupted launch when verification rejects the provider', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const choice = resolveChoice(
+      STARTERS[0].id,
+      BINDINGS[0].id,
+      BINDINGS[0].defaultModelId,
+    );
+    const props = {
+      workspace: 'team a',
+      sandboxName: 'agent-1',
+      phase: 'READY' as const,
+    };
+    const { rerender } = render(
+      <SandboxTerminalTab {...props} agentChoice={choice} />,
+    );
+    const interrupted = lastSocket();
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    act(() => interrupted.open());
+    rerender(<SandboxTerminalTab {...props} agentUnavailable />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(FakeSocket.sockets).toHaveLength(2);
+  });
+
+  it('does not retry a queued launch after a socket error before sending', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const { rerender } = renderAgentTab();
+    act(() => lastSocket().onerror?.());
+    expect(screen.getByTestId('terminal-error')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentPending
+      />,
+    );
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentChoice={resolveChoice(
+          STARTERS[0].id,
+          BINDINGS[0].id,
+          BINDINGS[0].defaultModelId,
+        )}
+      />,
+    );
+    expect(FakeSocket.sockets).toHaveLength(2);
+  });
+
+  it('does not replace an open shell when attached-provider verification restarts', () => {
+    const choice = resolveChoice(
+      STARTERS[0].id,
+      BINDINGS[0].id,
+      BINDINGS[0].defaultModelId,
+    );
+    const props = {
+      workspace: 'team a',
+      sandboxName: 'agent-1',
+      phase: 'READY' as const,
+    };
+    const { rerender } = render(
+      <SandboxTerminalTab {...props} agentChoice={choice} />,
+    );
+    const shell = lastSocket();
+    act(() => shell.open());
+    rerender(<SandboxTerminalTab {...props} agentPending />);
+    expect(shell.closed).toBe(false);
+    expect(FakeSocket.sockets).toHaveLength(1);
+    rerender(<SandboxTerminalTab {...props} agentChoice={choice} />);
+    expect(shell.closed).toBe(false);
+    expect(FakeSocket.sockets).toHaveLength(1);
+  });
+
+  it('does not replace an open agent when its provider becomes unavailable', () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const { rerender } = renderAgentTab();
+    const agent = lastSocket();
+    act(() => agent.open());
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentPending
+      />,
+    );
+    rerender(
+      <SandboxTerminalTab
+        workspace="team a"
+        sandboxName="agent-1"
+        phase="READY"
+        agentUnavailable
+      />,
+    );
+    expect(agent.closed).toBe(false);
+    expect(FakeSocket.sockets).toHaveLength(1);
+    expect(screen.getByTestId('agent-unavailable')).toBeInTheDocument();
+  });
+
+  it('starts an agent once and leaves reconnect as a shell unless explicitly requested', () => {
+    const environment = { OPENCODE_CONFIG_CONTENT: '{"model":"test"}' };
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+      environment,
+    });
+    renderAgentTab();
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([
+      JSON.stringify({ type: 'start', command: ['opencode'], environment }),
+    ]);
+    act(() => lastSocket().onclose?.({ reason: '' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+    fireEvent.click(screen.getByTestId('terminal-start-agent'));
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
+    act(() => lastSocket().open());
+    expect(JSON.parse(lastSocket().sent[0] as string).command).toEqual([
+      'opencode',
+    ]);
+  });
+
+  it('confirms before replacing an active shell or OpenCode session, but cancellation leaves it alone', () => {
+    renderAgentTab();
+    const first = lastSocket();
+    act(() => first.open());
+    const button = screen.getByRole('button', { name: 'Start OpenCode' });
+    expect(screen.getByTestId('terminal-options')).toHaveClass('pf-v6-u-mt-xs');
+    fireEvent.click(button);
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Unsaved work in the current session may be lost',
+    );
+    expect(first.closed).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(first.closed).toBe(false);
+    fireEvent.click(button);
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
+    const pending = lastSocket();
+    expect(first.closed).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Starting OpenCode…' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByTestId('terminal-start-agent'));
+    expect(FakeSocket.sockets).toHaveLength(2);
+    act(() => pending.open());
+
+    const newSession = screen.getByRole('button', {
+      name: 'New OpenCode session',
+    });
+    expect(
+      screen.queryByText(/Unsaved work in it may be lost/),
+    ).not.toBeInTheDocument();
+    fireEvent.click(newSession);
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Unsaved work in the current session may be lost',
+    );
+    expect(pending.closed).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(pending.closed).toBe(false);
+    expect(FakeSocket.sockets).toHaveLength(2);
+
+    fireEvent.click(newSession);
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
+    expect(pending.closed).toBe(true);
+    expect(FakeSocket.sockets).toHaveLength(3);
+    const replacement = lastSocket();
+    act(() => pending.onclose?.({ reason: '0' }));
+    expect(screen.queryByTestId('terminal-exit')).not.toBeInTheDocument();
+    act(() => replacement.open());
+    expect(JSON.parse(replacement.sent[0] as string).command).toEqual([
+      'opencode',
+    ]);
+    expect(
+      screen.getByRole('button', { name: 'New OpenCode session' }),
+    ).toBeEnabled();
+    act(() => replacement.onclose?.({ reason: '0' }));
+    expect(
+      screen.getByRole('button', { name: 'Start OpenCode' }),
+    ).toBeEnabled();
+  });
+
+  it('confirms before replacing a custom command with OpenCode', () => {
+    renderAgentTab();
+    act(() => lastSocket().open());
+    fireEvent.click(screen.getByRole('button', { name: 'Session options' }));
+    fireEvent.change(screen.getByTestId('terminal-command-input'), {
+      target: { value: '/bin/sh' },
+    });
+    fireEvent.click(screen.getByTestId('terminal-start-session'));
+    const custom = lastSocket();
+    act(() => custom.open());
+    fireEvent.click(screen.getByRole('button', { name: 'Start OpenCode' }));
+    expect(custom.closed).toBe(false);
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
+    expect(custom.closed).toBe(true);
+  });
+
+  it('waits for READY before consuming a queued launch or opening a terminal', async () => {
+    queueAgentLaunch('team a', 'agent-1', {
+      type: 'start',
+      command: ['opencode'],
+    });
+    const { rerender } = renderAgentTab('STOPPED');
+    const button = screen.getByRole('button', { name: 'Start OpenCode' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('terminal-options')).toHaveClass('pf-v6-u-mt-xs');
+    expect(
+      screen.getByText('Start the sandbox to open a terminal.'),
+    ).toBeInTheDocument();
+    fireEvent.focus(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'The sandbox must be running before you can start OpenCode.',
+    );
+    fireEvent.blur(button);
+    fireEvent.mouseEnter(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'The sandbox must be running before you can start OpenCode.',
+    );
+    fireEvent.click(button);
+    expect(FakeSocket.sockets).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Session options' }));
+    expect(screen.getByTestId('terminal-start-session')).toBeDisabled();
+
+    const atPhase = (phase: 'READY' | 'STOPPED' | 'STARTING') =>
+      rerender(
+        <SandboxTerminalTab
+          workspace="team a"
+          sandboxName="agent-1"
+          phase={phase}
+          agentChoice={resolveChoice(
+            STARTERS[0].id,
+            BINDINGS[0].id,
+            BINDINGS[0].defaultModelId,
+          )}
+        />,
+      );
+    atPhase('STARTING');
+    expect(FakeSocket.sockets).toHaveLength(0);
+    atPhase('READY');
+    expect(FakeSocket.sockets).toHaveLength(1);
+    const first = lastSocket();
+    act(() => first.open());
+    expect(JSON.parse(first.sent[0] as string).command).toEqual(['opencode']);
+    atPhase('STOPPED');
+    expect(first.closed).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: 'New OpenCode session' }),
+    ).not.toBeInTheDocument();
+    atPhase('READY');
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+  });
+
+  it('reconnects to a shell after an agent socket fails before opening', () => {
+    renderAgentTab();
+    act(() => lastSocket().open());
+    fireEvent.click(screen.getByRole('button', { name: 'Start OpenCode' }));
+    fireEvent.click(screen.getByTestId('terminal-confirm-replace'));
+    act(() => lastSocket().onclose?.({ reason: '' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toEqual([JSON.stringify({ type: 'start' })]);
+  });
   // xterm's default ANSI white and bright white are white: on the light
   // theme's white background they would be no text at all. The light theme
   // brings all sixteen colours, each dark enough to read on white.

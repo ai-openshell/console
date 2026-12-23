@@ -141,6 +141,7 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const { t: tCommon } = useI18n('common');
   const { t: tSandboxes } = useI18n('sandboxes');
+  const { t: tAgents } = useI18n('agents');
   const [viewMode, setViewMode] = useState<ViewMode>(getInitialViewMode);
   const scope = `${workspace}\0${labelSelector}\0${typeLabel}`;
   const {
@@ -292,6 +293,12 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
       </EmptyStateBody>
       <EmptyStateFooter>
         <EmptyStateActions>
+          <Button
+            onClick={() => navigate(`/workspaces/${workspace}/new-agent`)}
+            data-testid="new-agent-empty"
+          >
+            {tAgents('title')}
+          </Button>
           <Button onClick={openCreate} data-testid="create-sandbox-empty">
             Create sandbox
           </Button>
@@ -313,6 +320,17 @@ const SandboxListPage: React.FC<SandboxListPageProps> = ({
 
   const list = (
     <>
+      <div className="pf-v6-u-mb-sm">
+        <Button
+          variant="primary"
+          onClick={() =>
+            navigate(`/workspaces/${encodeURIComponent(workspace)}/new-agent`)
+          }
+          data-testid="new-agent-populated"
+        >
+          {tAgents('title')}
+        </Button>
+      </div>
       {/* PatternFly's toolbar order: filters, then the view toggle as an
           icon group, then the buttons, then the overflow menu, and the
           pagination last. createActionPosition chooses which end of the
