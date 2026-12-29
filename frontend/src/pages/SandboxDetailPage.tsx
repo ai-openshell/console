@@ -153,13 +153,16 @@ const VerifiedAgentTerminal: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providerSet]);
   const initialCheckComplete = verification.providerSet === providerSet;
+  // After the first check, a background poll keeps the last completed result
+  // until it finishes: data stays the last verified value while it fetches, so
+  // the choice changes only when a finished read no longer matches or fails.
+  // Gating on isFetching would hide the agent button on every poll.
   const recorded = recordedChoice(sandbox);
   const verifiedProviders = providers.flatMap((provider, index) =>
     initialCheckComplete &&
     (verification.providerNames.includes(providerNames[index]) ||
       provider.dataUpdatedAt > baseline.current.providerUpdates[index]) &&
     !provider.isError &&
-    !provider.isFetching &&
     provider.data
       ? [provider.data]
       : [],
@@ -169,7 +172,6 @@ const VerifiedAgentTerminal: React.FC<{
     (verification.profilesVerified ||
       profiles.dataUpdatedAt > baseline.current.profileUpdate) &&
     !profiles.isError &&
-    !profiles.isFetching &&
     recorded &&
     profiles.data &&
     matchesAgentSandbox(
@@ -187,18 +189,8 @@ const VerifiedAgentTerminal: React.FC<{
       sandboxName={sandboxName}
       phase={phase}
       agentChoice={choice}
-      agentPending={
-        !initialCheckComplete ||
-        profiles.isLoading ||
-        profiles.isFetching ||
-        providers.some((provider) => provider.isFetching)
-      }
-      agentUnavailable={
-        initialCheckComplete &&
-        !choice &&
-        !providers.some((provider) => provider.isFetching) &&
-        !profiles.isFetching
-      }
+      agentPending={!initialCheckComplete || profiles.isLoading}
+      agentUnavailable={initialCheckComplete && !choice}
     />
   );
 };

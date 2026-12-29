@@ -444,7 +444,11 @@ const NewAgentPage: React.FC<NewAgentPageProps> = ({ workspace }) => {
             <Alert variant="warning" isInline title={t('conflict')}>
               {t('profileConflict')}{' '}
               {isWorkspaceAdmin && (
-                <Link to="/provider-profiles">{t('providerProfilesLink')}</Link>
+                <Link
+                  to={`/workspaces/${encodeURIComponent(workspace)}/profiles`}
+                >
+                  {t('providerProfilesLink')}
+                </Link>
               )}
             </Alert>
           )}

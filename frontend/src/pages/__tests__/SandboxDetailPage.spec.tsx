@@ -342,8 +342,11 @@ describe('SandboxDetailPage', () => {
       { ...modelResult, isFetching: true },
     ]);
     view.rerender(page());
-    expect(lastTerminalProps()?.agentPending).toBe(true);
-    expect(lastTerminalProps()?.agentChoice).toBeUndefined();
+    // A background poll keeps the last verified choice until it finishes, so
+    // the agent button and the terminal do not flicker on every poll.
+    expect(lastTerminalProps()?.agentPending).toBeFalsy();
+    expect(lastTerminalProps()?.agentUnavailable).toBeFalsy();
+    expect(lastTerminalProps()?.agentChoice).toEqual(choice);
 
     mockUseAgentAttachedProviders.mockReturnValue([otherResult]);
     mockUseSandbox.mockReturnValue({

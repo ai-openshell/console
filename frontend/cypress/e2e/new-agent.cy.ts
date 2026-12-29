@@ -371,7 +371,9 @@ describe('New agent', () => {
     cy.contains('The workspace has a changed OpenCode profile').should(
       'be.visible',
     );
-    cy.get('a[href="/provider-profiles"]').should('be.visible');
+    cy.contains('.pf-v6-c-alert', 'Existing resource conflict')
+      .find('a[href="/workspaces/default/profiles"]')
+      .should('be.visible');
     cy.get('[data-testid="create-agent"]').should('be.disabled');
   });
 
@@ -395,7 +397,9 @@ describe('New agent', () => {
     ]);
     cy.visit('/workspaces/default/new-agent');
     cy.contains('Ask a workspace admin to finish setup').should('be.visible');
-    cy.get('a[href="/provider-profiles"]').should('not.exist');
+    cy.contains('.pf-v6-c-alert', 'Existing resource conflict')
+      .find('a')
+      .should('not.exist');
     cy.get('[data-testid="create-agent"]').should('be.disabled');
   });
 
