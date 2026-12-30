@@ -230,6 +230,10 @@ func (m *mockSDKSandboxes) DetachProvider(ctx context.Context, workspace, sandbo
 	return &openshell.DetachProviderResult{Detached: true, Sandbox: &openshell.Sandbox{Name: sandboxName}}, nil
 }
 
+func (m *mockSDKSandboxes) GetProviderStatus(_ context.Context, _, _, _, _ string) (*openshell.ProviderReadinessStatus, error) {
+	panic("not implemented")
+}
+
 func (m *mockSDKSandboxes) ListProviders(workspace, sandboxName string, opts ...openshell.ListOptions) (*openshell.Pager[*openshell.Provider], error) {
 	return openshell.NewPager("", func(ctx context.Context, _ string) (*openshell.Page[*openshell.Provider], error) {
 		items, err := m.ListAllProviders(ctx, workspace, sandboxName, opts...)

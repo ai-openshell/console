@@ -37,12 +37,16 @@ import (
 // RefreshBefore and MaxLifetime are protobuf durations in their JSON form
 // ("300s", "1.500s") and empty when the profile does not set them, which is
 // not the same as "0s": an absent refresh_before takes the gateway's default
-// and an explicit zero refreshes at expiry.
+// and an explicit zero refreshes at expiry. Audience and ScopePlacement are for
+// JWT Bearer grants. ScopePlacement is the enum name without its prefix (FORM,
+// JWT) and empty when the profile does not set it.
 type ProfileCredentialRefresh struct {
 	Strategy          string                   `json:"strategy"`
 	TokenURL          string                   `json:"tokenUrl,omitempty"`
 	RefreshBefore     string                   `json:"refreshBefore,omitempty"`
 	MaxLifetime       string                   `json:"maxLifetime,omitempty"`
+	Audience          string                   `json:"audience,omitempty"`
+	ScopePlacement    string                   `json:"scopePlacement,omitempty"`
 	Scopes            []string                 `json:"scopes,omitempty"`
 	Material          []ProfileRefreshMaterial `json:"material,omitempty"`
 	AdditionalOutputs []ProfileRefreshOutput   `json:"additionalOutputs,omitempty"`
@@ -201,6 +205,7 @@ const (
 	profileCategoryPrefix = "PROVIDER_PROFILE_CATEGORY_"
 	refreshStrategyPrefix = "PROVIDER_CREDENTIAL_REFRESH_STRATEGY_"
 	grantTypePrefix       = "PROVIDER_CREDENTIAL_TOKEN_GRANT_TYPE_"
+	scopePlacementPrefix  = "JWT_BEARER_SCOPE_PLACEMENT_"
 	enumUnspecified       = "UNSPECIFIED"
 )
 
@@ -416,6 +421,10 @@ func profileRefreshFromProto(refresh *pb.ProviderCredentialRefresh) *ProfileCred
 		Scopes:        refresh.GetScopes(),
 		RefreshBefore: formatProfileDuration(refresh.GetRefreshBefore()),
 		MaxLifetime:   formatProfileDuration(refresh.GetMaxLifetime()),
+		Audience:      refresh.GetAudience(),
+	}
+	if placement := refresh.GetScopePlacement(); placement != pb.JwtBearerScopePlacement_JWT_BEARER_SCOPE_PLACEMENT_UNSPECIFIED {
+		out.ScopePlacement = enumName(pb.JwtBearerScopePlacement_name, scopePlacementPrefix, int32(placement))
 	}
 	for _, material := range refresh.GetMaterial() {
 		out.Material = append(out.Material, ProfileRefreshMaterial{
@@ -606,12 +615,18 @@ func profileRefreshToProto(refresh *ProfileCredentialRefresh) (*pb.ProviderCrede
 	if err != nil {
 		return nil, fmt.Errorf("maxLifetime: %w", err)
 	}
+	scopePlacement, ok := enumValue(pb.JwtBearerScopePlacement_value, scopePlacementPrefix, refresh.ScopePlacement)
+	if !ok {
+		return nil, fmt.Errorf("scopePlacement: %q is not a scope placement", refresh.ScopePlacement)
+	}
 	out := &pb.ProviderCredentialRefresh{
-		Strategy:      pb.ProviderCredentialRefreshStrategy(strategy),
-		TokenUrl:      refresh.TokenURL,
-		Scopes:        refresh.Scopes,
-		RefreshBefore: refreshBefore,
-		MaxLifetime:   maxLifetime,
+		Strategy:       pb.ProviderCredentialRefreshStrategy(strategy),
+		TokenUrl:       refresh.TokenURL,
+		Scopes:         refresh.Scopes,
+		RefreshBefore:  refreshBefore,
+		MaxLifetime:    maxLifetime,
+		Audience:       refresh.Audience,
+		ScopePlacement: pb.JwtBearerScopePlacement(scopePlacement),
 	}
 	for _, material := range refresh.Material {
 		out.Material = append(out.Material, &pb.ProviderCredentialRefreshMaterial{
