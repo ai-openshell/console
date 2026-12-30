@@ -71,6 +71,28 @@ const sentRequest = (): CreateSandboxFromTemplateRequest => {
 };
 
 describe('CreateSandboxFromTemplateModal', () => {
+  it('prefills the selected provider and policy when opened from New agent', () => {
+    const initial = {
+      policy: { networkPolicies: {} },
+      providers: ['opencode-model'],
+      labels: { 'console.openshell.ai/agent': 'team-opencode' },
+      annotations: { 'console.openshell.ai/command': '["opencode"]' },
+    };
+    render(
+      <CreateSandboxFromTemplateModal
+        workspace="team-a"
+        templateName="team-opencode"
+        isOpen
+        onClose={jest.fn()}
+        initial={initial}
+      />,
+    );
+    submit();
+    expect(sentRequest()).toMatchObject({
+      templateName: 'team-opencode',
+      ...initial,
+    });
+  });
   beforeEach(() => {
     jest.clearAllMocks();
     mockRole = { isWorkspaceAdmin: true };

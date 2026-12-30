@@ -71,7 +71,7 @@ A unit test with a stand-in for the SDK cannot see a gateway that reads a reques
 
 ## The agent starter check
 
-`make starters` runs each agent starter end to end against the gateway `make gateway` started: its profile, provider and template, a sandbox, and one prompt against a stand-in model. Run it when you change a starter ([Agent starters](agent-starters.md#how-a-starter-is-checked)).
+`make starters` runs each offered agent recipe, provider binding and model end to end against the gateway `make gateway` started: its profile, provider and template, a sandbox, and one prompt against a stand-in model. Run it when you change a starter ([Agent starters](agent-starters.md#how-a-starter-is-checked)). The stand-in verifies credential substitution and the requested model/limit, not a real OpenAI account or interactive terminal startup. For the OpenCode quick path, separately check a real key and the configured `gpt-4o-mini` model through the secure provider form before claiming the real API path works; do not commit or log that key.
 
 ## Building the image
 

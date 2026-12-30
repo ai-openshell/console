@@ -70,12 +70,14 @@ import StartFromField from '../components/sandbox/StartFromField';
 import {
   useCreateSandboxForm,
   type CreateSandboxForm,
+  type InitialSandboxFields,
 } from '../hooks/useCreateSandboxForm';
 import { useI18n } from '../i18n';
 import { profileForProvider } from '../utils/providerProfiles';
 
 type CreateSandboxPageProps = {
   workspace: string;
+  initial?: InitialSandboxFields;
   // Where to go once the sandbox exists, and when the page is left without
   // creating one.
   onCreated: (name: string) => void;
@@ -348,6 +350,7 @@ const ReviewSummary: React.FC<{
 
 const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
   workspace,
+  initial,
   onCreated,
   onCancel,
 }) => {
@@ -355,6 +358,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
   const defaultImage = useDefaultSandboxImage();
   const form = useCreateSandboxForm({
     defaultImage: defaultImage?.image,
+    initial,
   });
   const { addSuccess, addAlert } = useAlerts();
   // Whether the page is still open when the create finishes. The sidebar

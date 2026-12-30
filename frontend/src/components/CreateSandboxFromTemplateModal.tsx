@@ -33,6 +33,12 @@ import PolicyTextField from './policy/PolicyTextField';
 import ApprovalModeFailureAlert from './sandbox/ApprovalModeFailureAlert';
 import SandboxLaunchFields from './sandbox/SandboxLaunchFields';
 import { rowsToRecord, type KeyValueRow } from '../utils/sandboxOptions';
+import type { CreateSandboxFromTemplateRequest } from '../types';
+
+type InitialTemplateSandboxFields = Pick<
+  CreateSandboxFromTemplateRequest,
+  'providers' | 'policy' | 'labels' | 'annotations'
+>;
 
 const POLICY_REQUIRED =
   'A policy is required. Choose a preset, paste a policy, or load one from a file.';
@@ -42,30 +48,42 @@ type CreateSandboxFromTemplateModalProps = {
   templateName: string;
   isOpen: boolean;
   onClose: () => void;
+  initial?: InitialTemplateSandboxFields;
 };
 
 const CreateSandboxFromTemplateModal: React.FC<
   CreateSandboxFromTemplateModalProps
-> = ({ workspace, templateName, isOpen, onClose }) => {
+> = ({ workspace, templateName, isOpen, onClose, initial }) => {
   const { t } = useI18n('sandboxes');
   const providers = useProviders(workspace);
   const createFromTemplate = useCreateSandboxFromTemplate(workspace);
   const { addSuccess } = useAlerts();
   const [name, setName] = useState('');
-  const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
+  const [selectedProviders, setSelectedProviders] = useState<string[]>(
+    initial?.providers ?? [],
+  );
   const [policyTemplateId, setPolicyTemplateId] = useState(
     policyTemplates[0].id,
   );
   const [policyText, setPolicyText] = useState(
-    JSON.stringify(policyTemplates[0].policy, null, 2),
+    JSON.stringify(initial?.policy ?? policyTemplates[0].policy, null, 2),
   );
   const [isPolicyExpanded, setPolicyExpanded] = useState(false);
   // What a template does not hold and the sandbox can still be given: its own
   // labels and annotations, its main command, the services to expose and the
   // approval mode. The workload stays the template's.
-  const [labelsText, setLabelsText] = useState('');
+  const [labelsText, setLabelsText] = useState(
+    Object.entries(initial?.labels ?? {})
+      .map(([key, value]) => `${key}=${value}`)
+      .join(', '),
+  );
   const [isGeneratedExpanded, setGeneratedExpanded] = useState(false);
-  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>([]);
+  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>(
+    Object.entries(initial?.annotations ?? {}).map(([key, value]) => ({
+      key,
+      value,
+    })),
+  );
   const [isAdvancedExpanded, setAdvancedExpanded] = useState(false);
   const launch = useSandboxLaunchOptions();
   const approvalMode = useApplyApprovalMode(workspace);

@@ -27,6 +27,13 @@ import type {
   SandboxPolicy,
 } from '../types';
 
+export type InitialSandboxFields = Partial<
+  Pick<
+    CreateSandboxRequest,
+    'image' | 'policy' | 'providers' | 'labels' | 'annotations'
+  >
+> & { templateName?: string };
+
 export const resolveImage = (input: string): string => {
   const trimmed = input.trim();
   if (trimmed && !trimmed.includes('/') && !trimmed.includes(':')) {
@@ -70,10 +77,11 @@ export const IMAGE_REQUIRED = 'Enter an image, or start from the default.';
 
 // The policy as the file shows it to start with: the YAML a person would
 // pass to `openshell sandbox create --policy`.
-const initialPolicyText = (): string =>
-  policyToText(initialPolicy(), 'yaml').text ?? '';
+const initialPolicyText = (initial?: InitialSandboxFields): string =>
+  policyToText(initial?.policy ?? initialPolicy(), 'yaml').text ?? '';
 
 type CreateSandboxFormOptions = {
+  initial?: InitialSandboxFields;
   // The image the operator stated as the default (DEFAULT_SANDBOX_IMAGE). It
   // is sent as the sandbox's image, so that what the form shows is what the
   // sandbox runs. Without one, no image is sent and the gateway decides.
@@ -82,17 +90,26 @@ type CreateSandboxFormOptions = {
 
 export const useCreateSandboxForm = ({
   defaultImage = '',
+  initial,
 }: CreateSandboxFormOptions = {}) => {
   const [name, setName] = useState('');
-  const [startFrom, setStartFrom] = useState<StartFrom>({ kind: 'default' });
+  const [startFrom, setStartFrom] = useState<StartFrom>(
+    initial?.templateName
+      ? { kind: 'template', name: initial.templateName }
+      : initial?.image
+        ? { kind: 'image' }
+        : { kind: 'default' },
+  );
   const isFromTemplate = startFrom.kind === 'template';
   // The image typed for "An image of my own". It is kept while another start
   // is chosen, so that coming back finds it.
-  const [image, setImage] = useState('');
+  const [image, setImage] = useState(initial?.image ?? '');
   const [gpuCount, setGpuCount] = useState('');
   const [cpu, setCpu] = useState('');
   const [memory, setMemory] = useState('');
-  const [selectedProviders, setSelectedProviders] = useState<string[]>([]);
+  const [selectedProviders, setSelectedProviders] = useState<string[]>(
+    initial?.providers ?? [],
+  );
 
   // The policy is held once, as the text of its file. The form's fields are
   // views of parts of it: each reads its part from the policy the text reads
@@ -100,7 +117,9 @@ export const useCreateSandboxForm = ({
   // the form does not have is never touched, so an edit made in the file
   // stays whatever the form does afterwards, and the form and the file can
   // never disagree.
-  const [policyText, setPolicyText] = useState(initialPolicyText);
+  const [policyText, setPolicyText] = useState(() =>
+    initialPolicyText(initial),
+  );
   const reading = usePolicyText(policyText);
   // While the file does not read as a policy (it is being typed), the form
   // shows the last policy it did read as, and cannot change it.
@@ -168,13 +187,26 @@ export const useCreateSandboxForm = ({
     [editPolicy],
   );
 
-  const resetPolicy = useCallback(() => setPolicyText(initialPolicyText()), []);
+  const resetPolicy = useCallback(
+    () => setPolicyText(initialPolicyText(initial)),
+    [initial],
+  );
 
   // Run and resources. All of them are optional, and a form that leaves them
   // alone sends the request it always sent.
   const [envRows, setEnvRows] = useState<KeyValueRow[]>([]);
-  const [labelRows, setLabelRows] = useState<KeyValueRow[]>([]);
-  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>([]);
+  const [labelRows, setLabelRows] = useState<KeyValueRow[]>(
+    Object.entries(initial?.labels ?? {}).map(([key, value]) => ({
+      key,
+      value,
+    })),
+  );
+  const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>(
+    Object.entries(initial?.annotations ?? {}).map(([key, value]) => ({
+      key,
+      value,
+    })),
+  );
   const [logLevel, setLogLevel] = useState('');
   const [runtimeClassName, setRuntimeClassName] = useState('');
   const [driverConfigText, setDriverConfigText] = useState('');
@@ -250,22 +282,38 @@ export const useCreateSandboxForm = ({
   const resetLaunch = launch.reset;
   const reset = useCallback(() => {
     setName('');
-    setStartFrom({ kind: 'default' });
-    setImage('');
+    setStartFrom(
+      initial?.templateName
+        ? { kind: 'template', name: initial.templateName }
+        : initial?.image
+          ? { kind: 'image' }
+          : { kind: 'default' },
+    );
+    setImage(initial?.image ?? '');
     setGpuCount('');
     setCpu('');
     setMemory('');
-    setSelectedProviders([]);
+    setSelectedProviders(initial?.providers ?? []);
     setEnvRows([]);
-    setLabelRows([]);
-    setAnnotationRows([]);
+    setLabelRows(
+      Object.entries(initial?.labels ?? {}).map(([key, value]) => ({
+        key,
+        value,
+      })),
+    );
+    setAnnotationRows(
+      Object.entries(initial?.annotations ?? {}).map(([key, value]) => ({
+        key,
+        value,
+      })),
+    );
     setLogLevel('');
     setRuntimeClassName('');
     setDriverConfigText('');
     setAdvancedExpanded(false);
     resetLaunch();
     resetPolicy();
-  }, [resetPolicy, resetLaunch]);
+  }, [initial, resetPolicy, resetLaunch]);
 
   const launchPayload = launch.payload;
   const parsedPolicy = reading.parsed;

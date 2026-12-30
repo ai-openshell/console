@@ -1,0 +1,49 @@
+{
+  "id": "opencode-openai",
+  "agentId": "opencode",
+  "displayName": "OpenAI",
+  "providerNamePrefix": "openai",
+  "baseUrl": "https://api.openai.com/v1",
+  "credentialLabel": "OpenAI API key",
+  "credentialEnv": "OPENAI_API_KEY",
+  "protocol": "openai-chat-completions",
+  "defaultModelId": "gpt-4o-mini",
+  "models": [
+    {
+      "id": "gpt-4o-mini",
+      "displayName": "GPT-4o mini",
+      "contextLimit": 128000,
+      "outputLimit": 16384
+    }
+  ],
+  "profile": {
+    "id": "opencode-openai",
+    "displayName": "OpenAI for OpenCode",
+    "description": "An OpenAI-compatible model API, for OpenCode.",
+    "category": "INFERENCE",
+    "inferenceCapable": true,
+    "credentials": [
+      {
+        "name": "api_key",
+        "description": "API key of the model endpoint",
+        "envVars": ["OPENAI_API_KEY"],
+        "required": true,
+        "authStyle": "bearer",
+        "headerName": "authorization"
+      }
+    ],
+    "networkEndpoints": [
+      {
+        "host": "api.openai.com",
+        "port": 443,
+        "protocol": "rest",
+        "access": "NETWORK_ACCESS_PRESET_READ_WRITE",
+        "enforcement": "NETWORK_ENFORCEMENT_MODE_ENFORCE"
+      }
+    ],
+    "binaries": [
+      { "path": "/usr/bin/opencode" },
+      { "path": "/usr/lib/node_modules/opencode-ai/**" }
+    ]
+  }
+}
