@@ -443,6 +443,13 @@ func TestProviderProfileInputRefusesWhatTheMessageCannotHold(t *testing.T) {
 			}},
 		},
 		{
+			name:    "a scope placement that does not exist",
+			wantErr: `credentials[0].refresh.scopePlacement: "header" is not a scope placement`,
+			input: ProviderProfileInput{Credentials: []ProfileCredential{
+				{Name: "token", Refresh: &ProfileCredentialRefresh{Strategy: "STATIC", ScopePlacement: "header"}},
+			}},
+		},
+		{
 			name:    "a duration that is not one",
 			wantErr: `credentials[0].refresh.refreshBefore: "5m" is not a duration`,
 			input: ProviderProfileInput{Credentials: []ProfileCredential{
