@@ -383,8 +383,8 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
               >
                 A provider is created from a provider profile, and this
                 workspace sees none. A gateway serves only the profiles that
-                were imported into it. Import one first, on the Profiles tab of
-                the workspace or with{' '}
+                were imported into it. Import one first, under Provider profiles
+                in the navigation or with{' '}
                 <code>openshell provider profile import</code>, and it will be
                 offered here as a type.
               </Alert>

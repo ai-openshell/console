@@ -1,8 +1,8 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import GatewayStatusIndicator, {
+import GatewayHealthAlert, {
   gatewayHealthStateOf,
-} from '../GatewayStatusIndicator';
+} from '../GatewayHealthAlert';
 import type { GatewayCompatibilityInfo } from '../../types';
 
 jest.mock('../../api/gateway', () => ({
@@ -41,8 +41,6 @@ const serve = (query: {
     data: undefined,
     ...query,
   });
-
-const indicator = () => screen.getByTestId('gateway-status-indicator');
 
 describe('gatewayHealthStateOf', () => {
   it.each([
@@ -100,75 +98,83 @@ describe('gatewayHealthStateOf', () => {
   );
 });
 
-describe('GatewayStatusIndicator', () => {
+describe('GatewayHealthAlert', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   it.each([
-    [{ data: answer(true) }, 'healthy', 'Healthy', 'pf-m-green'],
-    [{ data: answer(false) }, 'notHealthy', 'Not healthy', 'pf-m-orange'],
     [
-      { isError: true, error: unreachable },
       'unreachable',
-      'Unreachable',
-      'pf-m-red',
+      { isError: true, error: unreachable },
+      "Can't reach the OpenShell gateway",
+      'pf-m-danger',
     ],
-    // Not a state of the gateway, so it has none of the state colours.
-    [{ data: answer() }, 'unknown', 'Unknown', undefined],
-  ])('shows %# in words and in colour', (query, state, label, className) => {
+    [
+      'notHealthy',
+      { data: answer(false) },
+      "The OpenShell gateway isn't healthy",
+      'pf-m-warning',
+    ],
+  ])('says so when the gateway is %s', (state, query, title, variant) => {
     serve(query);
-    render(<GatewayStatusIndicator />);
+    render(<GatewayHealthAlert />);
 
-    expect(indicator()).toHaveAttribute('data-state', state);
-    // The words carry the state. The colour only repeats it.
-    expect(indicator()).toHaveTextContent(label);
-    for (const color of ['pf-m-green', 'pf-m-orange', 'pf-m-red']) {
-      if (color === className) {
-        expect(indicator()).toHaveClass(color);
-      } else {
-        expect(indicator()).not.toHaveClass(color);
-      }
-    }
+    const alert = screen.getByTestId('gateway-health-alert');
+    expect(alert).toHaveAttribute('data-state', state);
+    expect(alert).toHaveTextContent(title);
+    expect(alert).toHaveClass(variant);
   });
 
   it('says the gateway is unreachable even while it still holds an older healthy answer', () => {
     serve({ isError: true, error: unreachable, data: answer(true) });
-    render(<GatewayStatusIndicator />);
+    render(<GatewayHealthAlert />);
 
-    expect(indicator()).toHaveTextContent('Unreachable');
-    expect(screen.queryByText('Healthy')).not.toBeInTheDocument();
+    expect(screen.getByTestId('gateway-health-alert')).toHaveAttribute(
+      'data-state',
+      'unreachable',
+    );
   });
 
-  it('shows nothing until there is an answer', () => {
-    serve({});
-    render(<GatewayStatusIndicator />);
+  // A healthy gateway is not worth a word on every page, and nothing is
+  // known while there is no answer, or when the BFF itself did not answer.
+  it.each([
+    ['healthy', { data: answer(true) }],
+    ['not answered yet', {}],
+    ['unknown', { data: answer() }],
+    [
+      'behind a BFF that did not answer',
+      { isError: true, error: new TypeError('Failed to fetch') },
+    ],
+  ])('says nothing when the gateway is %s', (_name, query) => {
+    serve(query);
+    render(<GatewayHealthAlert />);
 
     expect(
-      screen.queryByTestId('gateway-status-indicator'),
+      screen.queryByTestId('gateway-health-alert'),
     ).not.toBeInTheDocument();
   });
 
-  // A status region only announces what is put into it after it exists, so
-  // it is there before there is anything to say, and stays.
-  it('announces a change through a status region that is always there', () => {
-    serve({});
-    const { rerender } = render(<GatewayStatusIndicator />);
-    const region = screen.getByRole('status');
-    expect(region).toBeEmptyDOMElement();
-
+  // A live region only announces what is put into it after it exists, so it
+  // is there before there is anything to say, and stays.
+  it('announces a change through a live region that is always there', () => {
     serve({ data: answer(true) });
-    rerender(<GatewayStatusIndicator />);
-    expect(screen.getByRole('status')).toBe(region);
-    expect(region).toHaveTextContent(/Gateway status:\s*Healthy/);
+    const { rerender } = render(<GatewayHealthAlert />);
+    const region = screen.getByTestId('gateway-health-region');
+    expect(
+      screen.queryByTestId('gateway-health-alert'),
+    ).not.toBeInTheDocument();
 
     serve({ isError: true, error: unreachable, data: answer(true) });
-    rerender(<GatewayStatusIndicator />);
-    expect(screen.getByRole('status')).toBe(region);
-    expect(region).toHaveTextContent(/Gateway status:\s*Unreachable/);
+    rerender(<GatewayHealthAlert />);
+    expect(screen.getByTestId('gateway-health-region')).toBe(region);
+    expect(region).toContainElement(screen.getByTestId('gateway-health-alert'));
 
     serve({ data: answer(true) });
-    rerender(<GatewayStatusIndicator />);
-    expect(region).toHaveTextContent(/Gateway status:\s*Healthy/);
+    rerender(<GatewayHealthAlert />);
+    expect(screen.getByTestId('gateway-health-region')).toBe(region);
+    expect(
+      screen.queryByTestId('gateway-health-alert'),
+    ).not.toBeInTheDocument();
   });
 });

@@ -32,12 +32,7 @@ import {
   ToolbarContent,
   ToolbarItem,
 } from '@patternfly/react-core';
-import {
-  BarsIcon,
-  MoonIcon,
-  QuestionCircleIcon,
-  SunIcon,
-} from '@patternfly/react-icons';
+import { BarsIcon, MoonIcon, SunIcon } from '@patternfly/react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import openshellLogo from '~/assets/openshell-logo.svg';
@@ -48,8 +43,7 @@ import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
 import CurrentUserModal from '../components/CurrentUserModal';
 import GatewayCompatibilityAlert from '../components/GatewayCompatibilityAlert';
-import GatewayStatusIndicator from '../components/GatewayStatusIndicator';
-import RoleBadge from '../components/RoleBadge';
+import GatewayHealthAlert from '../components/GatewayHealthAlert';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
 import { useI18n } from '../i18n';
 import { logout } from './logout';
@@ -122,21 +116,19 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   const user = useCurrentUser({ notifySessionExpired: false });
   const {
     isPlatformAdmin,
-    isUser,
     isUnentitled,
     isLoading: isRoleLoading,
   } = useUserRole();
   const features = useFeatureFlags();
   // The release line this build is for comes from the BFF, which has it
   // compiled in, so it is known in every image whatever built it. Read from
-  // the route every signed-in user may call; the notice and the masthead keep
+  // the route every signed-in user may call; the notices above the page keep
   // the same query fresh. Gateway info is not read here: a gateway with roles
   // refuses it to anyone who is not a platform admin, and the shell is
   // mounted for everyone.
   const compatibility = useGatewayCompatibility().data;
   const builtForLine = compatibility?.compatibility?.supportedLine;
   const [isAboutOpen, setAboutOpen] = useState(false);
-  const [isHelpOpen, setHelpOpen] = useState(false);
   const [isUserOpen, setUserOpen] = useState(false);
   const [isIdentityOpen, setIdentityOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
@@ -199,14 +191,10 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
       <MastheadContent>
         <Toolbar isFullHeight isStatic aria-label={t('header.actions')}>
           <ToolbarContent>
-            {!isUnentitled && (
-              <ToolbarItem align={{ default: 'alignEnd' }} alignSelf="center">
-                <GatewayStatusIndicator />
-              </ToolbarItem>
-            )}
-            <ToolbarItem
-              align={isUnentitled ? { default: 'alignEnd' } : undefined}
-            >
+            {/* Only the theme and the user menu. The gateway's health is
+                raised above the page when it is not well, and its status is
+                on the Gateway page; the user's roles are under My identity. */}
+            <ToolbarItem align={{ default: 'alignEnd' }}>
               <Button
                 variant="plain"
                 onClick={toggleTheme}
@@ -222,45 +210,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
             </ToolbarItem>
             <ToolbarItem>
               <Dropdown
-                isOpen={isHelpOpen}
-                onSelect={() => setHelpOpen(false)}
-                onOpenChange={setHelpOpen}
-                toggle={(toggleRef) => (
-                  <MenuToggle
-                    ref={toggleRef}
-                    variant="plain"
-                    onClick={() => setHelpOpen(!isHelpOpen)}
-                    isExpanded={isHelpOpen}
-                    aria-label={t('header.help')}
-                    data-testid="help-menu"
-                  >
-                    <QuestionCircleIcon />
-                  </MenuToggle>
-                )}
-                popperProps={{ position: 'end' }}
-              >
-                <DropdownList>
-                  <DropdownItem
-                    key="about"
-                    onClick={() => setAboutOpen(true)}
-                    data-testid="about-menu-item"
-                  >
-                    {t('header.about')}
-                  </DropdownItem>
-                </DropdownList>
-              </Dropdown>
-            </ToolbarItem>
-            {!isRoleLoading && (isPlatformAdmin || isUser) && (
-              <ToolbarItem alignSelf="center">
-                <RoleBadge
-                  isPlatformAdmin={isPlatformAdmin}
-                  isUser={isUser}
-                  isLoading={isRoleLoading}
-                />
-              </ToolbarItem>
-            )}
-            <ToolbarItem>
-              <Dropdown
                 isOpen={isUserOpen}
                 onSelect={() => setUserOpen(false)}
                 onOpenChange={setUserOpen}
@@ -268,9 +217,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
                   <MenuToggle
                     ref={toggleRef}
                     // Without a variant PatternFly gives this a bordered
-                    // button, beside a status indicator and a theme toggle
-                    // that are both plain. plainText keeps the caret and
-                    // drops the border.
+                    // button, beside a theme toggle that is plain. plainText
+                    // keeps the caret and drops the border.
                     variant="plainText"
                     onClick={() => setUserOpen(!isUserOpen)}
                     isExpanded={isUserOpen}
@@ -301,6 +249,13 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
                     data-testid="view-identity"
                   >
                     {t('header.identity')}
+                  </DropdownItem>
+                  <DropdownItem
+                    key="about"
+                    onClick={() => setAboutOpen(true)}
+                    data-testid="about-menu-item"
+                  >
+                    {t('header.about')}
                   </DropdownItem>
                   <Divider key="divider" />
                   <DropdownItem
@@ -410,6 +365,13 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
           a heading: it sits above each page's h1, where a heading would break
           the outline. Wrapped in a section only when shown. */}
       <GatewayCompatibilityAlert
+        component="div"
+        wrapper={(alert) => <PageSection>{alert}</PageSection>}
+      />
+      {/* The same, for a gateway that cannot be reached or is not healthy:
+          the masthead no longer says how the gateway is, so this is where a
+          user who is not a platform admin learns that it is down. */}
+      <GatewayHealthAlert
         component="div"
         wrapper={(alert) => <PageSection>{alert}</PageSection>}
       />

@@ -46,6 +46,13 @@ import { useAllProviders, useAllSandboxes } from '../api/allWorkspaces';
 import { useFeatureFlags } from '../api/auth';
 import { useAllWorkspacesDraftSummary } from '../api/draftSummary';
 import { useGatewayCompatibility, useGatewayInfo } from '../api/gateway';
+import { PLATFORM_PROFILE_SCOPE, useProviderProfiles } from '../api/providers';
+import { useWorkspaces } from '../api/workspaces';
+import {
+  defaultWorkspace,
+  recallWorkspace,
+  sectionPath,
+} from '../app/workspaceScope';
 import {
   BUILD_COMMIT,
   GATEWAY_PAGE_POLL_MS,
@@ -86,8 +93,9 @@ const compatibilityText = (
   }
 };
 
-// The gateway's own status from GetGatewayInfo. The masthead's indicator is
-// the health check, which is a yes or a no; DEGRADED is only said here.
+// The gateway's own status from GetGatewayInfo, with DEGRADED among them. The
+// health check every user can read is a yes or a no, and the app shell raises
+// it above every page only when it is a no.
 const statusColor = (
   status: ServiceStatus,
 ): 'green' | 'orange' | 'red' | 'grey' => {
@@ -172,8 +180,8 @@ const ATTENTION_STATUS: Record<AttentionType, 'info' | 'warning' | 'danger'> = {
 };
 
 // PatternFly's own status icons are the filled variants. These are the
-// outline ones the masthead's health indicator uses, so one shape means one
-// thing across the page.
+// outline ones the gateway's status label uses, so one shape means one thing
+// across the page.
 const ATTENTION_ICON: Record<AttentionType, React.ReactElement> = {
   unread: <ExclamationCircleIcon />,
   proposals: <InfoCircleIcon />,
@@ -307,9 +315,9 @@ const AttentionNote: React.FC<{
   </DataListItem>
 );
 
-// Gateway overview — the dashboard's landing page for a platform admin. It
-// answers, in this order: is the gateway well, and is anything waiting for
-// me. The gateway's status, versions and compatibility sit as one small strip
+// Gateway overview — the platform admin's page for the gateway as a whole. It
+// answers, in this order: is the gateway well, how to get going on one where
+// nothing runs yet, and is anything waiting for me. The gateway's status, versions and compatibility sit as one small strip
 // beside the title; the gateway's compute drivers and extensions stay in the
 // two tables below. The API exposes no time series, no utilisation and no
 // event feed, so there is nothing to chart.
@@ -355,6 +363,25 @@ const GatewayOverviewPage: React.FC = () => {
   // a gateway starts with `default`, so one that has only workspaces has
   // still not been used for anything.
   const isEmpty = sandboxCount === 0 && providerCount === 0;
+  // Get started stays until the first sandbox, not only until the first
+  // provider: it leads to a sandbox, and taking it away one step short of
+  // that leaves the last step to be found.
+  const showGetStarted = sandboxCount === 0;
+  // Gateway 0.1.x compiles in no provider profiles, so on a new gateway no
+  // provider can be added until one is imported. The platform's profiles are
+  // the ones every workspace sees.
+  const platformProfiles = useProviderProfiles(PLATFORM_PROFILE_SCOPE);
+  const hasProfiles = (platformProfiles.data ?? []).length > 0;
+  const hasProviders = (providerCount ?? 0) > 0;
+  // The workspace the steps lead into: the one last worked in, else the
+  // first there is, else the `default` every gateway starts with. The same
+  // list the navigation's switcher reads, so it is not a second poll.
+  const workspaces = useWorkspaces();
+  const startWorkspace =
+    defaultWorkspace(
+      (workspaces.data ?? []).map((w) => w.metadata.name),
+      recallWorkspace(),
+    ) ?? 'default';
 
   // What is worth doing something about, each row leading to where it is
   // done. The gateway's own version verdict is not repeated here: it is in
@@ -549,8 +576,8 @@ const GatewayOverviewPage: React.FC = () => {
     <>
       <PageSection>
         {/* Heading and description left; the gateway's status and versions
-            right. The masthead's indicator is the health check only, so
-            the status the gateway reports for itself is said here. */}
+            right: the status the gateway reports for itself, which says
+            more than the health check the app shell watches. */}
         <Flex
           gap={{ default: 'gapMd' }}
           flexWrap={{ default: 'wrap' }}
@@ -600,9 +627,92 @@ const GatewayOverviewPage: React.FC = () => {
       </PageSection>
       <PageSection>
         {/* One grid for the whole page, so the blocks are separated by a
-            gutter rather than by a page section's padding each. Needs
-            attention leads: is anything waiting. */}
+            gutter rather than by a page section's padding each. */}
         <Grid hasGutter>
+          {/* On a gateway where nothing runs yet, the way to the first
+              sandbox leads. Each step is a link to where it is done, and
+              says whether it is done already. */}
+          {showGetStarted && (
+            <GridItem span={12}>
+              <Card data-testid="gateway-get-started">
+                <CardTitle component="h2">{t('getStarted.title')}</CardTitle>
+                <CardBody>
+                  <Content component="p">{t('getStarted.intro')}</Content>
+                  <ProgressStepper
+                    isVertical
+                    aria-label={t('getStarted.ariaLabel')}
+                  >
+                    {/* Done already: the gateway starts with `default`. */}
+                    <ProgressStep
+                      id="get-started-workspace"
+                      titleId="get-started-workspace-title"
+                      variant="success"
+                      description={t('getStarted.workspaceDetail')}
+                      data-testid="get-started-workspace"
+                    >
+                      <Link
+                        to="/workspaces"
+                        data-testid="get-started-workspace-link"
+                      >
+                        {t('getStarted.workspace')}
+                      </Link>
+                    </ProgressStep>
+                    <ProgressStep
+                      id="get-started-profile"
+                      titleId="get-started-profile-title"
+                      variant={hasProfiles ? 'success' : 'info'}
+                      isCurrent={!hasProfiles}
+                      description={t('getStarted.profileDetail')}
+                      data-testid="get-started-profile"
+                    >
+                      <Link
+                        to="/provider-profiles"
+                        data-testid="get-started-profile-link"
+                      >
+                        {t('getStarted.profile')}
+                      </Link>
+                    </ProgressStep>
+                    <ProgressStep
+                      id="get-started-provider"
+                      titleId="get-started-provider-title"
+                      variant={
+                        hasProviders
+                          ? 'success'
+                          : hasProfiles
+                            ? 'info'
+                            : 'pending'
+                      }
+                      isCurrent={hasProfiles && !hasProviders}
+                      description={t('getStarted.providerDetail')}
+                      data-testid="get-started-provider"
+                    >
+                      <Link
+                        to={sectionPath(startWorkspace, 'providers')}
+                        data-testid="get-started-provider-link"
+                      >
+                        {t('getStarted.provider')}
+                      </Link>
+                    </ProgressStep>
+                    <ProgressStep
+                      id="get-started-sandbox"
+                      titleId="get-started-sandbox-title"
+                      variant={hasProviders ? 'info' : 'pending'}
+                      isCurrent={hasProviders}
+                      description={t('getStarted.sandboxDetail')}
+                      data-testid="get-started-sandbox"
+                    >
+                      <Link
+                        to={`/workspaces/${encodeURIComponent(startWorkspace)}/create-sandbox`}
+                        data-testid="get-started-sandbox-link"
+                      >
+                        {t('getStarted.sandbox')}
+                      </Link>
+                    </ProgressStep>
+                  </ProgressStepper>
+                </CardBody>
+              </Card>
+            </GridItem>
+          )}
           {/* What is waiting; or that the lists are still being read; or,
               once every list has answered, that nothing is. */}
           <GridItem span={12}>
@@ -835,63 +945,6 @@ const GatewayOverviewPage: React.FC = () => {
               </Card>
             )}
           </GridItem>
-          {isEmpty && (
-            <GridItem span={12}>
-              <Card data-testid="gateway-get-started">
-                <CardTitle component="h2">{t('getStarted.title')}</CardTitle>
-                <CardBody>
-                  <Content component="p">{t('getStarted.intro')}</Content>
-                  <ProgressStepper
-                    isVertical
-                    aria-label={t('getStarted.ariaLabel')}
-                  >
-                    {/* Done already: the gateway starts with `default`. */}
-                    <ProgressStep
-                      id="get-started-workspace"
-                      titleId="get-started-workspace-title"
-                      variant="success"
-                      description={t('getStarted.workspaceDetail')}
-                    >
-                      <Link
-                        to="/workspaces"
-                        data-testid="get-started-workspace-link"
-                      >
-                        {t('getStarted.workspace')}
-                      </Link>
-                    </ProgressStep>
-                    {/* Providers are a tab of the workspace's own page. */}
-                    <ProgressStep
-                      id="get-started-provider"
-                      titleId="get-started-provider-title"
-                      variant="info"
-                      isCurrent
-                      description={t('getStarted.providerDetail')}
-                    >
-                      <Link
-                        to="/workspaces/default"
-                        data-testid="get-started-provider-link"
-                      >
-                        {t('getStarted.provider')}
-                      </Link>
-                    </ProgressStep>
-                    <ProgressStep
-                      id="get-started-sandbox"
-                      titleId="get-started-sandbox-title"
-                      variant="pending"
-                      description={t('getStarted.sandboxDetail')}
-                    >
-                      <Link
-                        to="/workspaces/default"
-                        data-testid="get-started-sandbox-link"
-                      >
-                        {t('getStarted.sandbox')}
-                      </Link>
-                    </ProgressStep>
-                  </ProgressStepper>
-                </CardBody>
-              </Card>
-            </GridItem>
-          )}
           {/* What the gateway negotiated at start-up, each table under a
               heading of its own rather than behind a fold. There are a
               handful of rows in each on any real gateway, and a count in a

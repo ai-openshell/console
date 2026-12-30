@@ -72,6 +72,23 @@ describe('Navigation', () => {
     cy.get('[data-testid="current-user"]').should('contain', 'Test User');
   });
 
+  // The masthead holds the navigation toggle, the logo, the theme and the
+  // user menu, and nothing else. About is in the user menu.
+  it('keeps the masthead to the theme and the user menu', () => {
+    cy.visit('/workspaces');
+    cy.wait('@authConfig');
+    cy.wait('@whoami');
+
+    cy.get('header').within(() => {
+      cy.get('[data-testid="theme-toggle"]').should('be.visible');
+      cy.get('button').should('have.length', 3);
+      cy.get('a').first().should('have.attr', 'href', '/');
+      cy.get('[data-testid="current-user"]').click();
+    });
+    cy.get('[data-testid="about-menu-item"]').click();
+    cy.get('[role="dialog"]').should('contain.text', 'Built for gateway');
+  });
+
   it('redirects unknown routes to /workspaces', () => {
     cy.visit('/nonexistent-page');
     cy.wait('@authConfig');
