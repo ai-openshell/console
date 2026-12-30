@@ -47,7 +47,7 @@ func wantNoSandbox(t *testing.T, workspace, name, why string) {
 // that reach the gateway in fields no other test sends: the sandbox's main
 // command and whether it gets a terminal (SandboxSpec.command and tty), and
 // the services exposed with the sandbox (CreateSandboxRequest.service_exposures),
-// together with the environment and the annotations the form now also sends.
+// one of them with its bearer passed through, together with the environment and the annotations the form now also sends.
 //
 // It runs in a workspace of its own, and it reads every option back: a field
 // the gateway does not know is dropped without an error, and only a read can
@@ -68,7 +68,7 @@ func TestSandboxCreateCommandAndServices(t *testing.T) {
 		"annotations": map[string]string{"compat/purpose": "create options"},
 		"serviceExposures": []map[string]any{
 			{"targetPort": 8000},
-			{"service": named, "targetPort": 8001},
+			{"service": named, "targetPort": 8001, "authorizationMode": "BEARER_PASSTHROUGH"},
 		},
 	})
 
@@ -115,14 +115,21 @@ func TestSandboxCreateCommandAndServices(t *testing.T) {
 		var endpoints []serviceEndpoint
 		mustJSON(t, http.MethodGet, sandboxPath(ws, name)+"/services", nil, &endpoints, http.StatusOK)
 		ports := map[string]uint32{}
+		modes := map[string]string{}
 		for _, e := range endpoints {
 			if e.SandboxName != name {
 				t.Errorf("endpoint %q belongs to sandbox %q, want %q", e.ServiceName, e.SandboxName, name)
 			}
 			ports[e.ServiceName] = e.TargetPort
+			modes[e.ServiceName] = e.AuthorizationMode
 		}
 		if want := map[string]uint32{"": 8000, named: 8001}; !reflect.DeepEqual(ports, want) {
 			t.Errorf("service endpoints = %v, want %v", ports, want)
+		}
+		// The unnamed service was sent without a mode, which the gateway
+		// takes as STRIP.
+		if want := map[string]string{"": "STRIP", named: "BEARER_PASSTHROUGH"}; !reflect.DeepEqual(modes, want) {
+			t.Errorf("authorization modes = %v, want %v [gateway %s]", modes, want, gatewayVersion)
 		}
 	})
 

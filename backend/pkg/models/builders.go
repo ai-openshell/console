@@ -6,9 +6,15 @@ import "encoding/json"
 // service of the sandbox to expose as the sandbox is created. An empty Service
 // is the sandbox's unnamed service, which is the one `openshell sandbox create
 // --expose <port>` registers.
+//
+// AuthorizationMode is what the gateway does with the caller's Authorization
+// header before a request reaches the service: STRIP or BEARER_PASSTHROUGH
+// (ServiceAuthorizationMode without its prefix). Empty sends none, which the
+// gateway takes as STRIP, as `--expose-authorization-mode` does by default.
 type ServiceExposure struct {
-	Service    string `json:"service"`
-	TargetPort uint32 `json:"targetPort"`
+	Service           string `json:"service"`
+	AuthorizationMode string `json:"authorizationMode,omitempty"`
+	TargetPort        uint32 `json:"targetPort"`
 }
 
 // CreateSandboxRequest is the create-sandbox body. Policy is required and is

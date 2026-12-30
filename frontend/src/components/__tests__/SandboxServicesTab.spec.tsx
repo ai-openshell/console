@@ -32,9 +32,16 @@ const endpoints: ServiceEndpoint[] = [
     targetPort: 8080,
     domain: true,
     url: 'https://team-a--agent--web.example/',
+    authorizationMode: 'BEARER_PASSTHROUGH',
   },
   // The unnamed endpoint, as `openshell service expose agent 3000` leaves it.
-  { sandboxName: 'agent', serviceName: '', targetPort: 3000, domain: true },
+  {
+    sandboxName: 'agent',
+    serviceName: '',
+    targetPort: 3000,
+    domain: true,
+    authorizationMode: 'STRIP',
+  },
 ];
 
 const renderTab = (data: ServiceEndpoint[] = endpoints) => {
@@ -82,6 +89,60 @@ describe('SandboxServicesTab', () => {
       ['web', '8080', 'https://team-a--agent--web.example/', 'Enabled'],
       ['-', '3000', '-', 'Enabled'],
     ]);
+  });
+
+  it("shows each endpoint's authorization mode", () => {
+    renderTab([
+      ...endpoints,
+      // One the BFF names no mode for is shown as that, not as STRIP.
+      {
+        sandboxName: 'agent',
+        serviceName: 'old',
+        targetPort: 4000,
+        domain: true,
+      },
+    ]);
+
+    const modes = rows().map((row) =>
+      within(row).getAllByRole('cell')[4].textContent?.trim(),
+    );
+    expect(modes).toEqual(['Pass bearer through', 'Strip', '-']);
+  });
+
+  it('offers the authorization mode with strip chosen, and sends none for it', () => {
+    renderTab();
+    openForm();
+
+    expect(
+      screen.getByTestId('expose-service-authorization-STRIP'),
+    ).toBeChecked();
+    expect(
+      screen.getByTestId('expose-service-authorization-BEARER_PASSTHROUGH'),
+    ).not.toBeChecked();
+    type('expose-service-port', '9000');
+    fireEvent.click(screen.getByTestId('expose-service-confirm'));
+
+    expect(mockExpose.mock.calls[0][0]).not.toHaveProperty('authorizationMode');
+  });
+
+  // `openshell service expose <sandbox> <port> <service>
+  // --authorization-mode bearer-passthrough`.
+  it('exposes a service that gets the bearer passed through', () => {
+    renderTab();
+    openForm();
+    type('expose-service-name', 'api');
+    type('expose-service-port', '9000');
+    fireEvent.click(
+      screen.getByTestId('expose-service-authorization-BEARER_PASSTHROUGH'),
+    );
+    fireEvent.click(screen.getByTestId('expose-service-confirm'));
+
+    expect(mockExpose.mock.calls[0][0]).toEqual({
+      service: 'api',
+      targetPort: 9000,
+      domain: true,
+      authorizationMode: 'BEARER_PASSTHROUGH',
+    });
   });
 
   // `openshell service expose <sandbox> <port> <service>`.

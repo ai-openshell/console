@@ -252,9 +252,13 @@ func BuildSDKCreateOptions(labels, annotations map[string]string, exposures []Se
 	if len(exposures) > 0 {
 		sdkExposures := make([]openshell.ServiceExposure, 0, len(exposures))
 		for _, exposure := range exposures {
+			// The mode was checked by the handler; one that is not a mode
+			// is sent as none, which the gateway takes as STRIP.
+			mode, _ := ParseServiceAuthorizationMode(exposure.AuthorizationMode)
 			sdkExposures = append(sdkExposures, openshell.ServiceExposure{
-				Service:    exposure.Service,
-				TargetPort: exposure.TargetPort,
+				Service:           exposure.Service,
+				TargetPort:        exposure.TargetPort,
+				AuthorizationMode: mode,
 			})
 		}
 		opts = append(opts, openshell.WithServiceExposures(sdkExposures...))
@@ -835,7 +839,47 @@ func FromSDKServiceEndpoint(svc *openshell.ServiceEndpoint) ServiceEndpoint {
 		TargetPort:  svc.TargetPort,
 		Domain:      svc.Domain,
 		URL:         svc.URL,
+
+		AuthorizationMode: sdkServiceAuthorizationModeString(svc.AuthorizationMode),
 	}
+}
+
+// The JSON names of openshell.v1.ServiceAuthorizationMode: the proto's value
+// names without the SERVICE_AUTHORIZATION_MODE_ prefix.
+const (
+	ServiceAuthorizationStrip             = "STRIP"
+	ServiceAuthorizationBearerPassthrough = "BEARER_PASSTHROUGH" //nolint:gosec // a mode's name, not a credential
+)
+
+// ParseServiceAuthorizationMode reads an authorization mode from a request.
+// Empty is no mode, which the SDK and the gateway both take as STRIP. It
+// reports false for anything else that is not a mode: the gateway would
+// refuse it too ("authorization_mode is invalid"), but the SDK's type cannot
+// carry it there.
+func ParseServiceAuthorizationMode(mode string) (openshell.ServiceAuthorizationMode, bool) {
+	switch mode {
+	case "":
+		return 0, true
+	case ServiceAuthorizationStrip:
+		return openshell.ServiceAuthorizationModeStrip, true
+	case ServiceAuthorizationBearerPassthrough:
+		return openshell.ServiceAuthorizationModeBearerPassthrough, true
+	}
+	return 0, false
+}
+
+// sdkServiceAuthorizationModeString names an endpoint's authorization mode.
+// The gateway reports an endpoint stored without one as STRIP, which is how
+// it routes it, so a read through the SDK always has one of the two; a value
+// the SDK did not fill is left out rather than guessed.
+func sdkServiceAuthorizationModeString(mode openshell.ServiceAuthorizationMode) string {
+	switch mode {
+	case openshell.ServiceAuthorizationModeStrip:
+		return ServiceAuthorizationStrip
+	case openshell.ServiceAuthorizationModeBearerPassthrough:
+		return ServiceAuthorizationBearerPassthrough
+	}
+	return ""
 }
 
 // sdkSettingValueJSON renders a typed SDK setting value as the matching JSON

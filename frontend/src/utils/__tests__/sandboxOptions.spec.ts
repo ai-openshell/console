@@ -6,6 +6,7 @@ import {
   parseCommand,
   parseDriverConfig,
   parseDurationMs,
+  authorizationModeField,
   parseServiceExposures,
   rowsToRecord,
   sandboxResourceQuantities,
@@ -99,6 +100,40 @@ describe('formatCommand', () => {
 });
 
 describe('parseServiceExposures', () => {
+  // STRIP is what the gateway does when a request names no mode, so only a
+  // passthrough is sent.
+  it('sends the authorization mode of a passthrough row and none for strip', () => {
+    expect(
+      parseServiceExposures([
+        {
+          service: 'api',
+          port: '9000',
+          authorizationMode: 'BEARER_PASSTHROUGH',
+        },
+        { service: 'web', port: '3000', authorizationMode: 'STRIP' },
+        { service: '', port: '8080' },
+      ]),
+    ).toEqual({
+      exposures: [
+        {
+          service: 'api',
+          targetPort: 9000,
+          authorizationMode: 'BEARER_PASSTHROUGH',
+        },
+        { service: 'web', targetPort: 3000 },
+        { targetPort: 8080 },
+      ],
+    });
+  });
+
+  it('skips a row that has only a mode chosen', () => {
+    expect(
+      parseServiceExposures([
+        { service: '', port: '', authorizationMode: 'BEARER_PASSTHROUGH' },
+      ]),
+    ).toEqual({ exposures: [] });
+  });
+
   it('reads a port alone as the unnamed service', () => {
     expect(parseServiceExposures([{ service: '', port: '8080' }])).toEqual({
       exposures: [{ targetPort: 8080 }],
@@ -262,5 +297,15 @@ describe('formatGpuRequest', () => {
     expect(formatGpuRequest({ gpu: true, gpuCount: 2 })).toBe('2');
     expect(formatGpuRequest({ gpu: true })).toBe('Driver default');
     expect(formatGpuRequest({})).toBe('-');
+  });
+});
+
+describe('authorizationModeField', () => {
+  it('names a passthrough and leaves strip, and no mode, out', () => {
+    expect(authorizationModeField('BEARER_PASSTHROUGH')).toEqual({
+      authorizationMode: 'BEARER_PASSTHROUGH',
+    });
+    expect(authorizationModeField('STRIP')).toEqual({});
+    expect(authorizationModeField(undefined)).toEqual({});
   });
 });

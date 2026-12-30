@@ -1,4 +1,8 @@
-import type { SandboxSpec, ServiceExposure } from '../types';
+import type {
+  SandboxSpec,
+  ServiceAuthorizationMode,
+  ServiceExposure,
+} from '../types';
 
 // One row of a key/value editor.
 export type KeyValueRow = { key: string; value: string };
@@ -49,8 +53,21 @@ export const formatCommand = (argv: string[]): string =>
     )
     .join(' ');
 
-// One row of the service exposure editor.
-export type ServiceExposureRow = { service: string; port: string };
+// One row of the service exposure editor. Without an authorization mode the
+// row is STRIP.
+export type ServiceExposureRow = {
+  service: string;
+  port: string;
+  authorizationMode?: ServiceAuthorizationMode;
+};
+
+// The authorization mode to send for a chosen one. STRIP is what the gateway
+// does when the request names none, as `openshell service expose` does
+// without --authorization-mode, so only a passthrough is sent.
+export const authorizationModeField = (
+  mode: ServiceAuthorizationMode | undefined,
+): { authorizationMode?: ServiceAuthorizationMode } =>
+  mode === 'BEARER_PASSTHROUGH' ? { authorizationMode: mode } : {};
 
 const MAX_PORT = 65535;
 
@@ -86,6 +103,7 @@ export const parseServiceExposures = (
     exposures.push({
       ...(service ? { service } : {}),
       targetPort: Number(port),
+      ...authorizationModeField(row.authorizationMode),
     });
   }
   return { exposures };

@@ -13,10 +13,14 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
+  Radio,
   TextInput,
 } from '@patternfly/react-core';
 
 import { useExposeService } from '../../api/sandboxes';
+import { useI18n } from '../../i18n';
+import type { ServiceAuthorizationMode } from '../../types';
+import { authorizationModeField } from '../../utils/sandboxOptions';
 
 type ExposeServiceModalProps = {
   workspace: string;
@@ -42,23 +46,34 @@ const ExposeServiceModal: React.FC<ExposeServiceModalProps> = ({
   sandboxes = [],
   onClose,
 }) => {
+  const { t } = useI18n('sandboxes');
   const [chosen, setChosen] = useState('');
   const sandbox = sandboxName ?? (chosen || sandboxes[0] || '');
   const expose = useExposeService(workspace, sandbox);
   const [serviceName, setServiceName] = useState('');
   const [targetPort, setTargetPort] = useState('');
+  const [authorizationMode, setAuthorizationMode] =
+    useState<ServiceAuthorizationMode>('STRIP');
   const port = parsePort(targetPort);
 
   // The request `openshell service expose <sandbox> <port> [service]` sends:
   // the name may be empty, which is the sandbox's unnamed service, and domain
   // is always asked for. Gateways 0.1.0 to 0.1.2 route every endpoint for the
-  // browser whatever the flag says, so there is nothing to choose.
+  // browser whatever the flag says, so there is nothing to choose. The
+  // authorization mode is sent only for a passthrough: without one the
+  // gateway strips the header, as the CLI's --authorization-mode does by
+  // default.
   const handleExpose = () => {
     if (port === undefined || !sandbox) {
       return;
     }
     expose.mutate(
-      { service: serviceName.trim(), targetPort: port, domain: true },
+      {
+        service: serviceName.trim(),
+        targetPort: port,
+        domain: true,
+        ...authorizationModeField(authorizationMode),
+      },
       { onSuccess: onClose },
     );
   };
@@ -125,6 +140,25 @@ const ExposeServiceModal: React.FC<ExposeServiceModalProps> = ({
                 </HelperTextItem>
               </HelperText>
             </FormHelperText>
+          </FormGroup>
+          <FormGroup
+            label={t('serviceAuthorization.label')}
+            role="radiogroup"
+            isStack
+            fieldId="svc-authorization"
+          >
+            {(['STRIP', 'BEARER_PASSTHROUGH'] as const).map((mode) => (
+              <Radio
+                key={mode}
+                id={`svc-authorization-${mode}`}
+                name="svc-authorization"
+                data-testid={`expose-service-authorization-${mode}`}
+                label={t(`serviceAuthorization.mode.${mode}`)}
+                description={t(`serviceAuthorization.description.${mode}`)}
+                isChecked={authorizationMode === mode}
+                onChange={() => setAuthorizationMode(mode)}
+              />
+            ))}
           </FormGroup>
         </Form>
         {expose.isError && (

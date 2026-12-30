@@ -21,7 +21,9 @@ import {
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 
 import { useDeleteService, useServices } from '../../api/sandboxes';
+import { useI18n } from '../../i18n';
 import RefreshErrorAlert, { isRefreshError } from '../RefreshErrorAlert';
+import ServiceAuthorizationLabel from '../ServiceAuthorizationLabel';
 import { serviceDisplayName } from '../ServiceEndpointsTable';
 import ExposeServiceModal from './ExposeServiceModal';
 
@@ -34,6 +36,7 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
   workspace,
   sandboxName,
 }) => {
+  const { t } = useI18n('sandboxes');
   const services = useServices(workspace, sandboxName);
   const remove = useDeleteService(workspace, sandboxName);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -103,10 +106,11 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
       >
         <Thead>
           <Tr>
-            <Th>Service</Th>
-            <Th>Target port</Th>
+            <Th modifier="wrap">Service</Th>
+            <Th modifier="wrap">Target port</Th>
             <Th>URL</Th>
             <Th>Domain</Th>
+            <Th>{t('serviceAuthorization.column')}</Th>
             <Th screenReaderText="Actions" />
           </Tr>
         </Thead>
@@ -127,6 +131,9 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
               <Td dataLabel="Domain">
                 {svc.domain ? <Label color="green">Enabled</Label> : '-'}
               </Td>
+              <Td dataLabel={t('serviceAuthorization.column')}>
+                <ServiceAuthorizationLabel mode={svc.authorizationMode} />
+              </Td>
               <Td isActionCell>
                 <ActionsColumn
                   items={[
@@ -142,7 +149,7 @@ const SandboxServicesTab: React.FC<SandboxServicesTabProps> = ({
           ))}
           {rows.length === 0 && (
             <Tr>
-              <Td colSpan={5}>No services exposed on this sandbox</Td>
+              <Td colSpan={6}>No services exposed on this sandbox</Td>
             </Tr>
           )}
         </Tbody>

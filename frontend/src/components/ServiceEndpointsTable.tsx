@@ -1,7 +1,9 @@
 import { Button, Content } from '@patternfly/react-core';
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 
+import { useI18n } from '../i18n';
 import ResourceTable from './ResourceTable';
+import ServiceAuthorizationLabel from './ServiceAuthorizationLabel';
 import type { ResourceTableColumn, ResourceTableQuery } from './ResourceTable';
 import type { ServiceEndpoint } from '../types';
 
@@ -30,6 +32,7 @@ const ServiceEndpointsTable: React.FC<ServiceEndpointsTableProps> = ({
   onSelectWorkspace,
   onSelectSandbox,
 }) => {
+  const { t } = useI18n('sandboxes');
   const workspaceOf = (endpoint: ServiceEndpoint): string =>
     workspace ?? endpoint.workspace ?? '';
 
@@ -87,6 +90,12 @@ const ServiceEndpointsTable: React.FC<ServiceEndpointsTableProps> = ({
         ) : (
           <Content component="small">-</Content>
         ),
+    },
+    {
+      title: t('serviceAuthorization.column'),
+      render: (endpoint) => (
+        <ServiceAuthorizationLabel mode={endpoint.authorizationMode} />
+      ),
     },
   ];
 

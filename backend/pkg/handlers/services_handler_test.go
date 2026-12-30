@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -157,6 +158,132 @@ func TestExposeServiceForwardsTheRequest(t *testing.T) {
 				t.Errorf("exposed %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// The authorization mode reaches the SDK as the mode the request names, and
+// none at all when it names none: the SDK and the gateway both take that as
+// STRIP. The endpoint comes back with the mode the gateway reports.
+func TestExposeServiceForwardsTheAuthorizationMode(t *testing.T) {
+	tests := []struct {
+		name     string
+		body     string
+		wantMode string
+		wantOpts []openshell.ExposeServiceOptions
+		reported openshell.ServiceAuthorizationMode
+	}{
+		{
+			name:     "none named",
+			body:     `{"service":"web","targetPort":8080,"domain":true}`,
+			reported: openshell.ServiceAuthorizationModeStrip,
+			wantMode: "STRIP",
+		},
+		{
+			name:     "strip",
+			body:     `{"service":"web","targetPort":8080,"domain":true,"authorizationMode":"STRIP"}`,
+			wantOpts: []openshell.ExposeServiceOptions{{AuthorizationMode: openshell.ServiceAuthorizationModeStrip}},
+			reported: openshell.ServiceAuthorizationModeStrip,
+			wantMode: "STRIP",
+		},
+		{
+			name:     "bearer passthrough",
+			body:     `{"service":"web","targetPort":8080,"domain":true,"authorizationMode":"BEARER_PASSTHROUGH"}`,
+			wantOpts: []openshell.ExposeServiceOptions{{AuthorizationMode: openshell.ServiceAuthorizationModeBearerPassthrough}},
+			reported: openshell.ServiceAuthorizationModeBearerPassthrough,
+			wantMode: "BEARER_PASSTHROUGH",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := &mockSDK{}
+			mock.services.exposeFn = func(_ context.Context, workspace, sandbox, service string, port uint32, domain bool) (*openshell.ServiceEndpoint, error) {
+				return &openshell.ServiceEndpoint{Sandbox: sandbox, Name: service, TargetPort: port, Domain: domain, Workspace: workspace, AuthorizationMode: tc.reported}, nil
+			}
+			handler := NewServicesHandler(mock.Services())
+			r := chi.NewRouter()
+			r.Post("/workspaces/{workspace}/sandboxes/{name}/services", handler.ExposeService)
+			req := httptest.NewRequest(http.MethodPost, "/workspaces/team-a/sandboxes/agent/services", strings.NewReader(tc.body))
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusCreated {
+				t.Fatalf("status = %d, want 201; body: %s", w.Code, w.Body.String())
+			}
+			if !reflect.DeepEqual(mock.services.exposeOpts, tc.wantOpts) {
+				t.Errorf("options = %+v, want %+v", mock.services.exposeOpts, tc.wantOpts)
+			}
+			var body map[string]any
+			if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if body["authorizationMode"] != tc.wantMode {
+				t.Errorf("authorizationMode = %v, want %q", body["authorizationMode"], tc.wantMode)
+			}
+		})
+	}
+}
+
+// A mode that is not one of the two is refused before the gateway is called:
+// the SDK's type has no way to carry it there.
+func TestExposeServiceRefusesAnUnknownAuthorizationMode(t *testing.T) {
+	for _, mode := range []string{"strip", "PASSTHROUGH", "SERVICE_AUTHORIZATION_MODE_STRIP", "UNSPECIFIED"} {
+		t.Run(mode, func(t *testing.T) {
+			mock := &mockSDK{}
+			called := false
+			mock.services.exposeFn = func(context.Context, string, string, string, uint32, bool) (*openshell.ServiceEndpoint, error) {
+				called = true
+				return &openshell.ServiceEndpoint{}, nil
+			}
+			handler := NewServicesHandler(mock.Services())
+			r := chi.NewRouter()
+			r.Post("/workspaces/{workspace}/sandboxes/{name}/services", handler.ExposeService)
+			req := httptest.NewRequest(http.MethodPost, "/workspaces/default/sandboxes/agent/services",
+				strings.NewReader(`{"targetPort":8080,"authorizationMode":"`+mode+`"}`))
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400; body: %s", w.Code, w.Body.String())
+			}
+			var body map[string]string
+			_ = json.NewDecoder(w.Body).Decode(&body)
+			if body["code"] != "invalid_authorization_mode" {
+				t.Errorf("code = %q, want invalid_authorization_mode", body["code"])
+			}
+			if called {
+				t.Error("the gateway was called")
+			}
+		})
+	}
+}
+
+// Every endpoint in a list carries the mode the gateway reports for it.
+func TestListServicesReportsTheAuthorizationMode(t *testing.T) {
+	sdk := &mockSDK{}
+	sdk.services.listFn = func(context.Context, string, string, ...openshell.ListOptions) ([]*openshell.ServiceEndpoint, error) {
+		return []*openshell.ServiceEndpoint{
+			{Sandbox: "agent", Name: "web", TargetPort: 8080, AuthorizationMode: openshell.ServiceAuthorizationModeStrip},
+			{Sandbox: "agent", Name: "api", TargetPort: 9090, AuthorizationMode: openshell.ServiceAuthorizationModeBearerPassthrough},
+			{Sandbox: "agent", Name: "odd", TargetPort: 9091},
+		}, nil
+	}
+	handler := NewServicesHandler(sdk.Services())
+	r := chi.NewRouter()
+	r.Get("/workspaces/{workspace}/sandboxes/{name}/services", handler.ListServices)
+	req := httptest.NewRequest(http.MethodGet, "/workspaces/default/sandboxes/agent/services", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d", w.Code)
+	}
+	var body []map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(body) != 3 || body[0]["authorizationMode"] != "STRIP" || body[1]["authorizationMode"] != "BEARER_PASSTHROUGH" {
+		t.Fatalf("body = %v", body)
+	}
+	// A mode the SDK did not fill is left out, not guessed.
+	if mode, present := body[2]["authorizationMode"]; present {
+		t.Errorf("authorizationMode of an endpoint without one = %v, want it left out", mode)
 	}
 }
 
