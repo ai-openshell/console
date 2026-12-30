@@ -34,12 +34,17 @@ import type {
 //
 // The schema is upstream's, read from the serde definition of
 // ProviderTypeProfile in crates/openshell-providers/src/profiles.rs at v0.1.2,
-// with `files`, the one field v0.1.3 added to it: the field names, which
+// with what was added to it since: `files` in v0.1.3, and in v0.1.15 an
+// endpoint's `allow_plaintext_credentials` and a refresh's `audience` and
+// `scope_placement`. Read from it are the field names, which
 // fields may be left out and what they default to, and the fields that are not
 // plain data. Those are ported here by hand:
 //
 //   - category, refresh strategy and token grant type are names matched
 //     without regard to case, with "-" read as "_".
+//   - scope_placement is `form` or `jwt`, written exactly so. An empty name is
+//     refused, and so is `unspecified`, which upstream's validation refuses and
+//     the API cannot tell from a field left out.
 //   - A duration is a protobuf duration string ("300s"). The `_seconds` field
 //     beside each one is the older spelling, a whole number of seconds; it is
 //     still read, the string wins when a file has both, and only the string is
@@ -127,8 +132,10 @@ const STRATEGY_FROM_FILE: Record<string, string> = {
   external: 'EXTERNAL',
   oauth2_refresh_token: 'OAUTH2_REFRESH_TOKEN',
   oauth2_client_credentials: 'OAUTH2_CLIENT_CREDENTIALS',
+  oauth2_jwt_bearer: 'OAUTH2_JWT_BEARER',
   google_service_account_jwt: 'GOOGLE_SERVICE_ACCOUNT_JWT',
   aws_sts_assume_role: 'AWS_STS_ASSUME_ROLE',
+  github_app_installation: 'GITHUB_APP_INSTALLATION',
 };
 
 const STRATEGY_TO_FILE: Record<string, string> = {
@@ -136,8 +143,15 @@ const STRATEGY_TO_FILE: Record<string, string> = {
   EXTERNAL: 'external',
   OAUTH2_REFRESH_TOKEN: 'oauth2_refresh_token',
   OAUTH2_CLIENT_CREDENTIALS: 'oauth2_client_credentials',
+  OAUTH2_JWT_BEARER: 'oauth2_jwt_bearer',
   GOOGLE_SERVICE_ACCOUNT_JWT: 'google_service_account_jwt',
   AWS_STS_ASSUME_ROLE: 'aws_sts_assume_role',
+  GITHUB_APP_INSTALLATION: 'github_app_installation',
+};
+
+const SCOPE_PLACEMENTS: Record<string, string> = {
+  form: 'FORM',
+  jwt: 'JWT',
 };
 
 const GRANT_TYPE_FROM_FILE: Record<string, string> = {
@@ -205,6 +219,18 @@ export const profileCategoryName = (category: string): string =>
 
 export const refreshStrategyName = (strategy: string): string =>
   STRATEGY_TO_FILE[strategy] ?? 'unspecified';
+
+// Empty for a refresh that does not set it. Upstream writes a value it has no
+// name for as "unspecified", which cannot be imported as something else.
+const scopePlacementName = (placement: string | undefined): string => {
+  if (placement === undefined || placement === 'UNSPECIFIED') {
+    return '';
+  }
+  const name = Object.keys(SCOPE_PLACEMENTS).find(
+    (key) => SCOPE_PLACEMENTS[key] === placement,
+  );
+  return name ?? 'unspecified';
+};
 
 // Empty for an endpoint that names no preset.
 export const accessPresetName = (access: string | number | undefined): string =>
@@ -631,6 +657,7 @@ const readEndpoint = (
     allowUninspectedCredentials: mapping.boolean(
       'allow_uninspected_credentials',
     ),
+    allowPlaintextCredentials: mapping.boolean('allow_plaintext_credentials'),
     persistedQueries: mapping.string('persisted_queries', ''),
     graphqlPersistedQueries: mapping.map(
       'graphql_persisted_queries',
@@ -670,6 +697,19 @@ const readEndpoint = (
   return endpoint;
 };
 
+// Where a JWT bearer grant puts its scopes. A missing or null field is not
+// set.
+const readScopePlacement = (mapping: Mapping): string | undefined => {
+  if (mapping.raw('scope_placement') == null) {
+    return undefined;
+  }
+  const raw = mapping.string('scope_placement');
+  if (!Object.prototype.hasOwnProperty.call(SCOPE_PLACEMENTS, raw)) {
+    mapping.fail('scope_placement', 'scope_placement must be form or jwt');
+  }
+  return SCOPE_PLACEMENTS[raw];
+};
+
 const readRefresh = (
   mapping: Mapping,
   unknown: string[],
@@ -683,6 +723,8 @@ const readRefresh = (
     strategy,
     ...compact<Partial<ProfileCredentialRefresh>>({
       tokenUrl: mapping.string('token_url', ''),
+      audience: mapping.string('audience', ''),
+      scopePlacement: readScopePlacement(mapping),
       scopes: mapping.strings('scopes'),
       material: mapping.list(
         'material',
@@ -1133,6 +1175,11 @@ const writeEndpoint = (endpoint: ProfileNetworkEndpoint): Doc => {
     'allow_uninspected_credentials',
     endpoint.allowUninspectedCredentials ?? false,
   );
+  put(
+    doc,
+    'allow_plaintext_credentials',
+    endpoint.allowPlaintextCredentials ?? false,
+  );
   put(doc, 'persisted_queries', endpoint.persistedQueries ?? '');
   put(
     doc,
@@ -1175,6 +1222,8 @@ const writeRefresh = (refresh: ProfileCredentialRefresh): Doc => {
     strategy: refreshStrategyName(refresh.strategy),
   };
   put(doc, 'token_url', refresh.tokenUrl ?? '');
+  put(doc, 'audience', refresh.audience ?? '');
+  put(doc, 'scope_placement', scopePlacementName(refresh.scopePlacement));
   put(doc, 'scopes', refresh.scopes ?? []);
   // A duration that is set is written, "0s" included.
   if (refresh.refreshBefore !== undefined) {
