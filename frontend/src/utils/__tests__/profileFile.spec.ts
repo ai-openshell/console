@@ -415,6 +415,130 @@ describe('stable placeholder', () => {
   });
 });
 
+describe('the fields OpenShell 0.1.15 added', () => {
+  const FILE = `${MINIMAL}credentials:
+  - name: token
+    env_vars: [TOKEN]
+    refresh:
+      strategy: oauth2_jwt_bearer
+      token_url: https://auth.example.org/token
+      audience: https://auth.example.org/
+      scope_placement: jwt
+      scopes: [inference.read]
+endpoints:
+  - host: a.example
+    port: 8080
+    protocol: rest
+    access: full
+    allow_plaintext_credentials: true
+`;
+
+  it('reads them', () => {
+    const parsed = parseProfileFile(FILE, 'yaml', 'test.yaml');
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsed.profile?.credentials?.[0].refresh).toEqual({
+      strategy: 'OAUTH2_JWT_BEARER',
+      tokenUrl: 'https://auth.example.org/token',
+      audience: 'https://auth.example.org/',
+      scopePlacement: 'JWT',
+      scopes: ['inference.read'],
+    });
+    expect(parsed.profile?.networkEndpoints?.[0]).toMatchObject({
+      allowPlaintextCredentials: true,
+    });
+  });
+
+  it.each(['yaml', 'json'] as const)(
+    'writes them to %s and reads the same profile back',
+    (format) => {
+      const profile = read(FILE);
+      const again = parseProfileFile(
+        serializeProfileFile(profile, format),
+        format,
+        'test.yaml',
+      );
+      expect(again.diagnostics).toEqual([]);
+      expect(again.profile).toEqual(profile);
+    },
+  );
+
+  it('writes the fields of a refresh in the order upstream does', () => {
+    const [credential] = profileToDocument(read(FILE)).credentials as {
+      refresh: Record<string, unknown>;
+    }[];
+    expect(Object.entries(credential.refresh)).toEqual([
+      ['strategy', 'oauth2_jwt_bearer'],
+      ['token_url', 'https://auth.example.org/token'],
+      ['audience', 'https://auth.example.org/'],
+      ['scope_placement', 'jwt'],
+      ['scopes', ['inference.read']],
+    ]);
+  });
+
+  const refresh = (yaml: string) =>
+    withCredential(`    refresh:\n      strategy: oauth2_jwt_bearer\n${yaml}`)
+      ?.refresh;
+
+  it('reads scope_placement form, and leaves out one that is not set', () => {
+    expect(refresh('      scope_placement: form\n')?.scopePlacement).toBe(
+      'FORM',
+    );
+    expect(refresh('')).toEqual({ strategy: 'OAUTH2_JWT_BEARER' });
+    expect(refresh('      scope_placement: null\n')).toEqual({
+      strategy: 'OAUTH2_JWT_BEARER',
+    });
+  });
+
+  it.each(['both', 'JWT', 'unspecified', '""', 'constructor'])(
+    'refuses scope_placement %s',
+    (placement) => {
+      expect(
+        refusal(
+          `${MINIMAL}credentials:\n  - name: token\n    refresh:\n      strategy: oauth2_jwt_bearer\n      scope_placement: ${placement}\n`,
+        ),
+      ).toContain(
+        'credentials[0].refresh.scope_placement: scope_placement must be form or jwt',
+      );
+    },
+  );
+
+  it('leaves all three out of a file when they are not set', () => {
+    const document = JSON.stringify(
+      profileToDocument({
+        ...read(MINIMAL),
+        credentials: [
+          {
+            name: 'token',
+            required: false,
+            refresh: { strategy: 'STATIC', scopePlacement: 'UNSPECIFIED' },
+          },
+        ],
+        networkEndpoints: [
+          { host: 'a.example', allowPlaintextCredentials: false },
+        ],
+      }),
+    );
+    expect(document).not.toContain('audience');
+    expect(document).not.toContain('scope_placement');
+    expect(document).not.toContain('allow_plaintext_credentials');
+  });
+
+  // Not dropped: importing the file says so instead of changing the profile.
+  it('writes a scope placement it has no name for as unspecified', () => {
+    const [credential] = profileToDocument({
+      ...read(MINIMAL),
+      credentials: [
+        {
+          name: 'token',
+          required: false,
+          refresh: { strategy: 'OAUTH2_JWT_BEARER', scopePlacement: '7' },
+        },
+      ],
+    }).credentials as { refresh: Record<string, unknown> }[];
+    expect(credential.refresh.scope_placement).toBe('unspecified');
+  });
+});
+
 describe('durations', () => {
   const refresh = (yaml: string) =>
     withCredential(`    refresh:\n      strategy: static\n${yaml}`)?.refresh;
@@ -526,8 +650,10 @@ describe('enum names', () => {
     ['external', 'EXTERNAL'],
     ['oauth2_refresh_token', 'OAUTH2_REFRESH_TOKEN'],
     ['OAuth2-Client-Credentials', 'OAUTH2_CLIENT_CREDENTIALS'],
+    ['oauth2_jwt_bearer', 'OAUTH2_JWT_BEARER'],
     ['google_service_account_jwt', 'GOOGLE_SERVICE_ACCOUNT_JWT'],
     ['aws_sts_assume_role', 'AWS_STS_ASSUME_ROLE'],
+    ['github_app_installation', 'GITHUB_APP_INSTALLATION'],
   ])('reads refresh strategy %s as %s and writes it back', (name, strategy) => {
     const credential = withCredential(
       `    refresh:\n      strategy: ${name}\n`,

@@ -519,8 +519,10 @@ export type ProfileRefreshStrategy =
   | 'EXTERNAL'
   | 'OAUTH2_REFRESH_TOKEN'
   | 'OAUTH2_CLIENT_CREDENTIALS'
+  | 'OAUTH2_JWT_BEARER'
   | 'GOOGLE_SERVICE_ACCOUNT_JWT'
   | 'AWS_STS_ASSUME_ROLE'
+  | 'GITHUB_APP_INSTALLATION'
   | (string & NonNullable<unknown>);
 
 // openshell.v1.ProviderCredentialRefreshMaterial: one input a refresh needs.
@@ -540,10 +542,15 @@ export type ProfileRefreshOutput = {
 
 // openshell.v1.ProviderCredentialRefresh. The durations are protobuf durations
 // in their JSON form ("300s") and absent when the profile does not set them,
-// which is not the same as "0s".
+// which is not the same as "0s". `audience` and `scopePlacement` belong to the
+// OAUTH2_JWT_BEARER strategy, and upstream added them in OpenShell 0.1.15.
 export type ProfileCredentialRefresh = {
   strategy: ProfileRefreshStrategy;
   tokenUrl?: string;
+  audience?: string;
+  // openshell.v1.JwtBearerScopePlacement without its prefix, absent when the
+  // profile does not set it.
+  scopePlacement?: 'FORM' | 'JWT' | (string & NonNullable<unknown>);
   scopes?: string[];
   refreshBefore?: string;
   maxLifetime?: string;
@@ -643,6 +650,7 @@ export type ProfileNetworkEndpoint = {
   websocketCredentialRewrite?: boolean;
   requestBodyCredentialRewrite?: boolean;
   allowUninspectedCredentials?: boolean;
+  allowPlaintextCredentials?: boolean;
   persistedQueries?: string;
   graphqlPersistedQueries?: Record<string, ProfileGraphqlOperation>;
   graphqlMaxBodyBytes?: number;
